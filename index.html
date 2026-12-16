@@ -176,6 +176,12 @@ input { -webkit-user-select: text; user-select: text; }
 .chat-log p { margin: 0 0 4px; }
 .chat-row { display: flex; gap: 6px; }
 .chat-row input { flex: 1; min-width: 0; font: inherit; font-size: 16px; }
+.shop { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.5); }
+.shop[hidden] { display: none; }
+.shop-card { width: min(340px, 92vw); max-height: 85%; overflow-y: auto; padding: 16px; border-radius: 16px; background: #fff; color: #12283c; text-align: center; }
+.shop-item { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.shop-item i { width: 18px; height: 30px; border-radius: 4px; }
+.shop-item span { flex: 1; text-align: start; }
 </style>
 
 <div id="app" dir="rtl" lang="ar">
@@ -451,6 +457,17 @@ function roundedPoly(c, pts, r) {
   c.closePath();
 }
 
+// [الاسم، السعر، لون الماء، اللون الغامق، الغطاء]
+const SKINS = [
+  ['العادية', 0], ['عصير برتقال', 100, '#ffa62b', '#e56b00', '#2f8f3e'], ['فراولة', 250, '#ff6b8b', '#c9184a', '#3a7d44'],
+  ['نعناع', 500, '#52d9a8', '#0b8f6a', '#12283c'], ['مجرة', 900, '#9d6bff', '#3c1a8f', '#ff5fd2'], ['الذهبية', 1500, '#ffd84d', '#b8860b', '#7a5200']
+];
+SKINS[0].push(C.water, C.waterDeep, C.cap);
+const wallet = { coins: 0, own: [0], use: 0 };
+try { Object.assign(wallet, JSON.parse(localStorage.getItem('bf-wallet') || '{}')); } catch (e) {}
+let skin = SKINS[wallet.use] || SKINS[0];
+function saveWallet() { try { localStorage.setItem('bf-wallet', JSON.stringify(wallet)); } catch (e) {} }
+function addCoins(n) { wallet.coins += n; saveWallet(); }
 function drawBottle(b, now) {
   ctx.save();
   ctx.translate(b.x, b.y); ctx.rotate(b.th);
@@ -471,7 +488,7 @@ function drawBottle(b, now) {
   ctx.lineTo(px - dx * 72 + gx * 200, py - dy * 72 + gy * 200);
   ctx.closePath();
   const gr = ctx.createLinearGradient(px, py, px + gx * 80, py + gy * 80);
-  gr.addColorStop(0, C.water); gr.addColorStop(1, C.waterDeep);
+  gr.addColorStop(0, skin[2]); gr.addColorStop(1, skin[3]);
   ctx.fillStyle = gr; ctx.fill();
   ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = 2; ctx.lineCap = 'round';
   ctx.beginPath();
@@ -483,7 +500,7 @@ function drawBottle(b, now) {
   ctx.stroke();
   // label band with a wave
   ctx.fillStyle = 'rgba(255,255,255,.62)'; ctx.fillRect(-24, -4, 48, 26);
-  ctx.strokeStyle = C.waterDeep; ctx.lineWidth = 2.2;
+  ctx.strokeStyle = skin[3]; ctx.lineWidth = 2.2;
   ctx.beginPath();
   for (let i = 0; i <= 12; i++) { const x = -18 + i * 3; const y = 9 + Math.sin(i * 1.1) * 3.4; if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
   ctx.stroke();
@@ -494,7 +511,7 @@ function drawBottle(b, now) {
   roundedPoly(ctx, POLY, 5);
   ctx.lineWidth = 2.2; ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(18,40,60,.62)'; ctx.stroke();
   // cap
-  ctx.fillStyle = C.cap; ctx.beginPath();
+  ctx.fillStyle = skin[4]; ctx.beginPath();
   if (ctx.roundRect) ctx.roundRect(-13.5, -71.5, 27, 14.5, 3); else ctx.rect(-13.5, -71.5, 27, 14.5);
   ctx.fill();
   ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.fillRect(-13.5, -61.5, 27, 2.6);
@@ -606,7 +623,7 @@ function updatePreview() {
 }
 const hintOff = () => D.on && D.h.length >= 3;
 function drawPreview() {
-  const p = S.preview; if (!p || p.weak || hintOff()) return;
+  const p = S.preview; if (!p || p.weak) return;
   const n = S.assist ? p.pts.length : Math.min(5, p.pts.length);
   for (let i = 0; i < n; i++) {
     const q = p.pts[i], k = 1 - i / (p.pts.length + 4);
@@ -616,7 +633,7 @@ function drawPreview() {
     ctx.lineWidth = 1.4; ctx.strokeStyle = 'rgba(18,40,60,.55)'; ctx.stroke();
   }
   ctx.globalAlpha = 1;
-  if (S.assist) {
+  if (S.assist && !hintOff()) {
     const good = Math.abs(wrapAngle(p.end.th)) < 0.3;
     drawGhost(p.end.x, p.end.y, p.end.th, good);
   }
@@ -658,7 +675,7 @@ function finish(kind) {
     S.streak++;
     if (duel) D.h = D.h.concat([pts]);
     else {
-      S.score += pts;
+      S.score += pts; addCoins(pts);
       if (S.score > S.best) { S.best = S.score; try { localStorage.setItem('bf-best', String(S.best)); } catch (e) {} }
     }
     const title = kind === 'cap' ? 'على الغطاء! نادرة' : onMat ? 'على الشريط الأصفر!' : WINS[Math.floor(Math.random() * WINS.length)];
@@ -938,7 +955,7 @@ function pips(sel, arr) {
   for (let i = 0; i < ROUNDS; i++) el.append(h('i', { class: 'pip' + (i < arr.length ? (arr[i] > 0 ? ' w' : ' l') : '') }));
 }
 function statusText() {
-  if (D.phase === 'play') return 'المرحلة ' + (D.h.length + 1) + ' من ' + ROUNDS + (hintOff() ? ' · بدون تلميح 🔥' : '');
+  if (D.phase === 'play') return 'المرحلة ' + (D.h.length + 1) + ' من ' + ROUNDS + (hintOff() ? ' · بدون شكل القارورة 🔥' : '');
   if (D.phase === 'done') return 'خلّصت رمياتك. بانتظار ' + (D.opp ? D.opp.n : 'صديقك') + ' (' + oppH().length + '/' + ROUNDS + ')';
   return '';
 }
@@ -1046,12 +1063,22 @@ async function copyInvite(btn) {
 
 const btn = (label, click, cls, extra) => h('button', Object.assign({ class: 'btn' + (cls ? ' ' + cls : ''), type: 'button', on: { click } }, extra || {}), label);
 
+function viewInvite(title, body) {
+  title.textContent = 'صديقك يتحداك!';
+  const go = () => { if (!clean(D.nick, 14)) return; D.invite = false; joinFromInput(); };
+  body.append(
+    h('label', { for: 'nick' }, 'اكتب اسمك'),
+    h('input', { id: 'nick', type: 'text', maxlength: '14', autocomplete: 'off', value: D.nick, on: { input: (e) => { D.nick = e.target.value; }, keydown: (e) => { e.stopPropagation(); if (e.key === 'Enter') go(); } } }),
+    btn('دخول التحدي', go, 'primary wide'),
+    h('div', { class: 'acts' }, btn('إغلاق', () => { D.invite = false; D.menu = false; renderPanel(); })));
+}
 function viewMenu(title, body) {
+  if (D.invite) return viewInvite(title, body);
   title.textContent = 'تحدّي صديق';
   const ok = !!D.room;
   const note = D.room === undefined ? 'جارٍ تجهيز التحدي…' : D.room === null ? 'تعذّر تحميل خدمة التحدي. تأكد من الإنترنت وحدّث الصفحة.' : '';
   body.append(
-    h('p', { class: 'lead' }, 'تلعبون في نفس الوقت: لكل واحد ' + ROUNDS + ' مراحل، آخر مرحلتين بدون تلميح، والأعلى نقاطاً يفوز.'),
+    h('p', { class: 'lead' }, 'تلعبون في نفس الوقت: لكل واحد ' + ROUNDS + ' مراحل، آخر مرحلتين بدون شكل القارورة، والأعلى نقاطاً يفوز.'),
     h('label', { for: 'nick' }, 'اسمك'),
     h('input', { id: 'nick', type: 'text', maxlength: '14', autocomplete: 'off', placeholder: 'مثلاً: سلطان', value: D.nick, on: { input: (e) => { D.nick = e.target.value; } } }),
     btn(D.busy ? 'جارٍ الدخول…' : 'إنشاء تحدٍّ جديد', () => startDuel(genCode()), 'primary wide', { disabled: !ok || D.busy }),
@@ -1067,7 +1094,7 @@ function viewLobby(title, body) {
   title.textContent = 'بانتظار صديقك';
   const copy = btn('نسخ الدعوة', () => copyInvite(copy), 'primary');
   body.append(
-    h('p', { class: 'lead' }, 'أرسل هذا الكود لصديقك، وخله يفتح نفس الصفحة ويكتبه في «انضمام».'),
+    h('p', { class: 'lead' }, 'اضغط «نسخ الدعوة» وأرسل الرابط لصديقك، وبيدخل على طول.'),
     h('div', { class: 'code' }, D.code.toUpperCase()),
     h('div', { class: 'acts' }, copy, btn('إلغاء', () => leaveDuel())));
 }
@@ -1147,14 +1174,32 @@ function chatReset() {
 chatInput.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') chatSend(); });
 chatLabel();
 
+/* ---------- shop ---------- */
+const shop = h('div', { class: 'shop', dir: 'rtl' });
+shop.hidden = true; document.body.append(shop);
+function renderShop() {
+  shop.textContent = '';
+  const card = h('div', { class: 'shop-card' }, h('h2', null, 'المتجر 🛒'), h('p', null, 'رصيدك: ' + wallet.coins + ' 🪙'));
+  SKINS.forEach((k, i) => {
+    const own = wallet.own.includes(i);
+    const b = btn(wallet.use === i ? 'مستخدمة ✓' : own ? 'استخدم' : k[1] + ' 🪙', () => {
+      if (!own) { if (wallet.coins < k[1]) return; wallet.coins -= k[1]; wallet.own.push(i); }
+      wallet.use = i; skin = k; saveWallet(); renderShop();
+    }, '', { disabled: wallet.use === i || (!own && wallet.coins < k[1]) });
+    card.append(h('div', { class: 'shop-item' }, h('i', { style: 'background:' + k[2] + ';border-top:7px solid ' + k[4] }), h('span', null, k[0]), b));
+  });
+  card.append(btn('إغلاق', () => { shop.hidden = true; }));
+  shop.append(card);
+}
+$('#b-sound').after(btn('المتجر 🛒', () => { renderShop(); shop.hidden = false; }));
+
 /* ---------- boot ---------- */
 layout();
 newRound(false);
 setHUD(false); syncButtons();
 const invite = (new URLSearchParams(location.search).get('room') || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 8);
 if (invite) {
-  D.draftCode = invite; D.menu = true; renderPanel();
-  if (D.nick) joinFromInput();
+  D.draftCode = invite; if (D.nick) joinFromInput(); else { D.invite = true; D.menu = true; renderPanel(); }
 }
 if ('ResizeObserver' in window) new ResizeObserver(layout).observe(stage); else window.addEventListener('resize', layout);
 requestAnimationFrame(frame);
