@@ -169,6 +169,13 @@ input { -webkit-user-select: text; user-select: text; }
 .res.win { background: rgba(14, 138, 88, .14); }
 .res b { font: 400 1.7rem/1 var(--display); font-variant-numeric: tabular-nums; }
 .res .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+.chat { position: fixed; left: 10px; bottom: calc(70px + env(safe-area-inset-bottom, 0px)); z-index: 50; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.chat[hidden], .chat-win[hidden] { display: none; }
+.chat-win { width: min(250px, 75vw); padding: 8px; border-radius: 14px; background: #fff; color: #12283c; box-shadow: 0 6px 20px rgba(0,0,0,.25); }
+.chat-log { height: 120px; overflow-y: auto; font-size: 14px; overflow-wrap: anywhere; }
+.chat-log p { margin: 0 0 4px; }
+.chat-row { display: flex; gap: 6px; }
+.chat-row input { flex: 1; min-width: 0; font: inherit; font-size: 16px; }
 </style>
 
 <div id="app" dir="rtl" lang="ar">
@@ -597,8 +604,9 @@ function updatePreview() {
   const e = b.first ? b.first : { x: b.x, y: b.y, th: b.th };
   S.preview = { pts, end: e, a };
 }
+const hintOff = () => D.on && D.h.length >= 3;
 function drawPreview() {
-  const p = S.preview; if (!p || p.weak) return;
+  const p = S.preview; if (!p || p.weak || hintOff()) return;
   const n = S.assist ? p.pts.length : Math.min(5, p.pts.length);
   for (let i = 0; i < n; i++) {
     const q = p.pts[i], k = 1 - i / (p.pts.length + 4);
@@ -909,7 +917,7 @@ function genCode() {
 function readPeer(p) {
   const x = p.presence || {};
   const hh = Array.isArray(x.h) ? x.h.slice(0, ROUNDS).map((v) => Math.max(0, Math.min(60, Math.round(+v) || 0))) : [];
-  return { n: clean(x.n, 14) || 'لاعب', m: Math.max(1, Math.min(999, Math.round(+x.m) || 1)), rd: x.rd === true, h: hh, a: x.a === 1 };
+  return { n: clean(x.n, 14) || 'لاعب', m: Math.max(1, Math.min(999, Math.round(+x.m) || 1)), rd: x.rd === true, c: Array.isArray(x.c) ? x.c.slice(-5) : [], h: hh, a: x.a === 1 };
 }
 function players() {
   return D.nr.peers().filter((p) => p.kind === 'viewer' && (p.sameTab || !p.isMe))
@@ -917,7 +925,7 @@ function players() {
 }
 function pushPresence() {
   if (!D.nr) return;
-  D.nr.presence({ n: clean(D.nick, 14), m: D.m, rd: D.rd, h: D.h, t: D.t, a: S.assist ? 1 : 0 }).catch(() => {});
+  D.nr.presence({ n: clean(D.nick, 14), m: D.m, rd: D.rd, h: D.h, t: D.t, c: chat.mine, a: S.assist ? 1 : 0 }).catch(() => {});
 }
 function oppH() { return D.opp && D.opp.m === D.m ? D.opp.h : []; }
 
@@ -930,7 +938,7 @@ function pips(sel, arr) {
   for (let i = 0; i < ROUNDS; i++) el.append(h('i', { class: 'pip' + (i < arr.length ? (arr[i] > 0 ? ' w' : ' l') : '') }));
 }
 function statusText() {
-  if (D.phase === 'play') return 'الرمية ' + (D.h.length + 1) + ' من ' + ROUNDS;
+  if (D.phase === 'play') return 'المرحلة ' + (D.h.length + 1) + ' من ' + ROUNDS + (hintOff() ? ' · بدون تلميح 🔥' : '');
   if (D.phase === 'done') return 'خلّصت رمياتك. بانتظار ' + (D.opp ? D.opp.n : 'صديقك') + ' (' + oppH().length + '/' + ROUNDS + ')';
   return '';
 }
@@ -957,6 +965,11 @@ function evaluate() {
     if (had || (id === null && (D.h.length || D.rd))) { D.m = 1; D.rd = false; D.h = []; pushPresence(); }
   }
   const o = oppP ? readPeer(oppP) : null; D.opp = o;
+  chatBox.hidden = !o;
+  if (o) for (const m of o.c) {
+    if (!Array.isArray(m) || !(+m[0] > (chat.seen[id] || 0))) continue;
+    chat.seen[id] = +m[0]; chatAdd(o.n, clean(m[1], 80));
+  }
   if (o && o.m > D.m) { D.m = o.m; D.rd = false; D.h = []; D.oppSeen = 0; pushPresence(); }
   if (o && o.m === D.m) {
     while (D.oppSeen < o.h.length) { const v = o.h[D.oppSeen++]; feed(o.n + (v > 0 ? ' ثبّتها +' + v : ' أخطأ')); }
@@ -1009,7 +1022,7 @@ async function startDuel(code) {
 function leaveDuel() {
   if (D.unsub) { D.unsub(); D.unsub = null; }
   if (D.nr) { const nr = D.nr; D.nr = null; nr.leave().catch(() => {}); }
-  D.on = false; D.menu = false; D.full = false; D.busy = false; D.phase = 'off'; D.code = '';
+  chatReset(); D.on = false; D.menu = false; D.full = false; D.busy = false; D.phase = 'off'; D.code = '';
   D.m = 1; D.rd = false; D.h = []; D.opp = null; D.oppId = null; D.oppSeen = 0; D.leaveArm = 0;
   S.streak = 0; setHUD(false); renderDuelHud(); renderPanel(); syncButtons();
 }
@@ -1024,10 +1037,10 @@ function rematch() {
   pushPresence(); evaluate();
 }
 async function copyInvite(btn) {
-  const txt = 'تعال نلعب تقليب القارورة! الكود: ' + D.code.toUpperCase();
+  const txt = 'تعال تحداني في تقليب القارورة! ' + location.origin + location.pathname + '?room=' + D.code;
   let ok = true;
   try { await navigator.clipboard.writeText(txt); } catch (e) { ok = false; }
-  btn.textContent = ok ? 'تم النسخ' : 'انسخ الكود يدوياً';
+  btn.textContent = ok ? 'تم النسخ' : 'ما انسخ، أرسل الكود';
   setTimeout(() => { btn.textContent = 'نسخ الدعوة'; }, 1800);
 }
 
@@ -1038,7 +1051,7 @@ function viewMenu(title, body) {
   const ok = !!D.room;
   const note = D.room === undefined ? 'جارٍ تجهيز التحدي…' : D.room === null ? 'تعذّر تحميل خدمة التحدي. تأكد من الإنترنت وحدّث الصفحة.' : '';
   body.append(
-    h('p', { class: 'lead' }, 'تلعبون في نفس الوقت: لكل واحد ' + ROUNDS + ' رميات، والأعلى نقاطاً يفوز.'),
+    h('p', { class: 'lead' }, 'تلعبون في نفس الوقت: لكل واحد ' + ROUNDS + ' مراحل، آخر مرحلتين بدون تلميح، والأعلى نقاطاً يفوز.'),
     h('label', { for: 'nick' }, 'اسمك'),
     h('input', { id: 'nick', type: 'text', maxlength: '14', autocomplete: 'off', placeholder: 'مثلاً: سلطان', value: D.nick, on: { input: (e) => { D.nick = e.target.value; } } }),
     btn(D.busy ? 'جارٍ الدخول…' : 'إنشاء تحدٍّ جديد', () => startDuel(genCode()), 'primary wide', { disabled: !ok || D.busy }),
@@ -1104,10 +1117,45 @@ function renderPanel() {
   }
 }
 
+/* ---------- chat ---------- */
+const chat = { mine: [], seen: {}, unread: 0 };
+const chatLog = h('div', { class: 'chat-log', 'aria-live': 'polite' });
+const chatInput = h('input', { type: 'text', maxlength: '80', placeholder: 'اكتب رسالة…', 'aria-label': 'رسالة' });
+const chatWin = h('div', { class: 'chat-win' }, chatLog,
+  h('div', { class: 'chat-row' }, chatInput, h('button', { type: 'button', class: 'btn', on: { click: chatSend } }, 'إرسال')));
+const chatBtn = h('button', { type: 'button', class: 'btn', on: { click: () => { chatWin.hidden = !chatWin.hidden; chat.unread = 0; chatLabel(); } } });
+const chatBox = h('div', { class: 'chat', dir: 'rtl' }, chatWin, chatBtn);
+chatWin.hidden = true; chatBox.hidden = true; document.body.append(chatBox);
+function chatLabel() { chatBtn.textContent = '💬' + (chat.unread ? ' ' + chat.unread : ''); }
+function chatAdd(name, text) {
+  if (!text) return;
+  chatLog.append(h('p', null, h('b', null, name + ': '), text));
+  chatLog.scrollTop = chatLog.scrollHeight;
+  if (chatWin.hidden && name !== 'أنت') chat.unread++;
+  chatLabel();
+}
+function chatSend() {
+  const t = clean(chatInput.value, 80);
+  if (!t || !D.on) return;
+  chat.mine = chat.mine.concat([[Date.now(), t]]).slice(-5);
+  chatInput.value = ''; chatAdd('أنت', t); pushPresence();
+}
+function chatReset() {
+  chat.mine = []; chat.seen = {}; chat.unread = 0; chatLog.textContent = '';
+  chatWin.hidden = true; chatBox.hidden = true; chatLabel();
+}
+chatInput.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') chatSend(); });
+chatLabel();
+
 /* ---------- boot ---------- */
 layout();
 newRound(false);
 setHUD(false); syncButtons();
+const invite = (new URLSearchParams(location.search).get('room') || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 8);
+if (invite) {
+  D.draftCode = invite; D.menu = true; renderPanel();
+  if (D.nick) joinFromInput();
+}
 if ('ResizeObserver' in window) new ResizeObserver(layout).observe(stage); else window.addEventListener('resize', layout);
 requestAnimationFrame(frame);
 })();
