@@ -67,8 +67,15 @@ let A;
   await A.click('text=حفظ الإعلان'); await sleep(500);
   await A.click('text=تشغيل الفعالية'); await sleep(800);
 
+  // same device: admin login must not take over the player's account; new messages arrive by polling
+  const uid1 = await P.evaluate(() => window.__hub.Cloud.uid);
+  await ctxP.addInitScript(() => { window.__FB_EMU_ADMIN = { sub: 'admin1', email: 'admin@example.com', email_verified: true }; });
+  const A2 = await ctxP.newPage(); await A2.goto('http://localhost:5077/admin.html'); await A2.click('text=الدخول بحساب Google'); await A2.waitForSelector('.tabs'); await A2.close();
+  await P.evaluate(async () => { await window.__hub.Cloud.poll(); });
+  check('poll picks up the new message', await P.evaluate(() => window.__hub.Cloud.inbox.length === 1));
   // player: reload, sees announcement + event, inbox badge
   await P.reload(); await P.waitForFunction(() => window.__hub.Cloud.ready && window.__hub.Cloud.inbox.length, null, { timeout: 20000 });
+  check('player keeps its account after admin login on the same device', await P.evaluate(() => window.__hub.Cloud.uid) === uid1);
   check('announcement shown', (await P.textContent('#ann')).includes('بطولة الجمعة'));
   check('event x2 shown', (await P.textContent('#ann')).includes('×2'));
   check('coins after reload = 100', await P.evaluate(() => window.__hub.wal('bottle').coins) === 100);

@@ -78,6 +78,7 @@ const Cloud = {
       this.db = F.getFirestore(app);
       if (window.__FB_EMU) { F.connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true }); F.connectFirestoreEmulator(this.db, '127.0.0.1', 8080); }
       await auth.authStateReady();
+      if (auth.currentUser && !auth.currentUser.isAnonymous) await this.dropAdminSession(auth);
       if (!auth.currentUser) await F.signInAnonymously(auth);
       this.uid = auth.currentUser.uid;
       await this.start();
@@ -108,6 +109,35 @@ const Cloud = {
     else await this.setName(clean(PREF.nick, 14) || ('لاعب' + Math.floor(1000 + Math.random() * 9000)));
     this.ready = true;
     refreshAll(); this.loadInbox(); this.flushAll();
+  },
+  /* older admin pages shared this sign-in: the admin's Google account must not play as a player.
+     Free its name and profile (the admin may delete them), sign out, and continue as an anonymous player. */
+  async dropAdminSession(auth) {
+    const F = this.F(), db = this.db, uid = auth.currentUser.uid;
+    try {
+      const s = await F.getDoc(F.doc(db, 'players', uid));
+      if (s.exists()) {
+        const b = F.writeBatch(db);
+        if (s.data().nameKey) b.delete(F.doc(db, 'names', s.data().nameKey));
+        b.delete(F.doc(db, 'players', uid)); await b.commit();
+      }
+    } catch (e) {}
+    await F.signOut(auth);
+  },
+  /* light polling while the page is open: newest message, announcement, event (3 reads) */
+  async poll() {
+    if (!this.ready || this.banned || document.visibilityState !== 'visible') return;
+    const F = this.F(), db = this.db;
+    try {
+      const [h, ann, ev, ban] = await Promise.all([
+        F.getDocs(F.query(F.collection(db, 'inbox', this.uid, 'msgs'), F.orderBy('at', 'desc'), F.limit(1))),
+        F.getDoc(F.doc(db, 'config', 'announce')), F.getDoc(F.doc(db, 'config', 'event')), F.getDoc(F.doc(db, 'bans', this.uid))]);
+      this.ann = ann.exists() ? ann.data() : null; this.ev = ev.exists() ? ev.data() : null;
+      if (ban.exists()) { this.banned = ban.data(); renderCloud(); return; }
+      const top = h.docs[0];
+      if (top && !this.inbox.some((m) => m.id === top.id)) await this.loadInbox();
+      else renderCloud();
+    } catch (e) {}
   },
   async checkBan() {
     try { const s = await this.F().getDoc(this.F().doc(this.db, 'bans', this.uid)); if (s.exists()) { this.banned = s.data(); renderCloud(); } } catch (e) {}
@@ -295,4 +325,6 @@ $('#c-me').addEventListener('click', () => openCloud('me'));
 $('#c-inbox').addEventListener('click', () => { openCloud('inbox'); });
 $('#c-lb').addEventListener('click', () => openCloud('lb'));
 setInterval(() => Cloud.flushAll(), 15000);
+setInterval(() => Cloud.poll(), 120000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') Cloud.poll(); });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') Cloud.flushAll(); });

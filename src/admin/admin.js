@@ -42,7 +42,7 @@ const busy = (fn) => async (e) => { const b = e && e.currentTarget; if (b) b.dis
 /* ---------- start / sign-in ---------- */
 function boot() {
   if (typeof FB_CONFIG === 'undefined' || !FB_CONFIG) { renderNoConfig(); return; }
-  const app = F.initializeApp(FB_CONFIG);
+  const app = F.initializeApp(FB_CONFIG, 'admin');   // own sign-in, separate from the player's anonymous account
   auth = F.getAuth(app); db = F.getFirestore(app);
   if (window.__FB_EMU) { F.connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true }); F.connectFirestoreEmulator(db, '127.0.0.1', 8080); }
   F.getRedirectResult(auth).catch(() => {});
@@ -249,7 +249,7 @@ async function paneNews(box) {
   const [a, ev] = await Promise.all([F.getDoc(ref('config', 'announce')), F.getDoc(ref('config', 'event'))]).then((r) => r.map((s) => (s.exists() ? s.data() : {})), () => [{}, {}]);
   const txt = el('textarea', { rows: '3', maxlength: '300', placeholder: 'مثلاً: بطولة الجمعة الساعة 9!' }, a.text || '');
   const on = el('input', { type: 'checkbox', checked: !!a.on });
-  box.append(el('div', { class: 'card' }, el('h3', null, '📢 إعلان عام'), el('p', { class: 'muted' }, 'يظهر لكل اللاعبين فوق الألعاب.'), txt,
+  box.append(el('div', { class: 'card' }, el('h3', null, '📢 إعلان عام'), el('p', { class: 'muted' }, 'يظهر لكل اللاعبين في شريط أصفر فوق الألعاب (خلال دقيقتين أو لما يفتحون الموقع). لازم تعلّم على «إظهار الإعلان».'), txt,
     el('label', { class: 'chk' }, on, ' إظهار الإعلان'),
     btn('حفظ الإعلان', busy(() => act(() => F.setDoc(ref('config', 'announce'), { text: clean(txt.value, 300), on: on.checked, at: F.serverTimestamp() }), '✓ تم')), 'primary')));
   const running = ev.until && ev.until.toMillis() > Date.now() && ev.mult > 1;
