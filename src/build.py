@@ -58,7 +58,7 @@ def page(title, css, body, scripts, js, head=''):
 '''
 
 order = ['js/00-core.js', 'js/g-bottle.js', 'js/g-basket.js', 'js/g-paper.js', 'js/g-puck.js', 'js/g-cans.js',
-         'js/10-net.js', 'js/20-shell.js', 'js/25-bot.js', 'js/30-cloud.js', 'js/90-boot.js']
+         'js/10-net.js', 'js/20-shell.js', 'js/25-bot.js', 'js/30-cloud.js', 'js/40-progress.js', 'js/45-people.js', 'js/90-boot.js']
 parts = [p for p in order if os.path.exists(os.path.join(here, p))]
 game = page('ألعاب عالم ٤٠٤', rd('style.css'), rd('body.html'),
             [rd('vendor/peerjs.min.js'), rd('vendor/matter.min.js'), rd('vendor/fb.min.js')],

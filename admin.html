@@ -181,13 +181,30 @@ service cloud.firestore {
         && m.coins > 0 && (m.game == g || m.game == '*') && n.coins == o.coins + m.coins
         && keep(['plays', 'best', 'own', 'use']);
     }
+    // a gift to another player: the sender pays the price in the same write that creates pgifts/{ref}
+    function pgSendOp(o, n, uid, g) {
+      let pp = /databases/$(db)/documents/pgifts/$(n.ref);
+      let p = getAfter(pp).data;
+      return n.op == 'pgsend' && !exists(pp) && p.from == uid && p.game == g
+        && n.coins == o.coins - p.price && keep(['plays', 'best', 'own', 'use']);
+    }
+    // the receiver claims it once: the skin, or its price in coins if they already own it
+    function pgGetOp(o, n, uid, g) {
+      let pp = /databases/$(db)/documents/pgifts/$(n.ref);
+      let p = get(pp).data;
+      return n.op == 'pgift' && p.to == uid && p.game == g && p.claimed == false && getAfter(pp).data.claimed == true
+        && keep(['plays', 'best', 'use'])
+        && ((!(p.item in o.own) && n.own.hasAll(o.own) && n.own.size() == o.own.size() + 1 && p.item in n.own && n.coins == o.coins)
+            || ((p.item in o.own) && n.coins == o.coins + p.price && keep(['own'])));
+    }
     match /wallets/{uid}/games/{g} {
       allow read: if me(uid) || isAdmin();
       allow create: if isAdmin() || (me(uid) && !banned() && gameOk(g) && validWallet(request.resource.data)
         && request.resource.data.op == 'new' && request.resource.data.coins <= 5000);
       allow update: if isAdmin() || (me(uid) && !banned() && validWallet(request.resource.data)
         && (playOp(resource.data, request.resource.data) || spendOp(resource.data, request.resource.data)
-            || codeOp(resource.data, request.resource.data, uid, g) || giftOp(resource.data, request.resource.data, uid, g)));
+            || codeOp(resource.data, request.resource.data, uid, g) || giftOp(resource.data, request.resource.data, uid, g)
+            || pgSendOp(resource.data, request.resource.data, uid, g) || pgGetOp(resource.data, request.resource.data, uid, g)));
       allow delete: if isAdmin();
     }
 
@@ -217,6 +234,26 @@ service cloud.firestore {
       allow update: if isAdmin() || (me(uid) && changed().hasOnly(['read', 'claimed'])
         && request.resource.data.read == true
         && (request.resource.data.claimed == resource.data.claimed || (resource.data.claimed == false && request.resource.data.claimed == true)));
+    }
+
+    // ---------- gifts between players (a skin from the shop) ----------
+    function myWallet(g) { return /databases/$(db)/documents/wallets/$(request.auth.uid)/games/$(g); }
+    match /pgifts/{id} {
+      allow get: if isAdmin() || (signed() && (resource.data.to == request.auth.uid || resource.data.from == request.auth.uid));
+      allow list: if isAdmin() || (signed() && resource.data.to == request.auth.uid);
+      allow create: if signed() && !banned() && id.size() <= 40
+        && request.resource.data.keys().hasOnly(['from', 'fromName', 'to', 'game', 'item', 'price', 'at', 'claimed'])
+        && request.resource.data.from == request.auth.uid
+        && request.resource.data.to is string && request.resource.data.to.size() >= 1 && request.resource.data.to.size() <= 128
+        && request.resource.data.to != request.auth.uid
+        && request.resource.data.fromName is string && request.resource.data.fromName.size() <= 16
+        && gameOk(request.resource.data.game) && isInt(request.resource.data.item, 1, 39) && isInt(request.resource.data.price, 1, 1000000)
+        && request.resource.data.at == request.time && request.resource.data.claimed == false
+        && getAfter(myWallet(request.resource.data.game)).data.op == 'pgsend' && getAfter(myWallet(request.resource.data.game)).data.ref == id;
+      allow update: if signed() && resource.data.to == request.auth.uid
+        && changed().hasOnly(['claimed']) && resource.data.claimed == false && request.resource.data.claimed == true
+        && getAfter(myWallet(resource.data.game)).data.op == 'pgift' && getAfter(myWallet(resource.data.game)).data.ref == id;
+      allow delete: if isAdmin();
     }
   }
 }
