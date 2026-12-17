@@ -20,7 +20,7 @@ admin_uid = m.group(1) if m else ''
 rules = rd('firestore.rules').replace('__ADMIN_EMAIL__', admin_email or 'nobody@invalid').replace('__ADMIN_UID__', admin_uid or 'no-admin-yet')
 
 SITE_URL = 'https://aalam400004-tech.github.io/Game/'
-DESC = 'ألعاب عالم ٤٠٤: خمس ألعاب سحب وإفلات، العب لحالك أو تحدّى أصحابك أونلاين. مجانية وبدون تحميل.'
+DESC = 'ألعاب عالم ٤٠٤: ست ألعاب سحب وإفلات، العب لحالك أو تحدّى أصحابك أونلاين. مجانية وبدون تحميل.'
 HEAD = f'''<meta name="description" content="{DESC}">
 <meta name="theme-color" content="#12283c">
 <link rel="icon" type="image/png" sizes="32x32" href="brand/favicon-32.png">
@@ -57,7 +57,7 @@ def page(title, css, body, scripts, js, head=''):
 </body></html>
 '''
 
-order = ['js/00-core.js', 'js/g-bottle.js', 'js/g-basket.js', 'js/g-paper.js', 'js/g-puck.js', 'js/g-cans.js',
+order = ['js/00-core.js', 'js/g-bottle.js', 'js/g-basket.js', 'js/g-paper.js', 'js/g-puck.js', 'js/g-cans.js', 'js/g-penalty.js',
          'js/10-net.js', 'js/20-shell.js', 'js/25-bot.js', 'js/30-cloud.js', 'js/40-progress.js', 'js/45-people.js', 'js/90-boot.js']
 parts = [p for p in order if os.path.exists(os.path.join(here, p))]
 game = page('ألعاب عالم ٤٠٤', rd('style.css'), rd('body.html'),

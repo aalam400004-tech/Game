@@ -23,6 +23,16 @@ host.hintOff = hintOff;
 host.skin = () => (GAME ? (S.bot ? botSkin() : GAME.skins[wal(GAME.id).use] || null) : null);
 host.streak = () => (S.bot ? BOT.streak : S.streak);
 host.solo = () => !D.on;
+host.mode = () => (!D.on ? 'solo' : D.bot ? 'bot' : 'duel');
+host.botLvl = () => D.bot;
+host.round = () => D.m;
+host.myIdx = () => D.h.length;
+host.shotIdx = () => (D.bot ? BOT.h.length : oppH().length);
+host.myTurn = () => D.on && myTurn();
+host.oppTurn = () => !!(D.on && (D.bot ? botTurn() : oppTurn()));
+host.ready = () => S.mode === 'ready';
+host.side = (v) => { D.k = v; pushPresence(); };      // a few numbers for the opponent (the keeper's pick)
+host.oppSide = () => (D.opp && D.opp.k) || null;
 
 /* ---------- hub ---------- */
 function sizeCanvas(c, w, h) {
@@ -133,7 +143,7 @@ function aimOf(d) {
   if (l > MAXD) { ax *= MAXD / l; ay *= MAXD / l; }
   return { ax, ay };
 }
-const canThrow = () => GAME && S.mode === 'ready' && (!D.on || myTurn());
+const canThrow = () => GAME && S.mode === 'ready' && (!D.on || myTurn()) && (!GAME.canShoot || GAME.canShoot());
 
 /* ---------- watching the opponent ---------- */
 const W = { cur: null };
@@ -160,7 +170,7 @@ function tick(dt, now) {
   const mt = D.on && D.phase === 'play' && myTurn();
   if (mt && !S.wasTurn) { if (!D.bot) GAME.turnStart(D.opp && D.opp.g, { first: D.first, n: D.h.length }); if (S.mode === 'ready') GAME.reset(); }
   S.wasTurn = mt;
-  if (!S.bot && S.mode === 'ready' && botTurn() && performance.now() > (S.botWait || 0)) botBegin();
+  if (!S.bot && S.mode === 'ready' && botTurn() && performance.now() > (S.botWait || 0) && (!GAME.botReady || GAME.botReady())) botBegin();
   const res = S.bot ? botStep(dt) : GAME.update(dt, S.mode);
   if (res && S.mode === 'flying') finish(res);
   if (S.mode === 'result') { S.resultT -= dt; if (S.resultT <= 0) { S.mode = 'ready'; if (S.bot) { botEnd(); S.botWait = performance.now() + 400; } GAME.reset(); } }
@@ -173,6 +183,7 @@ function tick(dt, now) {
   GAME.draw(ctx, st, now, { aiming: (S.mode === 'aiming' && !wv) || !!(S.bot && S.bot.phase === 'aim'), hintOff: hintOff(), watch: !!wv });
   View.world(ctx); FX.draw(ctx);
   View.screen(ctx); drawDrag(now);
+  if (D.on && GAME.status && now - (S.hudT || 0) > 250) { S.hudT = now; renderDuelHud(); }
 }
 function drawDrag(now) {
   const bd = botDrag(), d = bd || S.drag, c = ctx;
@@ -197,7 +208,11 @@ function drawDrag(now) {
 /* ---------- input ---------- */
 function pt(e) { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
 cv.addEventListener('pointerdown', (e) => {
-  if (!canThrow()) return;
+  if (!canThrow()) {
+    // games with a second role (the penalty keeper) take a tap while the other player is up
+    if (GAME && GAME.tap) { const p = pt(e); if (GAME.tap(View.toWorld(p.x, p.y))) { audio(); e.preventDefault(); } }
+    return;
+  }
   audio();
   try { cv.setPointerCapture(e.pointerId); } catch (err) {}
   const p = pt(e);
@@ -270,7 +285,8 @@ function readPeer(p) {
   const x = p.presence || {};
   const hh = Array.isArray(x.h) ? x.h.slice(0, ROUNDS + TIE_MAX).map((v) => clamp(Math.round(+v) || 0, 0, 60)) : [];
   const g = Array.isArray(x.g) && x.g.length <= 64 && x.g.every(Number.isFinite) ? x.g : null;
-  return { n: clean(x.n, 14) || 'لاعب', m: clamp(Math.round(+x.m) || 1, 1, 999), rd: x.rd === true, g, c: Array.isArray(x.c) ? x.c.slice(-5) : [], h: hh, a: x.a === 1 };
+  const k = Array.isArray(x.k) && x.k.length <= 8 && x.k.every(Number.isFinite) ? x.k : null;
+  return { n: clean(x.n, 14) || 'لاعب', m: clamp(Math.round(+x.m) || 1, 1, 999), rd: x.rd === true, g, k, c: Array.isArray(x.c) ? x.c.slice(-5) : [], h: hh, a: x.a === 1 };
 }
 function players() {
   return D.nr.peers().filter((p) => p.kind === 'viewer' && (p.sameTab || !p.isMe))
@@ -281,7 +297,7 @@ function pushPresence() {
   if (!D.nr || !GAME) return;
   const live = performance.now() < sendUntil && GAME.st;
   if (live) { try { D.lastG = GAME.pose(); } catch (e) {} }
-  D.nr.presence({ n: clean(D.nick, 14), m: D.m, rd: D.rd, h: D.h, t: D.t, c: chat.mine, g: D.lastG, a: PREF.assist ? 1 : 0 }).catch(() => {});
+  D.nr.presence({ n: clean(D.nick, 14), m: D.m, rd: D.rd, h: D.h, t: D.t, c: chat.mine, g: D.lastG, k: D.k, a: PREF.assist ? 1 : 0 }).catch(() => {});
 }
 setInterval(() => {
   if (!D.on || !D.nr) return;
@@ -291,6 +307,9 @@ setInterval(() => {
 function oppH() { return D.opp && D.opp.m === D.m ? D.opp.h : []; }
 const myTurn = () => D.phase === 'play' && performance.now() > (D.turnAt || 0) &&
   (D.first ? D.h.length <= oppH().length : D.h.length < oppH().length);
+// the opponent is up (or about to be): their throw count is behind mine by the turn order
+const oppTurn = () => (D.phase === 'play' || D.phase === 'done') && !!D.opp && D.opp.m === D.m &&
+  oppH().length < need(D.h, oppH()) && (D.first ? oppH().length < D.h.length : oppH().length <= D.h.length);
 
 function feed(msg) { D.feedMsg = msg; D.feedUntil = performance.now() + 3200; renderDuelHud(); setTimeout(renderDuelHud, 3300); }
 function pips(sel, arr) {
@@ -301,6 +320,7 @@ function pips(sel, arr) {
 }
 function statusText() {
   const on = D.opp ? D.opp.n : 'صديقك';
+  if (GAME && GAME.status && (D.phase === 'play' || D.phase === 'done')) { const t = GAME.status(); if (t) return t; }
   if (S.bot && S.bot.phase === 'think') return '🤖 الكمبيوتر يفكّر…';
   if (D.phase === 'play' && !myTurn()) return 'دور ' + on + ' 👀';
   if (D.phase === 'play' && D.h.length >= ROUNDS) return 'دورك! ضربة ترجيح ' + (D.h.length - ROUNDS + 1) + ' ⚡ اللي يتقدّم يفوز';
@@ -395,7 +415,7 @@ async function startDuel(code) {
 }
 function enterDuel(nr, code) {
   D.busy = false; D.nr = nr; D.code = code; D.on = true; D.menu = false; D.full = false; D.invite = false;
-  D.m = 1; D.rd = false; D.h = []; D.t = Date.now(); D.oppId = null; D.opp = null; D.oppSeen = 0; D.phase = 'off';
+  D.m = 1; D.rd = false; D.h = []; D.k = null; D.t = Date.now(); D.oppId = null; D.opp = null; D.oppSeen = 0; D.phase = 'off';
   D.unsub = nr.onPeers(() => evaluate(), () => {
     if (!D.on) return;
     leaveDuel(); D.menu = true; D.err = 'انقطع الاتصال بالتحدي.'; renderPanel();
@@ -408,7 +428,7 @@ function leaveDuel() {
   if (D.unsub) { D.unsub(); D.unsub = null; }
   if (D.nr) { const nr = D.nr; D.nr = null; nr.leave().catch(() => {}); }
   D.lastCode = D.code; chatReset(); D.lastG = null; D.turnAt = 0; sendUntil = 0; D.on = false; D.menu = false; D.full = false; D.busy = false; D.phase = 'off'; D.code = '';
-  D.m = 1; D.rd = false; D.h = []; D.opp = null; D.oppId = null; D.oppSeen = 0; D.leaveArm = 0; W.cur = null;
+  D.m = 1; D.rd = false; D.h = []; D.k = null; D.opp = null; D.oppId = null; D.oppSeen = 0; D.leaveArm = 0; W.cur = null;
   S.streak = 0; if (GAME && GAME.clear) GAME.clear();
   if (GAME && S.mode === 'ready') GAME.reset();
   if (People.pend && People.pend.code === D.lastCode) People.pend = null;

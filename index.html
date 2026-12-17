@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>ألعاب عالم ٤٠٤</title>
-<meta name="description" content="ألعاب عالم ٤٠٤: خمس ألعاب سحب وإفلات، العب لحالك أو تحدّى أصحابك أونلاين. مجانية وبدون تحميل.">
+<meta name="description" content="ألعاب عالم ٤٠٤: ست ألعاب سحب وإفلات، العب لحالك أو تحدّى أصحابك أونلاين. مجانية وبدون تحميل.">
 <meta name="theme-color" content="#12283c">
 <link rel="icon" type="image/png" sizes="32x32" href="brand/favicon-32.png">
 <link rel="apple-touch-icon" href="brand/icon-180.png">
@@ -10,7 +10,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="ألعاب عالم ٤٠٤">
 <meta property="og:title" content="ألعاب عالم ٤٠٤">
-<meta property="og:description" content="ألعاب عالم ٤٠٤: خمس ألعاب سحب وإفلات، العب لحالك أو تحدّى أصحابك أونلاين. مجانية وبدون تحميل.">
+<meta property="og:description" content="ألعاب عالم ٤٠٤: ست ألعاب سحب وإفلات، العب لحالك أو تحدّى أصحابك أونلاين. مجانية وبدون تحميل.">
 <meta property="og:url" content="https://aalam400004-tech.github.io/Game/">
 <meta property="og:image" content="https://aalam400004-tech.github.io/Game/brand/og.png">
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
@@ -569,7 +569,10 @@ const host = {
   hintOff: () => false,
   skin: () => null,          // my equipped skin of the current game
   streak: () => 0,
-  solo: () => true
+  solo: () => true,
+  // duel info for games with a second role (the penalty keeper); the shell fills these in
+  mode: () => 'solo', botLvl: () => null, round: () => 1, myIdx: () => 0, shotIdx: () => 0,
+  myTurn: () => false, oppTurn: () => false, ready: () => true, side: () => {}, oppSide: () => null
 };
 
 /* shared pull-drag constants */
@@ -1470,6 +1473,397 @@ GAMES.push((() => {
   return g;
 })());
 
+/* ================= game 6: penalty kick (keeper picks a cell) =================
+   العالم بالمتر: x يمين/يسار، y ارتفاع، z عمق باتجاه المرمى (الكورة على z=0، خط المرمى z=11).
+   الحارس يطير لواحد من 6 مربعات (يسار/وسط/يمين × تحت/فوق): رقم المربع = صف*3 + عمود.
+   في التحدي: الخصم يختار المربع قبل التسديدة (host.side)، والمسدّد يقفله لحظة الضربة (جهازه يحسب النتيجة). */
+GAMES.push((() => {
+  const GW = 3.66, GH = 2.44, GZ = 11, KZ = 10.75, BR = 0.11, POST = 0.06, G = 9.8, CZ = 5, CAMH = 2.0;
+  const KX = 0.0293, KY = 2.33 / 150, AC = 10, KEEP_T = 6, WAIT_T = 7.5, DIVE = 0.45;
+  const SK = [['كلاسيكية', 0, '#ffffff', '#1d2b38'], ['نيون', 120, '#d9ff4d', '#1d6b3a'], ['ليلية', 300, '#2b3a67', '#ffd84d'], ['نارية', 600, '#ff6a3d', '#ffe27a'], ['ذهبية', 1200, '#ffd84d', '#7a5200']];
+  const BOTP = { easy: 0.15, mid: 0.28, hard: 0.4 };
+  let f = 900, hy = 200, cx = 280;
+  const P = (x, y, z) => { const s = f / Math.max(0.6, z + CZ); return [cx + x * s, hy - (y - CAMH) * s, s]; };
+  const ease = (t) => t * t * (3 - 2 * t);
+  const cellOf = (x, y) => (y > GH / 2 ? 3 : 0) + (x < -GW / 3 ? 0 : x > GW / 3 ? 2 : 1);
+  const cellC = (k) => ({ x: (k % 3 - 1) * GW * 2 / 3, y: k >= 3 ? GH * 0.75 : GH * 0.25 });
+  const rndCell = () => Math.floor(Math.random() * 6);
+
+  /* ---------- drawing ---------- */
+  function drawBall(c, x, y, r, rot, skin) {
+    c.save(); c.translate(x, y); c.rotate(rot);
+    disc(c, 0, 0, r); c.fillStyle = skin[2]; c.fill();
+    c.save(); disc(c, 0, 0, r); c.clip(); c.fillStyle = skin[3];
+    const pent = (px, py, pr, a0) => { c.beginPath(); for (let i = 0; i < 5; i++) { const a = a0 + i * TAU / 5; c.lineTo(px + Math.cos(a) * pr, py + Math.sin(a) * pr); } c.closePath(); c.fill(); };
+    pent(0, 0, r * 0.36, -Math.PI / 2);
+    for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + i * TAU / 5 + TAU / 10; pent(Math.cos(a) * r * 0.98, Math.sin(a) * r * 0.98, r * 0.3, a); }
+    c.restore();
+    const sh = c.createRadialGradient(-r * 0.35, -r * 0.4, r * 0.1, 0, 0, r); sh.addColorStop(0, 'rgba(255,255,255,.35)'); sh.addColorStop(1, 'rgba(0,0,0,.18)');
+    disc(c, 0, 0, r); c.fillStyle = sh; c.fill(); c.lineWidth = Math.max(1, r / 10); c.strokeStyle = C.ink; c.stroke();
+    c.restore();
+  }
+  function quad(c, a, b, d, e) { c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.lineTo(d[0], d[1]); c.lineTo(e[0], e[1]); c.closePath(); }
+  function line3(c, a, b) { const p = P(a[0], a[1], a[2]), q = P(b[0], b[1], b[2]); c.beginPath(); c.moveTo(p[0], p[1]); c.lineTo(q[0], q[1]); c.stroke(); }
+  function drawPitch(c, xl, xr, now) {
+    // sky + stands
+    const top = -40, standB = P(0, 0, 24)[1], standT = P(0, 3.0, 24)[1];
+    const sky = c.createLinearGradient(0, top, 0, standT); sky.addColorStop(0, '#bfe6f7'); sky.addColorStop(1, '#e6f6fd'); c.fillStyle = sky; c.fillRect(xl, top, xr - xl, standT - top + 2);
+    c.fillStyle = '#c4d3df'; c.fillRect(xl, standT - 6, xr - xl, 6);
+    c.fillStyle = '#41556f'; c.fillRect(xl, standT, xr - xl, standB - standT);
+    const cols = ['#e8503a', '#ffd84d', '#4fb0ff', '#ffffff', '#52d9a8', '#ff8a3d'], rows = 4, st = (standB - standT) / (rows + 1), dx = clamp(st * 1.1, 7, 14);
+    c.globalAlpha = 0.45;
+    for (let r = 0; r < rows; r++) for (let x = xl + (r % 2) * dx / 2; x < xr; x += dx) {
+      const k = Math.abs(Math.sin(x * 12.9898 + r * 78.233)) * 43758.5453 % 1;
+      c.fillStyle = cols[Math.floor(k * cols.length)]; disc(c, x, standT + st * (r + 0.8) + (reduceMotion ? 0 : Math.sin(now / 300 + x) * 0.6), clamp(st * 0.26, 1.2, 4.5)); c.fill();
+    }
+    c.globalAlpha = 1;
+    // ad boards
+    const ab = P(0, 0, 21.5)[1], at = P(0, 0.9, 21.5)[1];
+    c.fillStyle = '#12283c'; c.fillRect(xl, at, xr - xl, ab - at);
+    c.fillStyle = '#ffd84d'; c.font = '400 ' + Math.max(8, (ab - at) * 0.7).toFixed(1) + 'px Lalezar, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    for (let x = cx - 600; x < xr; x += 200) if (x > xl - 100) c.fillText('عالم ٤٠٤', x, (at + ab) / 2 + 1);
+    c.textBaseline = 'alphabetic';
+    // grass stripes
+    for (let z = 21.5, i = 0; z > -CZ + 0.4; z -= 2, i++) {
+      const z2 = Math.max(-CZ + 0.4, z - 2), a = P(-60, 0, z), b = P(60, 0, z), d = P(60, 0, z2), e = P(-60, 0, z2);
+      c.fillStyle = i % 2 ? '#4fae4a' : '#5cbd55'; quad(c, a, b, d, e); c.fill();
+    }
+    // lines
+    c.strokeStyle = 'rgba(255,255,255,.85)'; c.lineWidth = 2.2; c.lineJoin = 'round';
+    line3(c, [-40, 0, GZ], [40, 0, GZ]);
+    line3(c, [-9.16, 0, GZ], [-9.16, 0, GZ - 5.5]); line3(c, [9.16, 0, GZ], [9.16, 0, GZ - 5.5]); line3(c, [-9.16, 0, GZ - 5.5], [9.16, 0, GZ - 5.5]);
+    line3(c, [-20.16, 0, GZ], [-20.16, 0, -CZ + 1]); line3(c, [20.16, 0, GZ], [20.16, 0, -CZ + 1]);
+    const sp = P(0, 0, 0); c.fillStyle = 'rgba(255,255,255,.9)'; c.beginPath(); c.ellipse(sp[0], sp[1], 0.16 * sp[2], 0.05 * sp[2], 0, 0, TAU); c.fill();
+  }
+  function drawNet(c, bulge) {
+    const back = (y) => GZ + 1.5 - (y / GH) * 0.7 + bulge * 0.35 * Math.sin(Math.PI * y / GH);
+    c.fillStyle = 'rgba(255,255,255,.12)';
+    quad(c, P(-GW, 0, back(0)), P(GW, 0, back(0)), P(GW, GH, back(GH)), P(-GW, GH, back(GH))); c.fill();
+    c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = 1;
+    for (let x = -GW; x <= GW + 1e-6; x += GW / 9) { c.beginPath(); for (let i = 0; i <= 6; i++) { const y = GH * i / 6, p = P(x, y, back(y)); if (i) c.lineTo(p[0], p[1]); else c.moveTo(p[0], p[1]); } c.stroke(); }
+    for (let i = 0; i <= 6; i++) { const y = GH * i / 6; line3(c, [-GW, y, back(y)], [GW, y, back(y)]); }
+    for (const sx of [-GW, GW]) for (let i = 0; i <= 6; i++) { const y = GH * i / 6; line3(c, [sx, y, GZ], [sx, y, back(y)]); }
+    for (let x = -GW; x <= GW + 1e-6; x += GW / 9) line3(c, [x, GH, GZ], [x, GH, back(GH)]);
+  }
+  function drawFrame(c) {
+    const a = P(-GW, 0, GZ), b = P(-GW, GH, GZ), d = P(GW, GH, GZ), e = P(GW, 0, GZ), w = Math.max(3, POST * 2 * a[2]);
+    c.lineCap = 'round'; c.lineJoin = 'round';
+    c.strokeStyle = 'rgba(10,25,40,.45)'; c.lineWidth = w + 3; c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.lineTo(d[0], d[1]); c.lineTo(e[0], e[1]); c.stroke();
+    c.strokeStyle = '#ffffff'; c.lineWidth = w; c.stroke();
+  }
+  function keeperPose(st, big) {
+    const p = st.kc >= 0 ? ease(clamp(st.kp, 0, 1)) : 0, sx = st.kx || 0;
+    let bx = sx, by = 1.1, rot = 0, arms = 0.15, crouch = 0, T = { x: sx, y: 1.05 }, R = [0.5, 1.0];
+    if (st.kc >= 0) {
+      const col = st.kc % 3, row = st.kc >= 3 ? 1 : 0; T = cellC(st.kc);
+      let tbx, tby, rotT = 0, armsT = 1, crT = 0;
+      if (col === 1) { tbx = 0; if (row) tby = 1.25; else { tby = 0.8; armsT = 0.05; crT = 1; } R = [0.95, 0.7]; }
+      else { rotT = (col - 1) * -(row ? 1.0 : 1.4); tbx = T.x + Math.sin(rotT) * 0.55; tby = T.y - Math.cos(rotT) * 0.55; R = [1.05, 0.72]; }
+      const lift = col === 1 ? 0 : Math.sin(p * Math.PI) * 0.25;
+      bx = lerp(sx, tbx, p); by = lerp(1.1, tby, p) + lift; rot = rotT * p; arms = lerp(0.15, armsT, p); crouch = crT * p;
+      R = [lerp(0.5, R[0] + big, p), lerp(1.0, R[1] + big * 0.6, p)];
+    }
+    return { bx, by, rot, arms, crouch, hx: lerp(sx, T.x, p), hy: lerp(1.05, T.y, p), rx: R[0], ry: R[1] };
+  }
+  function drawKeeper(c, st) {
+    const k = keeperPose(st, 0), p = P(k.bx, k.by, KZ), s = p[2];
+    c.save(); c.translate(p[0], p[1]); c.scale(s, -s); c.rotate(k.rot);
+    c.lineCap = 'round'; c.lineJoin = 'round';
+    const lw = 0.05;
+    // legs
+    const legL = 0.8 * (1 - k.crouch * 0.45);
+    for (const sx of [-1, 1]) {
+      c.strokeStyle = C.ink; c.lineWidth = 0.17; c.beginPath(); c.moveTo(sx * 0.1, -0.25); c.lineTo(sx * (0.12 + k.crouch * 0.18), -0.25 - legL); c.stroke();
+      c.strokeStyle = '#1d2b38'; c.lineWidth = 0.13; c.stroke();
+    }
+    // arms
+    const ang = lerp(-0.35, 1.45, k.arms);
+    for (const sx of [-1, 1]) {
+      const hx = sx * (0.2 + Math.cos(ang) * 0.55), hyy = 0.3 + Math.sin(ang) * 0.6;
+      c.strokeStyle = C.ink; c.lineWidth = 0.14; c.beginPath(); c.moveTo(sx * 0.18, 0.28); c.lineTo(hx, hyy); c.stroke();
+      c.strokeStyle = '#2fb36b'; c.lineWidth = 0.1; c.stroke();
+      c.fillStyle = '#ffd84d'; c.beginPath(); c.arc(hx, hyy, 0.1, 0, TAU); c.fill(); c.lineWidth = lw * 0.8; c.strokeStyle = C.ink; c.stroke();
+    }
+    // torso + shorts
+    c.fillStyle = '#1d2b38'; rr(c, -0.2, -0.32, 0.4, 0.2, 0.06); c.fill();
+    c.fillStyle = '#2fb36b'; rr(c, -0.21, -0.18, 0.42, 0.55, 0.1); c.fill(); c.lineWidth = lw; c.strokeStyle = C.ink; c.stroke();
+    c.fillStyle = '#ffffff'; c.fillRect(-0.05, 0.02, 0.1, 0.2);
+    // head
+    c.fillStyle = '#c98d5a'; c.beginPath(); c.arc(0, 0.53, 0.13, 0, TAU); c.fill(); c.lineWidth = lw; c.strokeStyle = C.ink; c.stroke();
+    c.fillStyle = '#2a1b10'; c.beginPath(); c.arc(0, 0.56, 0.13, 0.15, Math.PI - 0.15); c.fill();
+    c.restore();
+  }
+  function ballAt(c, st) {
+    if (st.z + CZ < 0.9) return;
+    const sh = P(st.x, 0, st.z), b = P(st.x, st.y, st.z), r = BR * b[2];
+    c.fillStyle = 'rgba(10,25,40,' + (0.28 * clamp(1 - st.y / 3, 0.2, 1)).toFixed(3) + ')'; c.beginPath(); c.ellipse(sh[0], sh[1], r * 1.1, r * 0.35, 0, 0, TAU); c.fill();
+    drawBall(c, b[0], b[1], r, st.rot, st.skin || g.skin());
+  }
+  function cellQuad(k) {
+    const col = k % 3, row = k >= 3 ? 1 : 0, x0 = -GW + col * GW * 2 / 3, x1 = x0 + GW * 2 / 3, y0 = row * GH / 2, y1 = y0 + GH / 2;
+    return [P(x0, y0, GZ), P(x1, y0, GZ), P(x1, y1, GZ), P(x0, y1, GZ)];
+  }
+  function label(c, x, y, txt, size, bg) {
+    c.font = '700 ' + size + 'px Tajawal, sans-serif'; c.textAlign = 'center';
+    const w = c.measureText(txt).width + size * 1.2;
+    c.fillStyle = bg || 'rgba(18,40,60,.82)'; rr(c, x - w / 2, y - size * 1.05, w, size * 1.55, size * 0.5); c.fill();
+    c.fillStyle = '#fff'; c.fillText(txt, x, y);
+  }
+
+  /* ---------- the keeper's pick (who decides depends on the mode) ---------- */
+  function predictCell(a, cu) {
+    const s = { x: 0, y: BR, z: 0 }, v = vel(a, cu); let vx = v.vx, vy = v.vy;
+    for (let i = 0; i < 240 * 2; i++) {
+      vx += v.ax / 240; vy -= G / 240; s.x += vx / 240; s.y += vy / 240; s.z += v.vz / 240;
+      if (s.y < BR) { s.y = BR; if (vy < 0) vy = -vy * 0.45; }
+      if (s.z >= GZ) break;
+    }
+    return cellOf(s.x, s.y);
+  }
+  function kpick(a, cu) {
+    if (g.trial) return -1;                                   // the bot's hidden tries: a keeper who stays in the middle
+    if (host.oppTurn()) {                                    // the computer shoots, I am the keeper
+      const m = g.my; return m && m.m === host.round() && m.i === host.shotIdx() ? m.c : rndCell();
+    }
+    const mode = host.mode();
+    if (mode === 'duel') { const k = host.oppSide(); return k && k[0] === host.round() && k[1] === host.myIdx() && k[2] >= 0 && k[2] < 6 ? k[2] | 0 : rndCell(); }
+    const lvl = host.botLvl(), pr = mode === 'bot' ? (BOTP[lvl] || 0.25) : clamp(0.12 + 0.035 * host.streak(), 0.12, 0.5);
+    if (Math.random() < pr) return predictCell(a, cu);
+    if (mode === 'bot' && lvl !== 'easy' && g.hist.length >= 2 && Math.random() < 0.5) {
+      const n = [0, 0, 0, 0, 0, 0]; for (const k of g.hist.slice(-6)) n[k]++;
+      return n.indexOf(Math.max(...n));
+    }
+    return rndCell();
+  }
+  const keeperOpen = () => host.oppTurn() && host.ready() && !(g.my && g.my.m === host.round() && g.my.i === host.shotIdx());
+  function pickCell(k) {
+    g.my = { m: host.round(), i: host.shotIdx(), c: k };
+    if (host.mode() === 'duel') host.side([g.my.m, g.my.i, k]);
+    sfx.tick(1400);
+  }
+
+  /* ---------- shot ---------- */
+  function curveOf(a) {
+    const L = Math.hypot(a.ax, a.ay); if (L < 30 || g.path.length < 3) return 0;
+    const ux = a.ax / L, uy = a.ay / L; let b = 0;
+    for (const p of g.path) { const d = p.ax * uy - p.ay * ux; if (Math.abs(d) > Math.abs(b)) b = d; }
+    const m = Math.abs(b); return m < 14 ? 0 : Math.sign(b) * Math.min(1, (m - 14) / 60);
+  }
+  function vel(a, cu) {
+    const tf = 0.72 - 0.22 * clamp(Math.hypot(a.ax, a.ay) / MAXD, 0, 1), tx = a.ax * KX, ty = BR + Math.max(0, a.ay - 45) * KY, ax = -cu * AC;
+    return { vx: tx / tf - 0.5 * ax * tf, vy: (ty - BR + 0.5 * G * tf * tf) / tf, vz: GZ / tf, ax };
+  }
+  function postHit(s, px, py, pz, axis) {
+    // a goal post (axis 'y': vertical at x=px) or the bar (axis 'x': horizontal at y=py), radius POST
+    let dx, dy, dz;
+    if (axis === 'y') { if (s.y > GH + POST) return 0; dx = s.x - px; dy = 0; dz = s.z - pz; }
+    else { if (Math.abs(s.x) > GW) return 0; dx = 0; dy = s.y - py; dz = s.z - pz; }
+    const d = Math.hypot(dx, dy, dz), m = BR + POST;
+    if (d >= m || d < 1e-5) return 0;
+    const nx = dx / d, ny = dy / d, nz = dz / d; s.x += nx * (m - d); s.y += ny * (m - d); s.z += nz * (m - d);
+    const vn = s.vx * nx + s.vy * ny + s.vz * nz; if (vn >= 0) return 0;
+    s.vx -= 1.55 * vn * nx; s.vy -= 1.55 * vn * ny; s.vz -= 1.55 * vn * nz; s.ax = 0;
+    return -vn;
+  }
+
+  const g = {
+    id: 'penalty', name: 'ضربة جزاء', tag: 'سدّد واختر وين يطير الحارس', color: '#5cbd55',
+    lw: [560, 720], minH: [820, 470], skins: SK, discrete: [0, 5, 8, 10], demoDir: [0, 110],
+    hint: 'اسحب الكورة للخلف ثم أفلت: كل ما سحبت أطول طلعت أعلى، ويمين ويسار يوجّهها، والسحب المنحني يقوّسها. الزوايا العلوية (التسعة) = 5 نقاط.',
+    st: null, acc: 0, path: [], my: null, hist: [], trial: false,
+    origin() { const b = P(0, BR, 0); return { x: b[0], y: b[1] }; },
+    cellPos(k) { const q = cellC(k), p = P(q.x, q.y, GZ); return { x: p[0], y: p[1] }; },   // world coords of a keeper cell (tests)
+    layout() {
+      const LW = View.LW, LH = View.LH;
+      f = Math.min(1.9 * LW, (View.portrait ? 1.25 : 1.32) * LH); cx = LW / 2;
+      const gb = LH * (View.portrait ? 0.68 : 0.78); hy = gb - CAMH * f / CZ;
+    },
+    reset() {
+      const ph = rnd(0, TAU);
+      g.st = { x: 0, y: BR, z: 0, vx: 0, vy: 0, vz: 0, ax: 0, rot: 0, w: 0, fly: false, t: 0, clock: ph, kx: 0.35 * Math.sin(ph), kc: -1, kp: 0, kt: 0,
+        cu: 0, post: 0, goal: false, gx: 0, gy: 0, saved: false, cross: null, endT: -1, net: 0, kwait: 0, swait: 0, preview: null, big: 0, guess: false };
+      g.path = [];
+    },
+    minPower(a) { return a.ay > 30; },
+    canShoot() {
+      if (host.mode() !== 'duel') return true;
+      const k = host.oppSide();
+      return !!(k && k[0] === host.round() && k[1] === host.myIdx()) || (g.st && g.st.swait > WAIT_T);
+    },
+    botReady() { return !!(g.my && g.my.m === host.round() && g.my.i === host.shotIdx()); },
+    status() {
+      if (keeperOpen()) return '🧤 أنت الحارس! اختر وين تطير قبل التسديدة';
+      if (host.oppTurn()) return '🧤 اخترت مكانك. انتظر التسديدة…';
+      if (host.mode() === 'duel' && host.myTurn() && !g.canShoot()) return '⏳ الحارس يختار وين يطير…';
+      return '';
+    },
+    tap(w) {
+      if (!keeperOpen()) return false;
+      const s = P(0, 0, GZ)[2], u = (w.x - cx) / s, v = CAMH - (w.y - hy) / s;
+      if (Math.abs(u) > GW + 1.2 || v < -0.8 || v > GH + 1) return false;
+      pickCell((v > GH / 2 ? 3 : 0) + clamp(Math.floor((u + GW) / (GW * 2 / 3)), 0, 2));
+      return true;
+    },
+    preview(a) {
+      const st = g.st;
+      if (Math.hypot(a.ax, a.ay) < 4) g.path = [];
+      g.path.push({ ax: a.ax, ay: a.ay }); if (g.path.length > 400) g.path.shift();
+      if (!g.minPower(a)) { st.preview = { weak: true }; return; }
+      const cu = curveOf(a), v = vel(a, cu), pts = []; let x = 0, y = BR, z = 0, vx = v.vx, vy = v.vy, next = 0;
+      for (let i = 0; i < 240 * 1.2; i++) {
+        vx += v.ax / 240; vy -= G / 240; x += vx / 240; y += vy / 240; z += v.vz / 240;
+        if (y < BR) { y = BR; if (vy < 0) vy = -vy * 0.45; }
+        if (i / 240 >= next) { pts.push([x, y, z]); next += 0.045; }
+        if (z >= GZ) { pts.push([x, y, z]); break; }
+      }
+      st.preview = { pts, cu };
+    },
+    launch(a) {
+      const s = g.st, cu = curveOf(a), v = vel(a, cu);
+      s.vx = v.vx; s.vy = v.vy; s.vz = v.vz; s.ax = v.ax; s.cu = cu; s.w = 6 + Math.abs(cu) * 8;
+      s.fly = true; s.preview = null; g.acc = 0; g.path = [];
+      s.big = host.hintOff() ? 0.15 : 0;
+      s.kc = kpick(a, cu); s.kt = 0; s.kp = 0;
+    },
+    stepBall(dt) {
+      const s = g.st; s.t += dt; s.kt += dt; s.kp = s.kc >= 0 ? clamp((s.kt - 0.08) / DIVE, 0, 1) : 0;
+      const pz = s.z;
+      s.vx += s.ax * dt; s.vy -= G * dt; s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt; s.rot += s.w * dt * Math.sign(s.vz || 1);
+      if (s.y < BR) {
+        s.y = BR; if (s.vy < -1.5) sfx.thud(Math.abs(s.vy) * 60);
+        if (s.vy < 0) s.vy = -s.vy * 0.45; s.vx *= 0.985; s.vz *= 0.985; s.ax *= 0.9;
+        if (Math.abs(s.vy) < 0.4) { s.vy = 0; s.vx *= 1 - 1.2 * dt; s.vz *= 1 - 1.2 * dt; s.w *= 1 - 1.5 * dt; }
+      }
+      // keeper
+      if (!s.saved && !s.goal && pz < KZ && s.z >= KZ) {
+        const k = keeperPose(s, s.big), dx = (s.x - k.hx) / k.rx, dy = (s.y - k.hy) / k.ry;
+        if (dx * dx + dy * dy < 1) {
+          s.saved = true; s.endT = s.t; s.z = KZ - 0.02; s.ax = 0;
+          s.vz = -Math.abs(s.vz) * 0.28; s.vx = (s.x - k.hx) * 2.2 + s.vx * 0.15; s.vy = Math.abs(s.vy) * 0.3 + 2.2; s.w = -s.w;
+          sfx.clack(1600); FX.shake(5); const q = P(s.x, s.y, s.z); FX.dust(q[0], q[1], 10, '#ffffff');
+        }
+      }
+      // posts and bar
+      let h = 0;
+      if (!s.goal) { h = postHit(s, -GW, 0, GZ, 'y'); h = Math.max(h, postHit(s, GW, 0, GZ, 'y'), postHit(s, 0, GH, GZ, 'x')); }
+      if (h > 0.5) { s.post++; sfx.clack(h * 300); sfx.tick(1500); FX.shake(3); }
+      // crossing the goal line
+      if (s.cross === null && !s.saved && pz < GZ && s.z >= GZ) {
+        s.cross = { x: s.x, y: s.y, t: s.t };
+        if (Math.abs(s.x) < GW && s.y < GH) { s.goal = true; s.gx = s.x; s.gy = s.y; s.endT = s.t; s.ax = 0; s.net = 1; sfx.thud(900); }
+        else s.endT = s.t;
+      }
+      if (s.goal) {
+        const back = GZ + 1.5 - (clamp(s.y, 0, GH) / GH) * 0.7;
+        if (s.z > back - BR) { s.z = back - BR; s.vz = -Math.abs(s.vz) * 0.12; s.vx *= 0.5; s.vy *= 0.6; }
+        if (Math.abs(s.x) > GW - BR) { s.x = Math.sign(s.x) * (GW - BR); s.vx = -s.vx * 0.2; }
+        if (s.y > GH - BR) { s.y = GH - BR; s.vy = -Math.abs(s.vy) * 0.2; }
+      }
+      if (s.z > 21) { s.z = 21; s.vz = 0; s.vx *= 0.5; }
+    },
+    update(dt, mode) {
+      const s = g.st; let res = null;
+      s.clock += dt; s.net = Math.max(0, s.net - dt * 1.6);
+      if (!s.fly) s.kx = 0.35 * Math.sin(s.clock * 2.1);
+      if (keeperOpen()) { s.kwait += dt; if (s.kwait > KEEP_T) pickCell(rndCell()); }
+      if (host.mode() === 'duel' && !host.oppTurn() && mode === 'ready') s.swait += dt;
+      if (mode === 'flying') {
+        g.acc += Math.min(dt, 0.05);
+        while (g.acc >= 1 / 240) { g.stepBall(1 / 240); g.acc -= 1 / 240; }
+        const sp = Math.hypot(s.vx, s.vy, s.vz);
+        if (s.goal && s.t - s.endT > 0.9) res = g.result();
+        else if (s.saved && s.t - s.endT > 0.9) res = g.result();
+        else if (!s.goal && !s.saved && s.cross && s.t - s.endT > 0.55) res = g.result();
+        else if (!s.cross && !s.saved && sp < 0.4) res = g.result();
+        else if (s.t > 4) res = g.result();
+      }
+      return res;
+    },
+    result() {
+      const s = g.st, guess = s.kc >= 0 && s.cross && (s.kc % 3) === cellOf(s.cross.x, s.cross.y) % 3;
+      if (s.goal) {
+        const k = cellOf(s.gx, s.gy), corner = k % 3 !== 1;
+        if (!host.oppTurn() && host.mode() !== 'duel') { g.hist.push(k); if (g.hist.length > 20) g.hist.shift(); }
+        let base = corner ? (k >= 3 ? 5 : 3) : 1; const bits = [];
+        if (s.post) { base += 2; bits.push(s.cross && s.cross.y > GH - 0.3 ? 'من العارضة +2' : 'من القائم +2'); }
+        if (Math.abs(s.cu) > 0.35) { base += 1; bits.push('مقوّسة +1'); }
+        if (guess) bits.push('رغم إن الحارس عرفها');
+        const q = P(s.gx, s.gy, GZ);
+        return { ok: true, base, x: q[0], y: q[1], title: corner ? (k >= 3 ? 'في التسعة! 🎯' : 'زاوية أرضية!') : 'جوووول!', sub: bits.join(' · ') };
+      }
+      if (s.saved) return { ok: false, title: 'صدّها الحارس! 🧤', sub: 'عرف مكانها. جرّب زاوية ثانية' };
+      if (s.cross) {
+        const over = s.cross.y >= GH;
+        if (s.post) return { ok: false, title: over ? 'ضربت العارضة!' : 'ضربت القائم!', sub: 'قريبة مرة! عدّل شوي' };
+        return over ? { ok: false, title: 'فوق العارضة', sub: 'اسحب أقصر شوي' } : { ok: false, title: 'برا القائم', sub: 'صوّب أقرب للمرمى' };
+      }
+      return { ok: false, title: 'ضعيفة', sub: 'اسحب أطول' };
+    },
+    skin() { return host.skin() || SK[0]; },
+    draw(c, st, now, o) {
+      if (o.watch && st.idx !== host.shotIdx()) st = g.st;          // an old pose from the opponent's last shot
+      View.screen(c); c.fillStyle = '#5cbd55'; c.fillRect(0, 0, View.w, View.h);
+      View.world(c, (Math.random() - .5) * FX.shakeV * 2, (Math.random() - .5) * FX.shakeV * 2);
+      const xl = -View.ox / View.scale - 30, xr = (View.w - View.ox) / View.scale + 30;
+      drawPitch(c, xl, xr, now);
+      drawNet(c, st.net || 0);
+      if (st.z > GZ) ballAt(c, st);
+      if (st.z > KZ && st.z <= GZ) { drawFrame(c); ballAt(c, st); drawKeeper(c, st); }
+      else { drawFrame(c); drawKeeper(c, st); }
+      // keeper's pick (I am the keeper) or waiting for it (I shoot)
+      const open = keeperOpen(), mine = g.my && g.my.m === host.round() && g.my.i === host.shotIdx() && host.oppTurn();
+      if ((open || mine) && !st.fly) {
+        for (let k = 0; k < 6; k++) {
+          const q = cellQuad(k), sel = mine && g.my.c === k;
+          c.fillStyle = sel ? 'rgba(255,216,77,.6)' : 'rgba(255,255,255,' + (0.3 + 0.1 * Math.sin(now / 250 + k)).toFixed(3) + ')';
+          quad(c, q[0], q[1], q[2], q[3]); c.fill(); c.lineWidth = 2.5; c.strokeStyle = sel ? C.sun : C.ink; c.setLineDash(sel ? [] : [6, 5]); c.stroke(); c.setLineDash([]);
+          if (sel) { c.font = '700 ' + (q[1][0] - q[0][0]) * 0.32 + 'px Tajawal, sans-serif'; c.textAlign = 'center'; c.fillText('🧤', (q[0][0] + q[2][0]) / 2, (q[0][1] + q[2][1]) / 2 + (q[1][0] - q[0][0]) * 0.11); }
+        }
+        const top = P(0, 0, GZ - 3.2);
+        if (open) label(c, top[0], top[1], 'أنت الحارس: اضغط وين تطير · ' + Math.max(0, Math.ceil(KEEP_T - g.st.kwait)), 19);
+        else label(c, top[0], top[1], 'اخترت مكانك 🧤', 19, 'rgba(47,179,107,.9)');
+      } else if (!o.watch && host.mode() === 'duel' && host.myTurn() && !g.canShoot() && !st.fly) {
+        const top = P(0, 0, GZ - 3.2); label(c, top[0], top[1], '⏳ الحارس يختار… ' + Math.max(0, Math.ceil(WAIT_T - g.st.swait)), 19);
+      }
+      // aim preview
+      if (o.aiming && st.preview && !st.preview.weak) {
+        const pts = st.preview.pts, n = (PREF.assist && !o.hintOff) ? pts.length : Math.min(5, pts.length);
+        for (let i = 0; i < n; i++) {
+          const q = P(pts[i][0], pts[i][1], pts[i][2]), k = 1 - i / (pts.length + 4), r = Math.max(2, 0.045 * q[2]);
+          c.globalAlpha = 0.35 + 0.65 * k; disc(c, q[0], q[1], r); c.fillStyle = '#fff'; c.fill(); c.lineWidth = 1.3; c.strokeStyle = 'rgba(18,40,60,.6)'; c.stroke();
+        }
+        c.globalAlpha = 1;
+      }
+      if (st.z <= KZ) ballAt(c, st);
+    },
+    pose() {
+      const s = g.st, r = (n) => Math.round(n * 100) / 100;
+      return [wal('penalty').use, r(s.x), r(s.y), r(s.z), r(s.rot), s.kc, r(s.kp), r(s.kx), s.fly ? 1 : 0, r(s.net), host.myIdx()];
+    },
+    watchState(p) {
+      return { skin: SK[Math.round(p[0])] || SK[0], x: p[1], y: p[2], z: p[3], rot: p[4], kc: Math.round(p[5]), kp: p[6], kx: p[7], fly: p[8] > 0.5, net: p[9], idx: Math.round(p[10]), preview: null };
+    },
+    turnStart() {},
+    thumb(c, w, h) {
+      const keep = [f, hy, cx], s = Math.min(w, h);
+      const sky = c.createLinearGradient(0, 0, 0, h); sky.addColorStop(0, '#a9ecc0'); sky.addColorStop(1, '#e4fbe9'); c.fillStyle = sky; c.fillRect(0, 0, w, h);
+      f = Math.min(w * 0.8, h * 1.1) * 16 / (GW * 2); cx = w / 2; hy = h * 0.56 - CAMH * f / (GZ + CZ);
+      const gb = P(0, 0, GZ)[1];
+      c.fillStyle = '#5cbd55'; c.fillRect(0, gb - s * 0.05, w, h); c.fillStyle = '#4fae4a'; for (let y = gb + s * 0.07; y < h; y += s * 0.14) c.fillRect(0, y, w, s * 0.07);
+      c.strokeStyle = 'rgba(255,255,255,.85)'; c.lineWidth = Math.max(1.5, s / 120); c.beginPath(); c.moveTo(0, gb); c.lineTo(w, gb); c.stroke();
+      drawNet(c, 0.5); drawFrame(c);
+      drawKeeper(c, { kc: 3, kp: 0.8, kx: 0 });
+      const b = P(2.95, 2.0, GZ - 0.2), br = Math.max(6, s * 0.055);
+      c.strokeStyle = 'rgba(18,40,60,.6)'; c.lineWidth = Math.max(2, s / 80); c.setLineDash([2, s / 28]); c.lineCap = 'round';
+      c.beginPath(); c.moveTo(w * 0.45, h * 0.98); c.quadraticCurveTo(w * 0.85, h * 0.6, b[0], b[1]); c.stroke(); c.setLineDash([]);
+      drawBall(c, b[0], b[1], br, 0.4, SK[0]);
+      [f, hy, cx] = keep;
+    },
+    skinThumb(c, w, h, skin) { drawBall(c, w / 2, h / 2, Math.min(w, h) * 0.34, 0.3, skin); }
+  };
+  return g;
+})());
+
 /* ================= net: PeerJS rooms (moved as-is from the live page) =================
    صاحب أول دخول للاسم هو المضيف ويوزّع حالة الجميع؛ الباقون يتصلون به. */
 function joinRoom(name) {
@@ -1561,6 +1955,16 @@ host.hintOff = hintOff;
 host.skin = () => (GAME ? (S.bot ? botSkin() : GAME.skins[wal(GAME.id).use] || null) : null);
 host.streak = () => (S.bot ? BOT.streak : S.streak);
 host.solo = () => !D.on;
+host.mode = () => (!D.on ? 'solo' : D.bot ? 'bot' : 'duel');
+host.botLvl = () => D.bot;
+host.round = () => D.m;
+host.myIdx = () => D.h.length;
+host.shotIdx = () => (D.bot ? BOT.h.length : oppH().length);
+host.myTurn = () => D.on && myTurn();
+host.oppTurn = () => !!(D.on && (D.bot ? botTurn() : oppTurn()));
+host.ready = () => S.mode === 'ready';
+host.side = (v) => { D.k = v; pushPresence(); };      // a few numbers for the opponent (the keeper's pick)
+host.oppSide = () => (D.opp && D.opp.k) || null;
 
 /* ---------- hub ---------- */
 function sizeCanvas(c, w, h) {
@@ -1671,7 +2075,7 @@ function aimOf(d) {
   if (l > MAXD) { ax *= MAXD / l; ay *= MAXD / l; }
   return { ax, ay };
 }
-const canThrow = () => GAME && S.mode === 'ready' && (!D.on || myTurn());
+const canThrow = () => GAME && S.mode === 'ready' && (!D.on || myTurn()) && (!GAME.canShoot || GAME.canShoot());
 
 /* ---------- watching the opponent ---------- */
 const W = { cur: null };
@@ -1698,7 +2102,7 @@ function tick(dt, now) {
   const mt = D.on && D.phase === 'play' && myTurn();
   if (mt && !S.wasTurn) { if (!D.bot) GAME.turnStart(D.opp && D.opp.g, { first: D.first, n: D.h.length }); if (S.mode === 'ready') GAME.reset(); }
   S.wasTurn = mt;
-  if (!S.bot && S.mode === 'ready' && botTurn() && performance.now() > (S.botWait || 0)) botBegin();
+  if (!S.bot && S.mode === 'ready' && botTurn() && performance.now() > (S.botWait || 0) && (!GAME.botReady || GAME.botReady())) botBegin();
   const res = S.bot ? botStep(dt) : GAME.update(dt, S.mode);
   if (res && S.mode === 'flying') finish(res);
   if (S.mode === 'result') { S.resultT -= dt; if (S.resultT <= 0) { S.mode = 'ready'; if (S.bot) { botEnd(); S.botWait = performance.now() + 400; } GAME.reset(); } }
@@ -1711,6 +2115,7 @@ function tick(dt, now) {
   GAME.draw(ctx, st, now, { aiming: (S.mode === 'aiming' && !wv) || !!(S.bot && S.bot.phase === 'aim'), hintOff: hintOff(), watch: !!wv });
   View.world(ctx); FX.draw(ctx);
   View.screen(ctx); drawDrag(now);
+  if (D.on && GAME.status && now - (S.hudT || 0) > 250) { S.hudT = now; renderDuelHud(); }
 }
 function drawDrag(now) {
   const bd = botDrag(), d = bd || S.drag, c = ctx;
@@ -1735,7 +2140,11 @@ function drawDrag(now) {
 /* ---------- input ---------- */
 function pt(e) { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
 cv.addEventListener('pointerdown', (e) => {
-  if (!canThrow()) return;
+  if (!canThrow()) {
+    // games with a second role (the penalty keeper) take a tap while the other player is up
+    if (GAME && GAME.tap) { const p = pt(e); if (GAME.tap(View.toWorld(p.x, p.y))) { audio(); e.preventDefault(); } }
+    return;
+  }
   audio();
   try { cv.setPointerCapture(e.pointerId); } catch (err) {}
   const p = pt(e);
@@ -1808,7 +2217,8 @@ function readPeer(p) {
   const x = p.presence || {};
   const hh = Array.isArray(x.h) ? x.h.slice(0, ROUNDS + TIE_MAX).map((v) => clamp(Math.round(+v) || 0, 0, 60)) : [];
   const g = Array.isArray(x.g) && x.g.length <= 64 && x.g.every(Number.isFinite) ? x.g : null;
-  return { n: clean(x.n, 14) || 'لاعب', m: clamp(Math.round(+x.m) || 1, 1, 999), rd: x.rd === true, g, c: Array.isArray(x.c) ? x.c.slice(-5) : [], h: hh, a: x.a === 1 };
+  const k = Array.isArray(x.k) && x.k.length <= 8 && x.k.every(Number.isFinite) ? x.k : null;
+  return { n: clean(x.n, 14) || 'لاعب', m: clamp(Math.round(+x.m) || 1, 1, 999), rd: x.rd === true, g, k, c: Array.isArray(x.c) ? x.c.slice(-5) : [], h: hh, a: x.a === 1 };
 }
 function players() {
   return D.nr.peers().filter((p) => p.kind === 'viewer' && (p.sameTab || !p.isMe))
@@ -1819,7 +2229,7 @@ function pushPresence() {
   if (!D.nr || !GAME) return;
   const live = performance.now() < sendUntil && GAME.st;
   if (live) { try { D.lastG = GAME.pose(); } catch (e) {} }
-  D.nr.presence({ n: clean(D.nick, 14), m: D.m, rd: D.rd, h: D.h, t: D.t, c: chat.mine, g: D.lastG, a: PREF.assist ? 1 : 0 }).catch(() => {});
+  D.nr.presence({ n: clean(D.nick, 14), m: D.m, rd: D.rd, h: D.h, t: D.t, c: chat.mine, g: D.lastG, k: D.k, a: PREF.assist ? 1 : 0 }).catch(() => {});
 }
 setInterval(() => {
   if (!D.on || !D.nr) return;
@@ -1829,6 +2239,9 @@ setInterval(() => {
 function oppH() { return D.opp && D.opp.m === D.m ? D.opp.h : []; }
 const myTurn = () => D.phase === 'play' && performance.now() > (D.turnAt || 0) &&
   (D.first ? D.h.length <= oppH().length : D.h.length < oppH().length);
+// the opponent is up (or about to be): their throw count is behind mine by the turn order
+const oppTurn = () => (D.phase === 'play' || D.phase === 'done') && !!D.opp && D.opp.m === D.m &&
+  oppH().length < need(D.h, oppH()) && (D.first ? oppH().length < D.h.length : oppH().length <= D.h.length);
 
 function feed(msg) { D.feedMsg = msg; D.feedUntil = performance.now() + 3200; renderDuelHud(); setTimeout(renderDuelHud, 3300); }
 function pips(sel, arr) {
@@ -1839,6 +2252,7 @@ function pips(sel, arr) {
 }
 function statusText() {
   const on = D.opp ? D.opp.n : 'صديقك';
+  if (GAME && GAME.status && (D.phase === 'play' || D.phase === 'done')) { const t = GAME.status(); if (t) return t; }
   if (S.bot && S.bot.phase === 'think') return '🤖 الكمبيوتر يفكّر…';
   if (D.phase === 'play' && !myTurn()) return 'دور ' + on + ' 👀';
   if (D.phase === 'play' && D.h.length >= ROUNDS) return 'دورك! ضربة ترجيح ' + (D.h.length - ROUNDS + 1) + ' ⚡ اللي يتقدّم يفوز';
@@ -1933,7 +2347,7 @@ async function startDuel(code) {
 }
 function enterDuel(nr, code) {
   D.busy = false; D.nr = nr; D.code = code; D.on = true; D.menu = false; D.full = false; D.invite = false;
-  D.m = 1; D.rd = false; D.h = []; D.t = Date.now(); D.oppId = null; D.opp = null; D.oppSeen = 0; D.phase = 'off';
+  D.m = 1; D.rd = false; D.h = []; D.k = null; D.t = Date.now(); D.oppId = null; D.opp = null; D.oppSeen = 0; D.phase = 'off';
   D.unsub = nr.onPeers(() => evaluate(), () => {
     if (!D.on) return;
     leaveDuel(); D.menu = true; D.err = 'انقطع الاتصال بالتحدي.'; renderPanel();
@@ -1946,7 +2360,7 @@ function leaveDuel() {
   if (D.unsub) { D.unsub(); D.unsub = null; }
   if (D.nr) { const nr = D.nr; D.nr = null; nr.leave().catch(() => {}); }
   D.lastCode = D.code; chatReset(); D.lastG = null; D.turnAt = 0; sendUntil = 0; D.on = false; D.menu = false; D.full = false; D.busy = false; D.phase = 'off'; D.code = '';
-  D.m = 1; D.rd = false; D.h = []; D.opp = null; D.oppId = null; D.oppSeen = 0; D.leaveArm = 0; W.cur = null;
+  D.m = 1; D.rd = false; D.h = []; D.k = null; D.opp = null; D.oppId = null; D.oppSeen = 0; D.leaveArm = 0; W.cur = null;
   S.streak = 0; if (GAME && GAME.clear) GAME.clear();
   if (GAME && S.mode === 'ready') GAME.reset();
   if (People.pend && People.pend.code === D.lastCode) People.pend = null;
@@ -2222,7 +2636,7 @@ const BOT_LV = {
   hard: { name: 'صعب', n: 44, p: 0.88, bonus: 100 }
 };
 // [axMin, axMax, ayMin, ayMax] of the drag the bot samples, per game
-const BOT_BOX = { bottle: [-10, 200, 40, 260], basket: [0, 230, 20, 260], paper: [0, 230, 20, 260], puck: [-55, 55, 140, 245], cans: [0, 230, 20, 260] };
+const BOT_BOX = { bottle: [-10, 200, 40, 260], basket: [0, 230, 20, 260], paper: [0, 230, 20, 260], puck: [-55, 55, 140, 245], cans: [0, 230, 20, 260], penalty: [-140, 140, 50, 210] };
 const BOT_DT = 1 / 60, BOT_AIM = 48, BOT_MAXSTEPS = 60 * 10;
 const BOT = { lvl: null, h: [], m: 1, streak: 0, room: null };
 const botName = () => 'كمبيوتر · ' + BOT_LV[BOT.lvl].name;
@@ -2241,7 +2655,7 @@ function botRoom() {
     emit,
     peers: () => [
       { kind: 'viewer', peer: 'me', presence: mine, isMe: true, sameTab: true },
-      { kind: 'viewer', peer: 'bot', presence: { n: botName(), m: BOT.m, rd: true, h: BOT.h.slice(), t: (+mine.t || Date.now()) + 1, c: [], g: null, a: 0 }, isMe: false, sameTab: false }
+      { kind: 'viewer', peer: 'bot', presence: { n: botName(), m: BOT.m, rd: true, h: BOT.h.slice(), t: (+mine.t || Date.now()) + 1, c: [], g: null, k: null, a: 0 }, isMe: false, sameTab: false }
     ],
     presence: (p) => { mine = p; if (p.m > BOT.m) { BOT.m = p.m; BOT.h = []; BOT.streak = 0; } emit(); return Promise.resolve(); },
     onPeers: (c) => { cb = c; return () => { cb = null; }; },
@@ -2289,7 +2703,7 @@ function botRun(aim, seed) {
 }
 function botTrials(budgetMs) {
   const b = S.bot, lv = BOT_LV[BOT.lvl], t0 = performance.now();
-  const fxN = FX.parts.length, sh = FX.shakeV, snd = PREF.sound; PREF.sound = false;
+  const fxN = FX.parts.length, sh = FX.shakeV, snd = PREF.sound; PREF.sound = false; GAME.trial = true;
   try {
     while (b.trials.length < lv.n && performance.now() - t0 < budgetMs) {
       const okT = b.trials.filter((x) => x.pts > 0).sort((p, q) => q.pts - p.pts);
@@ -2298,7 +2712,7 @@ function botTrials(budgetMs) {
       let res = null; try { res = botRun(aim, b.seed); } catch (e) { console.error(e); }
       b.trials.push({ aim, pts: res && res.ok ? res.base : 0 });
     }
-  } finally { botRestore(b.snap); FX.parts.length = Math.min(FX.parts.length, fxN); FX.shakeV = sh; PREF.sound = snd; }
+  } finally { botRestore(b.snap); FX.parts.length = Math.min(FX.parts.length, fxN); FX.shakeV = sh; PREF.sound = snd; GAME.trial = false; }
   return b.trials.length >= lv.n;
 }
 function botPick() {
@@ -2380,7 +2794,10 @@ function botDrag() {
 /* ================= cloud: Firebase (anonymous players, wallets, codes, gifts, bans, leaderboard) =================
    Without FB_CONFIG everything stays local (localStorage) exactly as before.
    Wallet writes use increments, checked by firestore.rules (op: play | spend | code | gift). */
-const GAME_IDS = ['bottle', 'basket', 'paper', 'puck', 'cans'];
+const GAME_IDS = ['bottle', 'basket', 'paper', 'puck', 'cans', 'penalty'];
+// games added after the first rules: if the project still runs older rules, their wallet can't be created,
+// and they stay local-only (Cloud.skip) instead of breaking the cloud for the other games
+const NEW_IDS = ['penalty'];
 const nameKey = (s) => clean(s, 16).toLowerCase().replace(/[\s\u0640\u064b-\u065f]/g, '')
   .replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/[\/.#$\[\]~*`]/g, '').slice(0, 24);
 const jget = (k, d) => { try { return JSON.parse(rawGet(k) || 'null') || d; } catch (e) { return d; } };
@@ -2388,7 +2805,7 @@ const fmtDate = (ts) => { try { return (ts && ts.toDate ? ts.toDate() : new Date
 
 const Cloud = {
   on: false, ready: false, uid: null, db: null, name: '', banned: null,
-  ev: null, shop: null, ann: null, inbox: [], lb: {}, lbGame: 'bottle', msg: '', busy: false, codeGame: '',
+  skip: {}, ev: null, shop: null, ann: null, inbox: [], lb: {}, lbGame: 'bottle', msg: '', busy: false, codeGame: '',
   pend: jget('bf2-pend', {}),           // gid -> {dp, earn}: progress not yet written to the cloud
   lastAt: 0, q: Promise.resolve(),
 
@@ -2397,10 +2814,10 @@ const Cloud = {
   price(gid, p) { return Math.round(p * (1 - this.sale(gid) / 100)); },
   pd(gid) { return this.pend[gid] || (this.pend[gid] = { dp: 0, earn: 0 }); },
   savePend() { rawSet('bf2-pend', JSON.stringify(this.pend)); },
-  earn(gid, n) { if (!this.on) return; this.pd(gid).earn += n; this.savePend(); },
+  earn(gid, n) { if (!this.on || this.skip[gid]) return; this.pd(gid).earn += n; this.savePend(); },
   played(gid) {
     const w = wal(gid); w.plays++; saveWallets();
-    if (!this.on) return;
+    if (!this.on || this.skip[gid]) return;
     this.pd(gid).dp++; this.savePend();
     if (this.pend[gid].dp >= 5) this.flush(gid);
   },
@@ -2409,7 +2826,7 @@ const Cloud = {
 
   /* ---------- writes ---------- */
   flush(gid) {
-    if (!this.ready || this.banned) return;
+    if (!this.ready || this.banned || this.skip[gid]) return;
     return this.run(async () => {
       const p = this.pend[gid]; if (!p || p.dp < 1) return;
       const dp = Math.min(p.dp, 50);
@@ -2425,7 +2842,7 @@ const Cloud = {
   },
   flushAll() { for (const g of GAME_IDS) if (this.pend[g] && this.pend[g].dp > 0) this.flush(g); },
   spend(gid, cost, item) {
-    if (!this.ready) return;
+    if (!this.ready || this.skip[gid]) return;
     const F = this.F(), patch = { use: item, op: 'spend', ref: '', at: F.serverTimestamp() };
     if (cost > 0) { patch.coins = F.increment(-cost); patch.own = F.arrayUnion(item); }
     return this.run(async () => {
@@ -2471,18 +2888,25 @@ const Cloud = {
     this.ev = ev; this.shop = shop; this.ann = ann;
     if (ban.exists()) { this.banned = ban.data(); renderCloud(); return; }
     const have = {}; ws.forEach((s) => { have[s.id] = s.data(); });
-    const b = F.writeBatch(db); let n = 0;
+    const b = F.writeBatch(db); let n = 0; const late = [];
+    const fresh = (g) => {
+      const w = wal(g);
+      w.coins = Math.min(5000, w.coins); w.best = Math.min(100000, w.best); w.own = w.own.filter((i) => i >= 0 && i < 40).slice(0, 40); if (!w.own.length) w.own = [0];
+      if (!w.own.includes(w.use)) w.use = w.own[0];
+      return { coins: w.coins, own: w.own, use: w.use, best: w.best, plays: w.plays, op: 'new', ref: '', at: F.serverTimestamp() };
+    };
     for (const g of GAME_IDS) {
       if (have[g]) this.applyWallet(g, have[g]);
-      else {
-        const w = wal(g); this.pend[g] = { dp: 0, earn: 0 };
-        w.coins = Math.min(5000, w.coins); w.best = Math.min(100000, w.best); w.own = w.own.filter((i) => i >= 0 && i < 40).slice(0, 40); if (!w.own.length) w.own = [0];
-        if (!w.own.includes(w.use)) w.use = w.own[0];
-        b.set(F.doc(db, 'wallets', uid, 'games', g), { coins: w.coins, own: w.own, use: w.use, best: w.best, plays: w.plays, op: 'new', ref: '', at: F.serverTimestamp() }); n++;
-      }
+      else if (NEW_IDS.includes(g)) late.push(g);
+      else { this.pend[g] = { dp: 0, earn: 0 }; b.set(F.doc(db, 'wallets', uid, 'games', g), fresh(g)); n++; }
     }
     if (n) { await b.commit(); this.lastAt = Date.now(); }
     else this.lastAt = Date.now() - 60000;
+    for (const g of late) {
+      this.pend[g] = { dp: 0, earn: 0 };
+      try { await F.setDoc(F.doc(db, 'wallets', uid, 'games', g), fresh(g)); this.lastAt = Date.now(); }
+      catch (e) { this.skip[g] = true; }
+    }
     this.savePend(); saveWallets();
     if (me.exists()) this.useName(me.data().name);
     else await this.setName(clean(PREF.nick, 14) || ('لاعب' + Math.floor(1000 + Math.random() * 9000)));
@@ -2544,7 +2968,7 @@ const Cloud = {
     if (old && old.nameKey && old.nameKey !== k) b.delete(F.doc(db, 'names', old.nameKey));
     b.set(F.doc(db, 'names', k), { uid: this.uid });
     const prof = { name: show, nameKey: k, seen: F.serverTimestamp(), plays: old ? old.plays | 0 : totalPlays() };
-    for (const g of GAME_IDS) prof['b_' + g] = old && Number.isFinite(old['b_' + g]) ? old['b_' + g] : Math.min(100000, wal(g).best);
+    for (const g of GAME_IDS) if (!this.skip[g]) prof['b_' + g] = old && Number.isFinite(old['b_' + g]) ? old['b_' + g] : Math.min(100000, wal(g).best);
     b.set(F.doc(db, 'players', this.uid), prof);
     await b.commit(); this.useName(show);
   },
@@ -2598,6 +3022,7 @@ const Cloud = {
   /* ---------- gifts between players (pgifts): the sender pays, the receiver claims on arrival ---------- */
   async sendGift(to, gid, item, price) {
     if (!this.ready || this.banned) return 'الهدايا تحتاج اتصال بالسحابة.';
+    if (this.skip[gid]) return 'الهدايا في هذي اللعبة ما تشتغل للحين.';
     const w = wal(gid), p = this.pd(gid);
     if (w.coins < price) return 'رصيدك ما يكفي.';
     if (w.coins - p.earn < price) return 'جزء من عملاتك ما وصل السحابة للحين. العب كم رمية وجرّب بعد دقيقة.';
@@ -2668,7 +3093,7 @@ function renderCloud() {
   ann.hidden = !ann.childNodes.length;
 }
 function gamePicker(val, set) {
-  return el('div', { class: 'gpick' }, GAMES.map((g) => el('button', { type: 'button', class: 'btn' + (val === g.id ? ' primary' : ''), 'aria-pressed': String(val === g.id), on: { click: () => set(g.id) } }, g.name)));
+  return el('div', { class: 'gpick' }, GAMES.filter((g) => !Cloud.skip[g.id]).map((g) => el('button', { type: 'button', class: 'btn' + (val === g.id ? ' primary' : ''), 'aria-pressed': String(val === g.id), on: { click: () => set(g.id) } }, g.name)));
 }
 const closeCloud = () => { UI.cloud = null; renderPanel(); };
 function viewMe(title, body) {
@@ -2837,7 +3262,7 @@ const ACH = [
   ['hard', '🤖', 'هازم الآلة', 'اهزم الكمبيوتر على صعب', 150, 1, () => PG.n.hard | 0],
   ['sudden', '⚡', 'أعصاب حديد', 'افز بضربات الترجيح', 80, 1, () => PG.n.sudden | 0],
   ['clean', '🥫', 'هدّام', 'اهدم هرم العلب كامل برمية وحدة', 60, 1, () => PG.n.clean | 0],
-  ['all5', '🎮', 'جرّبها كلها', 'العب الألعاب الخمس', 50, 5, playedGames],
+  ['all5', '🎮', 'جرّبها كلها', 'العب الألعاب الست', 50, 6, playedGames],
   ['t100', '📈', 'متمرّن', '100 رمية', 50, 100, () => totalPlays()],
   ['t1000', '🚀', 'محترف', '1000 رمية', 400, 1000, () => totalPlays()],
   ['buy', '🛍️', 'أول شراء', 'اشترِ أول سكن من المتجر', 20, 1, () => PG.n.buy | 0],
