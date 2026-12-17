@@ -57,21 +57,26 @@ async function signIn() {
     if (e.code !== 'auth/popup-closed-by-user' && e.code !== 'auth/cancelled-popup-request') say('ما نفع الدخول: ' + (e.code || e.message), true);
   }
 }
-const isAdmin = () => user && !user.isAnonymous && user.email && ADMIN_EMAIL && user.email.toLowerCase() === ADMIN_EMAIL.toLowerCase() && user.emailVerified;
+const isAdmin = () => user && !user.isAnonymous && ((ADMIN_UID && user.uid === ADMIN_UID) || (ADMIN_EMAIL && user.email && user.email.toLowerCase() === ADMIN_EMAIL.toLowerCase() && user.emailVerified));
 
 function render() {
   const main = $('#main'), who = $('#who'); main.textContent = ''; who.textContent = '';
   if (!user || user.isAnonymous) {
     main.append(el('div', { class: 'card center' },
       el('h2', null, 'دخول الأدمن'),
-      el('p', { class: 'lead' }, 'ادخل بحساب Google اللي إيميله: ' + (ADMIN_EMAIL || '(ما انحط إيميل الأدمن للحين)')),
+      el('p', { class: 'lead' }, 'ادخل بحساب Google حق الأدمن.'),
       btn('الدخول بحساب Google', signIn, 'primary big')),
       setupCard());
     return;
   }
   who.append(el('span', null, user.email || ''), btn('خروج', () => F.signOut(auth), 'ghost'));
   if (!isAdmin()) {
-    main.append(el('div', { class: 'card center' }, el('h2', null, 'هذا الحساب مو أدمن'), el('p', { class: 'lead' }, 'الإيميل المسموح: ' + ADMIN_EMAIL), btn('خروج', () => F.signOut(auth), 'primary')));
+    main.append(el('div', { class: 'card center' }, el('h2', null, 'هذا الحساب مو أدمن (للحين)'),
+      el('p', { class: 'lead' }, ADMIN_UID ? 'هذا مو حساب الأدمن.' : 'لو هذا حسابك: انسخ رقم حسابك وأرسله لـ Claude عشان يخليك الأدمن.'),
+      el('p', { class: 'uid', dir: 'ltr' }, user.uid),
+      el('div', { class: 'acts', style: 'justify-content:center' },
+        btn('📋 نسخ رقم حسابي', () => navigator.clipboard.writeText(user.uid).then(() => say('✓ انسخ'), () => say('حدّد الرقم وانسخه يدوياً', true)), 'primary'),
+        btn('خروج', () => F.signOut(auth), ''))));
     return;
   }
   const tabs = [['stats', '📊 الإحصائيات'], ['players', '👥 اللاعبين'], ['codes', '🎟️ الأكواد'], ['news', '📢 الإعلان والفعاليات'], ['shop', '🏷️ المتجر'], ['setup', '⚙️ الإعداد']];

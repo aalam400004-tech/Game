@@ -10,10 +10,12 @@ out_dir = sys.argv[1] if len(sys.argv) > 1 else root
 
 cfg = rd('firebase-config.js')
 if os.environ.get('FB_TEST'):
-    cfg = "const FB_CONFIG = {apiKey:'demo',projectId:'demo-hub',authDomain:'localhost'};\nconst ADMIN_EMAIL = 'admin@example.com';\n"
+    cfg = "const FB_CONFIG = {apiKey:'demo',projectId:'demo-hub',authDomain:'localhost'};\nconst ADMIN_UID = '';\nconst ADMIN_EMAIL = 'admin@example.com';\n"
 m = re.search(r"ADMIN_EMAIL\s*=\s*'([^']*)'", cfg)
 admin_email = m.group(1) if m else ''
-rules = rd('firestore.rules').replace('__ADMIN_EMAIL__', admin_email or 'nobody@invalid')
+m = re.search(r"ADMIN_UID\s*=\s*'([^']*)'", cfg)
+admin_uid = m.group(1) if m else ''
+rules = rd('firestore.rules').replace('__ADMIN_EMAIL__', admin_email or 'nobody@invalid').replace('__ADMIN_UID__', admin_uid or 'no-admin-yet')
 
 def page(title, css, body, scripts, js):
     tags = ''.join(f'<script>{s}</script>\n' for s in scripts)
@@ -48,4 +50,4 @@ os.makedirs(out_dir, exist_ok=True)
 for name, txt in (('index.html', game), ('admin.html', admin), ('firestore.rules', rules)):
     open(os.path.join(out_dir, name), 'w', encoding='utf-8').write(txt)
     print('wrote', name, len(txt), 'bytes')
-print('parts:', parts, '| firebase:', 'ON' if 'FB_CONFIG = null' not in cfg else 'off (no config)', '| admin:', admin_email or '-')
+print('parts:', parts, '| firebase:', 'ON' if 'FB_CONFIG = null' not in cfg else 'off (no config)', '| admin:', admin_uid or admin_email or '-')

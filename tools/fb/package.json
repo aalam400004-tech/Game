@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "bundle": "node bundle.mjs",
-    "test": "sed s/__ADMIN_EMAIL__/admin@example.com/ ../../src/firestore.rules > firestore.test.rules && firebase emulators:exec --only firestore,auth --project demo-hub 'node rules.test.mjs'"
+    "test": "sed -e s/__ADMIN_EMAIL__/admin@example.com/ -e s/__ADMIN_UID__/no-admin-yet/ ../../src/firestore.rules > firestore.test.rules && firebase emulators:exec --only firestore,auth --project demo-hub 'node rules.test.mjs'"
   },
   "dependencies": {
     "esbuild": "^0.28.2",

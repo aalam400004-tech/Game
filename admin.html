@@ -68,6 +68,7 @@ textarea { resize: vertical; line-height: 1.6; }
 #toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom, 0)); transform: translate(-50%, 20px); opacity: 0; pointer-events: none; transition: .2s; padding: 10px 18px; border-radius: 12px; background: var(--ok); color: #fff; font-weight: 700; max-width: 90vw; }
 #toast.show { opacity: 1; transform: translate(-50%, 0); }
 #toast.bad { background: var(--bad); }
+.uid { font: 700 1.05rem/1.4 ui-monospace, Menlo, monospace; background: #f1f6f9; border-radius: 10px; padding: 12px; word-break: break-all; -webkit-user-select: all; user-select: all; }
 
 </style></head><body>
 <header class="top">
@@ -84,7 +85,9 @@ service cloud.firestore {
     function signed() { return request.auth != null; }
     function me(uid) { return signed() && request.auth.uid == uid; }
     function isAdmin() {
-      return signed() && request.auth.token.get('email', '') == 'nobody@invalid' && request.auth.token.get('email_verified', false) == true;
+      return signed() && request.auth.token.firebase.sign_in_provider == 'google.com'
+        && (request.auth.uid == 'no-admin-yet'
+            || (request.auth.token.get('email', '') == 'nobody@invalid' && request.auth.token.get('email_verified', false) == true));
     }
     function P(p) { return /databases/$(db)/documents/$(p); }
     function banned() { return exists(/databases/$(db)/documents/bans/$(request.auth.uid)); }
@@ -221,9 +224,17 @@ service cloud.firestore {
 </script>
 <script>
 (() => {
-/* إعدادات Firebase: الصق هنا firebaseConfig من Firebase Console (ليست سرية). اتركها null ليعمل الموقع بدون سحابة. */
-const FB_CONFIG = null;
-/* إيميل الأدمن (حساب Google اللي يدخل لوحة الأدمن) */
+/* إعدادات Firebase (ليست سرية). اجعل FB_CONFIG = null ليعمل الموقع بدون سحابة. */
+const FB_CONFIG = {
+  apiKey: "AIzaSyBoGnBYvm1a8PR8VpJOO8Kb22YNoTV7cTw",
+  authDomain: "game-hub-bcb9a.firebaseapp.com",
+  projectId: "game-hub-bcb9a",
+  storageBucket: "game-hub-bcb9a.firebasestorage.app",
+  messagingSenderId: "413575473029",
+  appId: "1:413575473029:web:c21b016fa8952b23fb86ec"
+};
+/* الأدمن: رقم حسابه (uid) بعد الدخول بـ Google في admin.html. لا نضع الإيميل لأن المستودع عام. */
+const ADMIN_UID = '';
 const ADMIN_EMAIL = '';
 
 'use strict';
@@ -285,21 +296,26 @@ async function signIn() {
     if (e.code !== 'auth/popup-closed-by-user' && e.code !== 'auth/cancelled-popup-request') say('ما نفع الدخول: ' + (e.code || e.message), true);
   }
 }
-const isAdmin = () => user && !user.isAnonymous && user.email && ADMIN_EMAIL && user.email.toLowerCase() === ADMIN_EMAIL.toLowerCase() && user.emailVerified;
+const isAdmin = () => user && !user.isAnonymous && ((ADMIN_UID && user.uid === ADMIN_UID) || (ADMIN_EMAIL && user.email && user.email.toLowerCase() === ADMIN_EMAIL.toLowerCase() && user.emailVerified));
 
 function render() {
   const main = $('#main'), who = $('#who'); main.textContent = ''; who.textContent = '';
   if (!user || user.isAnonymous) {
     main.append(el('div', { class: 'card center' },
       el('h2', null, 'دخول الأدمن'),
-      el('p', { class: 'lead' }, 'ادخل بحساب Google اللي إيميله: ' + (ADMIN_EMAIL || '(ما انحط إيميل الأدمن للحين)')),
+      el('p', { class: 'lead' }, 'ادخل بحساب Google حق الأدمن.'),
       btn('الدخول بحساب Google', signIn, 'primary big')),
       setupCard());
     return;
   }
   who.append(el('span', null, user.email || ''), btn('خروج', () => F.signOut(auth), 'ghost'));
   if (!isAdmin()) {
-    main.append(el('div', { class: 'card center' }, el('h2', null, 'هذا الحساب مو أدمن'), el('p', { class: 'lead' }, 'الإيميل المسموح: ' + ADMIN_EMAIL), btn('خروج', () => F.signOut(auth), 'primary')));
+    main.append(el('div', { class: 'card center' }, el('h2', null, 'هذا الحساب مو أدمن (للحين)'),
+      el('p', { class: 'lead' }, ADMIN_UID ? 'هذا مو حساب الأدمن.' : 'لو هذا حسابك: انسخ رقم حسابك وأرسله لـ Claude عشان يخليك الأدمن.'),
+      el('p', { class: 'uid', dir: 'ltr' }, user.uid),
+      el('div', { class: 'acts', style: 'justify-content:center' },
+        btn('📋 نسخ رقم حسابي', () => navigator.clipboard.writeText(user.uid).then(() => say('✓ انسخ'), () => say('حدّد الرقم وانسخه يدوياً', true)), 'primary'),
+        btn('خروج', () => F.signOut(auth), ''))));
     return;
   }
   const tabs = [['stats', '📊 الإحصائيات'], ['players', '👥 اللاعبين'], ['codes', '🎟️ الأكواد'], ['news', '📢 الإعلان والفعاليات'], ['shop', '🏷️ المتجر'], ['setup', '⚙️ الإعداد']];
