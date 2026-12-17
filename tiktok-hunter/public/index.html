@@ -292,6 +292,7 @@ async function start() {
     $('prog').style.width = (done / batch.length * 100) + '%';
     render();
     if (found >= target) break;
+    await new Promise(res => setTimeout(res, 600));   // مهلة بين الطلبات حتى لا يحظرنا تيك توك
   }
   results = results.filter(r => r.status !== 'checking');
   running = false; $('go').disabled = false; $('stop').disabled = true;
