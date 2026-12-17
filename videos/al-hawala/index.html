@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>الحوالة الغلط — الجزء الأول</title>
+<style>
+@font-face{font-family:T;font-weight:500;src:url(fonts/tajawal-arabic-500-normal.woff2),url(fonts/tajawal-latin-500-normal.woff2)}
+@font-face{font-family:T;font-weight:700;src:url(fonts/tajawal-arabic-700-normal.woff2)}
+@font-face{font-family:T;font-weight:700;src:url(fonts/tajawal-latin-700-normal.woff2);unicode-range:U+0000-00FF,U+2000-206F}
+@font-face{font-family:T;font-weight:800;src:url(fonts/tajawal-arabic-800-normal.woff2)}
+@font-face{font-family:T;font-weight:800;src:url(fonts/tajawal-latin-800-normal.woff2);unicode-range:U+0000-00FF,U+2000-206F}
+@font-face{font-family:T;font-weight:900;src:url(fonts/tajawal-arabic-900-normal.woff2)}
+@font-face{font-family:T;font-weight:900;src:url(fonts/tajawal-latin-900-normal.woff2);unicode-range:U+0000-00FF,U+2000-206F}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:540px;height:960px;overflow:hidden;background:#07080d}
+body{font-family:T,sans-serif;color:#f3f3f5;-webkit-font-smoothing:antialiased}
+#stage{position:absolute;inset:0;overflow:hidden;background:#07080d}
+.scene{position:absolute;inset:0;opacity:0;overflow:hidden}
+.abs{position:absolute}
+.ltr{direction:ltr;unicode-bidi:isolate;display:inline-block}
+.center{left:50%;transform:translateX(-50%)}
+/* subtitles */
+#sub{position:absolute;left:24px;right:24px;top:648px;text-align:center;font-weight:800;font-size:28px;line-height:1.35;
+  text-shadow:0 2px 10px rgba(0,0,0,.9);z-index:50}
+#sub .hl{color:var(--hl,#FFC93C)}
+#subLabel{position:absolute;left:0;right:0;top:612px;text-align:center;z-index:50;opacity:0}
+#subLabel span{background:#7FD1FF;color:#0b1220;font-weight:800;font-size:15px;padding:3px 12px 2px;border-radius:20px}
+#vignette{position:absolute;inset:0;pointer-events:none;z-index:40;
+  background:radial-gradient(ellipse at 50% 38%,rgba(0,0,0,0) 45%,rgba(0,0,0,.55) 100%)}
+#redwash{position:absolute;inset:0;pointer-events:none;z-index:41;opacity:0;
+  background:radial-gradient(ellipse at 50% 40%,rgba(255,40,40,0) 35%,rgba(170,0,0,.55) 100%)}
+#bottomFade{position:absolute;left:0;right:0;top:600px;bottom:0;z-index:39;pointer-events:none;
+  background:linear-gradient(to bottom,rgba(7,8,13,0),rgba(7,8,13,.85) 70px,#07080d 140px)}
+/* phone */
+.phone{position:absolute;width:250px;height:500px;border-radius:38px;background:#0c0d12;border:7px solid #23252e;
+  box-shadow:0 0 0 2px #3a3d48,0 30px 80px rgba(0,0,0,.7),0 0 60px rgba(80,130,255,.15);overflow:hidden}
+.phone .scr{position:absolute;inset:0;border-radius:30px;overflow:hidden}
+.phone .notch{position:absolute;top:8px;left:50%;width:78px;height:22px;margin-left:-39px;background:#000;border-radius:14px;z-index:5}
+.card{position:absolute;background:#fbfaf6;color:#1b1b22;border-radius:16px;box-shadow:0 14px 40px rgba(0,0,0,.6)}
+.pill{position:absolute;padding:6px 18px 4px;border-radius:30px;font-weight:900}
+.bubble{position:absolute;max-width:190px;padding:8px 12px 6px;border-radius:14px;font-weight:700;font-size:14px;line-height:1.4}
+.bin{background:#262a36;color:#eef;border-top-right-radius:4px;right:10px}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="scenes"></div>
+  <div id="bottomFade"></div>
+  <div id="vignette"></div>
+  <div id="redwash"></div>
+  <div id="subLabel"><span>المتصل</span></div>
+  <div id="sub"></div>
+</div>
+<script>
+// ---------- helpers ----------
+const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+const P=(t,a,b)=>clamp((t-a)/(b-a));
+const eo=x=>1-Math.pow(1-x,3);
+const eio=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2;
+const back=x=>{const c1=1.9,c3=c1+1;return 1+c3*Math.pow(x-1,3)+c1*Math.pow(x-1,2)};
+const lerp=(a,b,x)=>a+(b-a)*x;
+const $=(root,sel)=>root.querySelector(sel);
+const fmt=n=>Math.round(n).toLocaleString('en-US');
+function rnd(seed){let s=seed;return()=>{s=(s*16807)%2147483647;return (s-1)/2147483646}}
+function pop(el,p,from=.6){ // appear with overshoot
+  const k=p<=0?0:back(clamp(p));el.style.opacity=clamp(p*3);
+  el.style.transform=(el.dataset.base||'')+` scale(${p<=0?from:lerp(from,1,k)})`;}
+function slide(el,p,dy=30){el.style.opacity=clamp(p*2);el.style.transform=(el.dataset.base||'')+` translateY(${(1-eo(clamp(p)))*dy}px)`}
+function H(html){const d=document.createElement('div');d.innerHTML=html.trim();return d.firstChild}
+
+// ---------- character (bust) ----------
+function bust(id){return `
+<svg id="${id}" viewBox="0 0 220 250" width="100%" height="100%" style="overflow:visible">
+ <defs><radialGradient id="${id}glow" cx="50%" cy="100%" r="80%"><stop offset="0" stop-color="#7fb4ff" stop-opacity=".55"/><stop offset="1" stop-color="#7fb4ff" stop-opacity="0"/></radialGradient></defs>
+ <path d="M14 250 C14 178 52 152 110 152 C168 152 206 178 206 250 Z" fill="#263049" stroke="#0e1018" stroke-width="4"/>
+ <path d="M58 166 C70 140 150 140 162 166 C150 178 70 178 58 166Z" fill="#1c2438" stroke="#0e1018" stroke-width="3"/>
+ <path d="M96 172 L92 214 M124 172 L128 214" stroke="#d8dbe3" stroke-width="4" stroke-linecap="round"/>
+ <circle cx="92" cy="216" r="4" fill="#d8dbe3"/><circle cx="128" cy="216" r="4" fill="#d8dbe3"/>
+ <g class="head">
+  <circle cx="110" cy="92" r="66" fill="#E3A874" stroke="#12131a" stroke-width="4"/>
+  <circle class="faceglow" cx="110" cy="92" r="64" fill="url(#${id}glow)" opacity="0"/>
+  <path d="M44 86 C40 24 180 24 176 86 C170 62 150 46 128 50 C120 40 96 40 88 50 C66 46 50 62 44 86Z" fill="#17171f" stroke="#12131a" stroke-width="3"/>
+  <path d="M88 50 C84 40 92 30 104 34 C102 40 98 44 88 50Z M128 50 C134 38 150 40 152 50 C144 48 136 48 128 50Z" fill="#17171f"/>
+  <g class="brL"><path d="M74 78 L98 80" stroke="#17171f" stroke-width="6" stroke-linecap="round"/></g>
+  <g class="brR"><path d="M122 80 L146 78" stroke="#17171f" stroke-width="6" stroke-linecap="round"/></g>
+  <g class="eyes"><ellipse class="eyL" cx="88" cy="98" rx="6.5" ry="8" fill="#14141a"/><ellipse class="eyR" cx="132" cy="98" rx="6.5" ry="8" fill="#14141a"/></g>
+  <path class="mouth" d="M98 128 L122 128" stroke="#14141a" stroke-width="5" fill="none" stroke-linecap="round"/>
+  <ellipse class="sweat" cx="168" cy="72" rx="5" ry="8" fill="#9fd4ff" opacity="0"/>
+ </g>
+</svg>`}
+const MOUTH={flat:'M98 128 L122 128',frown:'M96 132 Q110 122 124 132',smile:'M94 124 Q110 138 126 124',
+  o:'M104 128 a6 7 0 1 0 12 0 a6 7 0 1 0 -12 0',wavy:'M96 130 Q103 125 110 130 Q117 135 124 130'};
+function expr(svg,o){ // o: {tilt, raise, eyeY, look:[dx,dy], mouth, blink, glow, sweat}
+  const tilt=o.tilt||0,raise=o.raise||0;
+  $(svg,'.brL').setAttribute('transform',`translate(0 ${-raise}) rotate(${-tilt} 86 79)`);
+  $(svg,'.brR').setAttribute('transform',`translate(0 ${-raise}) rotate(${tilt} 134 79)`);
+  const lk=o.look||[0,0],sy=(o.eyeY??1)*(o.blink?0.1:1);
+  for(const c of ['.eyL','.eyR']){const e=$(svg,c);e.setAttribute('transform',`translate(${lk[0]} ${lk[1]})`);e.setAttribute('ry',8*sy)}
+  $(svg,'.mouth').setAttribute('d',MOUTH[o.mouth||'flat']);
+  $(svg,'.faceglow').setAttribute('opacity',o.glow||0);
+  $(svg,'.sweat').setAttribute('opacity',o.sweat||0);
+}
+const blinkAt=(t,seed=0)=>{const c=(t+seed)%3.7;return c>3.55};
+
+// ---------- full body walker ----------
+function walker(){return `
+<svg viewBox="0 0 140 300" width="100%" height="100%" style="overflow:visible">
+ <g class="legB"><rect x="58" y="185" width="22" height="80" rx="9" fill="#1b1e29" stroke="#0e1018" stroke-width="3"/><rect x="52" y="258" width="34" height="14" rx="7" fill="#e9e9ee" stroke="#0e1018" stroke-width="3"/></g>
+ <g class="armB"><rect x="58" y="100" width="22" height="78" rx="10" fill="#1f283d" stroke="#0e1018" stroke-width="3"/></g>
+ <path d="M30 196 C26 130 40 96 70 96 C100 96 114 130 110 196 Z" fill="#263049" stroke="#0e1018" stroke-width="4"/>
+ <path d="M62 110 L60 140 M78 110 L80 140" stroke="#d8dbe3" stroke-width="3" stroke-linecap="round"/>
+ <g class="legF"><rect x="58" y="185" width="22" height="80" rx="9" fill="#232736" stroke="#0e1018" stroke-width="3"/><rect x="52" y="258" width="34" height="14" rx="7" fill="#fafafa" stroke="#0e1018" stroke-width="3"/></g>
+ <g class="armF"><rect x="58" y="100" width="22" height="78" rx="10" fill="#2b3552" stroke="#0e1018" stroke-width="3"/><circle cx="69" cy="180" r="10" fill="#E3A874" stroke="#0e1018" stroke-width="3"/></g>
+ <g class="hd">
+  <circle cx="70" cy="56" r="42" fill="#E3A874" stroke="#12131a" stroke-width="4"/>
+  <path d="M28 52 C26 12 114 12 112 52 C106 36 92 28 80 32 C72 24 60 24 54 32 C42 30 32 38 28 52Z" fill="#17171f"/>
+  <ellipse cx="56" cy="60" rx="4.5" ry="5.5" fill="#14141a"/><ellipse cx="84" cy="60" rx="4.5" ry="5.5" fill="#14141a"/>
+  <path d="M60 80 L80 80" stroke="#14141a" stroke-width="4" stroke-linecap="round"/>
+ </g>
+</svg>`}
+
+// ---------- skyline ----------
+function skyline(seed,w,h,base,col,winP){
+  const r=rnd(seed);let x=0,s='';
+  while(x<w){const bw=30+r()*60,bh=h*(.25+r()*.7);
+    s+=`<rect x="${x}" y="${base-bh}" width="${bw}" height="${bh}" fill="${col}"/>`;
+    for(let wy=base-bh+10;wy<base-8;wy+=14)for(let wx=x+6;wx<x+bw-8;wx+=11)
+      if(r()<winP)s+=`<rect x="${wx}" y="${wy}" width="5" height="7" fill="${r()<.8?'#ffcf7a':'#bfe0ff'}" opacity="${.5+r()*.5}"/>`;
+    if(r()<.15)s+=`<rect x="${x+bw/2-1.5}" y="${base-bh-24}" width="3" height="24" fill="${col}"/><circle cx="${x+bw/2}" cy="${base-bh-25}" r="3" fill="#ff3b3b"/>`;
+    x+=bw+2+r()*6}
+  return `<svg width="${w}" height="${base}" viewBox="0 0 ${w} ${base}">${s}</svg>`}
+
+// ---------- icons ----------
+const ICON={
+ car:`<svg viewBox="0 0 120 70" width="96"><path d="M10 48 L16 30 C20 20 30 16 40 16 L78 16 C88 16 96 22 102 30 L112 40 L112 52 L10 52Z" fill="#e5484d" stroke="#14141a" stroke-width="4"/><path d="M34 22 L74 22 L88 36 L28 36Z" fill="#bfe0ff" stroke="#14141a" stroke-width="3"/><circle cx="34" cy="54" r="11" fill="#2a2a33" stroke="#14141a" stroke-width="4"/><circle cx="88" cy="54" r="11" fill="#2a2a33" stroke="#14141a" stroke-width="4"/><path d="M92 2 l10 10 -6 6 -10 -10z" fill="#9aa3b5" stroke="#14141a" stroke-width="3"/></svg>`,
+ paper:`<svg viewBox="0 0 70 86" width="58"><path d="M6 4 H50 L64 18 V82 H6Z" fill="#fff" stroke="#14141a" stroke-width="4"/><path d="M16 30 H54 M16 42 H54 M16 54 H40" stroke="#b9bcc6" stroke-width="5" stroke-linecap="round"/></svg>`,
+ bank:`<svg viewBox="0 0 40 40" width="26"><path d="M20 4 L36 13 H4Z" fill="#fff"/><path d="M8 16 V30 M15 16 V30 M25 16 V30 M32 16 V30" stroke="#fff" stroke-width="4"/><rect x="4" y="31" width="32" height="5" fill="#fff"/></svg>`,
+ phoneVib:`<svg viewBox="0 0 120 150" width="120"><rect x="38" y="20" width="44" height="86" rx="9" fill="#1c1f2b" stroke="#e8e8ee" stroke-width="4"/><rect x="44" y="30" width="32" height="60" rx="3" fill="#3d7bff" opacity=".8"/><path d="M24 40 L16 48 L24 56 L16 64 M96 40 L104 48 L96 56 L104 64" stroke="#FFC93C" stroke-width="4" fill="none" stroke-linecap="round"/></svg>`,
+ mag:`<svg viewBox="0 0 80 80" width="70"><circle cx="32" cy="32" r="22" fill="rgba(160,210,255,.25)" stroke="#14141a" stroke-width="6"/><path d="M48 48 L72 72" stroke="#14141a" stroke-width="10" stroke-linecap="round"/></svg>`,
+};
+
+// ---------- scenes ----------
+const S={};
+const TL=window.TIMELINE;
+const sceneById=Object.fromEntries(TL.scenes.map(s=>[s.id,s]));
+// line start relative to scene start
+const L=(sc,i)=>sc.lines[i].start-sc.start;
+
+S.s1={build(el){el.innerHTML=`
+ <div class="abs" style="inset:0;background:radial-gradient(ellipse at 50% 45%,#141a2c,#06070b 70%)"></div>
+ <div class="abs big" style="top:40px;left:0;right:0;text-align:center">
+   <div class="num ltr" style="font-weight:900;font-size:86px;color:#FFC93C;text-shadow:0 0 30px rgba(255,201,60,.7),0 0 4px #fff3">47,000</div>
+   <div style="font-weight:800;font-size:26px;margin-top:-14px;color:#ffe7a8" class="cur">ريال</div></div>
+ <div class="phone" style="left:145px;top:205px"><div class="notch"></div><div class="scr" style="background:linear-gradient(160deg,#1d2a55,#0d1020 60%)">
+   <div style="position:absolute;top:58px;left:0;right:0;text-align:center"><div class="ltr" style="font-weight:700;font-size:62px;letter-spacing:1px">3:07</div>
+   <div style="font-size:14px;opacity:.75;font-weight:700">الأربعاء</div></div>
+   <div class="notif abs" style="left:10px;right:10px;top:170px;background:rgba(245,246,250,.94);color:#111;border-radius:16px;padding:10px 12px;display:flex;gap:10px;align-items:center">
+     <div style="width:38px;height:38px;border-radius:10px;background:#0f8a5f;display:flex;align-items:center;justify-content:center">${ICON.bank}</div>
+     <div style="flex:1"><div style="font-size:11px;opacity:.6;font-weight:700">البنك • الآن</div><div style="font-weight:800;font-size:14px">إيداع وارد</div>
+     <div style="font-weight:900;font-size:15px;color:#0f8a5f"><span class="ltr">+47,000.00</span> ر.س</div></div></div>
+ </div></div>
+ <div class="stamp abs" style="top:330px;left:0;right:0;text-align:center"><span style="display:inline-block;border:6px solid #ff4545;color:#ff4545;font-weight:900;font-size:64px;padding:2px 26px 0;border-radius:14px;transform:rotate(-8deg);background:rgba(20,0,0,.55);text-shadow:0 0 18px rgba(255,60,60,.8)">مو لك</span></div>`},
+ update(el,lt,sc){
+  const ph=$(el,'.phone');ph.style.transform=`translateY(${(1-eo(P(lt,0.05,0.6)))*420}px)`;
+  const n=$(el,'.notif');n.dataset.base='';slide(n,P(lt,0.55,0.8),-40);
+  const big=$(el,'.big'),l0=L(sc,0),l2=L(sc,2);
+  big.style.opacity=P(lt,l0-.05,l0+.15);
+  const k=eo(P(lt,l0,l0+0.9));$(el,'.num').textContent=fmt(47000*k);
+  const red=P(lt,l2,l2+.15);const sh=red>0&&lt<l2+.5?Math.sin(lt*90)*6*(1-P(lt,l2,l2+.5)):0;
+  big.style.transform=`translateX(${sh}px) scale(${1+0.15*(1-P(lt,l0,l0+.35))*(lt>l0?1:0)})`;
+  $(el,'.num').style.color=red>0?'#ff4b4b':'#FFC93C';
+  $(el,'.num').style.textShadow=red>0?'0 0 30px rgba(255,60,60,.8)':'0 0 30px rgba(255,201,60,.7)';
+  const st=$(el,'.stamp');st.dataset.base='';pop(st,P(lt,l2+.25,l2+.55),2.2);
+  el.style.transform=`scale(${1+lt*0.008})`;
+  document.getElementById('redwash').style.opacity=red*0.7;
+ }};
+
+S.title={build(el){el.innerHTML=`
+ <div class="abs" style="inset:0;background:radial-gradient(ellipse at 50% 40%,#1b1410,#07080d 70%)"></div>
+ <div class="abs t" style="top:200px;left:0;right:0;text-align:center">
+  <div class="pill" style="position:relative;display:inline-block;background:#FFC93C;color:#1a1408;font-size:20px">الجزء الأول</div>
+  <div style="font-weight:900;font-size:76px;margin-top:14px;text-shadow:0 6px 30px rgba(0,0,0,.8)">الحوالة <span style="color:#ff4b4b">الغلط</span></div>
+  <div class="ic" style="margin-top:20px;display:inline-flex;gap:14px;align-items:center;background:#161a26;border:2px solid #2a3042;border-radius:18px;padding:12px 20px">
+   <span class="ltr" style="font-weight:900;font-size:26px;color:#2ecc71">+47,000</span><span style="font-size:30px;color:#ff4b4b;font-weight:900">؟</span></div>
+ </div>`},
+ update(el,lt){const t=$(el,'.t');const p=P(lt,0,.45);t.style.opacity=p;t.style.filter=`blur(${(1-p)*10}px)`;
+  t.style.transform=`scale(${lerp(1.35,1,eo(p))+lt*0.02})`;el.style.opacity=Math.min(+el.style.opacity||1,1-P(lt,1.9,2.2)*0);
+  document.getElementById('redwash').style.opacity=0}};
+
+S.s2={build(el){el.innerHTML=`
+ <div class="abs" style="inset:0;background:linear-gradient(#0a0f1f,#1a1830 55%,#3a2230 78%,#1a1014)"></div>
+ <div class="abs" style="left:200px;top:40px;width:70px;height:70px;border-radius:50%;background:#f4efd8;box-shadow:0 0 60px rgba(255,245,210,.5)"></div>
+ <div class="abs far" style="top:0;left:-200px;opacity:.55">${skyline(7,1300,300,520,'#141629',.10)}</div>
+ <div class="abs near" style="top:0;left:-200px">${skyline(11,1400,330,520,'#0d0e1a',.2)}</div>
+ <div class="abs road" style="top:520px;left:-100px;width:1600px;height:120px;background:#16171f;border-top:4px solid #2a2b36">
+   <div class="dash abs" style="top:60px;left:0;right:0;height:5px;background:repeating-linear-gradient(90deg,#4a4b55 0 40px,transparent 40px 90px)"></div></div>
+ <div class="abs lamps" style="top:0;left:0;width:2000px;height:600px">${[0,1,2,3,4].map(i=>`<div class="abs" style="left:${i*300+40}px;top:330px;width:6px;height:195px;background:#2a2b36"></div><div class="abs" style="left:${i*300+20}px;top:322px;width:46px;height:12px;border-radius:6px;background:#ffd28a;box-shadow:0 0 40px 14px rgba(255,190,100,.35)"></div>`).join('')}</div>
+ <div class="abs walker" style="left:200px;top:300px;width:140px;height:300px">${walker()}</div>
+ <div class="pill abs clock" style="top:40px;left:50%;margin-left:-95px;width:190px;text-align:center;background:#1e2a55;border:2px solid #3d5bd6;font-size:24px;box-shadow:0 0 20px rgba(61,91,214,.5)"><span class="ltr">3:07</span> الفجر</div>
+ <div class="card c1" style="top:140px;right:26px;width:180px;padding:12px 14px;text-align:center"><div style="font-size:14px;opacity:.6;font-weight:800">راتبك الشهري</div><div style="font-size:30px;font-weight:900"><span class="ltr">4,000</span> <span style="font-size:16px">ر.س</span></div></div>
+ <div class="card c2" style="top:140px;left:26px;width:180px;padding:12px 14px;text-align:center"><div style="font-size:14px;opacity:.6;font-weight:800">باقي على الراتب</div><div style="font-size:30px;font-weight:900;color:#e5484d"><span class="ltr">14</span> يوم</div></div>`},
+ update(el,lt,sc){
+  const sp=lt*55;$(el,'.near').style.transform=`translateX(${sp*0.5}px)`;$(el,'.far').style.transform=`translateX(${sp*0.2}px)`;
+  $(el,'.lamps').style.transform=`translateX(${(sp*1.4)%300-300}px)`;$(el,'.dash').style.transform=`translateX(${(sp*1.4)%90}px)`;
+  const w=$(el,'.walker'),ph=lt*7;w.style.transform=`translateY(${-Math.abs(Math.sin(ph))*6}px)`;
+  const a=Math.sin(ph)*22;
+  $(w,'.legF').setAttribute('transform',`rotate(${a} 69 190)`);$(w,'.legB').setAttribute('transform',`rotate(${-a} 69 190)`);
+  $(w,'.armF').setAttribute('transform',`rotate(${-a*.8} 69 104)`);$(w,'.armB').setAttribute('transform',`rotate(${a*.8} 69 104)`);
+  const c=$(el,'.clock');c.dataset.base='';pop(c,P(lt,L(sc,0)-.1,L(sc,0)+.25));
+  for(const [cl,i] of [['.c1',2],['.c2',3]]){const e=$(el,cl);e.dataset.base='';pop(e,P(lt,L(sc,i),L(sc,i)+.35))}
+  document.getElementById('redwash').style.opacity=0;
+ }};
+
+S.s3={build(el){el.innerHTML=`
+ <div class="abs" style="inset:0;background:radial-gradient(ellipse at 50% 85%,#1b2a4a,#090b14 65%)"></div>
+ <div class="abs b" style="left:110px;top:345px;width:320px;height:364px">${bust('b3')}</div>
+ <div class="abs vib" style="left:210px;top:110px">${ICON.phoneVib}</div>
+ <div class="card app" style="left:60px;right:60px;top:60px;padding:16px 18px;background:#121726;color:#fff;border:2px solid #263052">
+   <div style="display:flex;justify-content:space-between;align-items:center"><div style="font-weight:800;font-size:15px;opacity:.7">رصيدك الحالي</div><div style="width:30px;height:30px;border-radius:8px;background:#0f8a5f;display:flex;align-items:center;justify-content:center">${ICON.bank}</div></div>
+   <div style="font-weight:900;font-size:50px;margin-top:4px"><span class="bal ltr">312</span> <span style="font-size:20px">ر.س</span></div>
+   <div class="plus" style="font-weight:900;color:#2ecc71;font-size:18px"><span class="ltr">+47,000.00</span></div>
+   <div class="tx" style="margin-top:12px;background:#1b2236;border-radius:12px;padding:10px 12px;display:flex;justify-content:space-between;align-items:center">
+     <div><div style="font-weight:800;font-size:15px">حوالة واردة</div><div class="from" style="font-size:14px;opacity:.85;font-weight:700">من: فهد ع. <span class="q" style="display:inline-block;background:#e5484d;color:#fff;border-radius:50%;width:22px;height:22px;text-align:center;line-height:24px;font-weight:900">؟</span></div></div>
+     <div class="ltr" style="font-weight:900;color:#2ecc71">+47,000</div></div>
+ </div>`},
+ update(el,lt,sc){
+  const l0=L(sc,0),l1=L(sc,1),l2=L(sc,2),l3=L(sc,3);
+  const v=$(el,'.vib');v.style.opacity=lt<l1-.1?P(lt,0,.2):1-P(lt,l1-.1,l1+.1);
+  v.style.transform=`translateX(${Math.sin(lt*70)*5*(lt<l1?1:0)}px) rotate(${Math.sin(lt*55)*4}deg)`;
+  const app=$(el,'.app');app.dataset.base='';slide(app,P(lt,l1-.05,l1+.3),40);
+  $(el,'.bal').textContent=fmt(312+47000*eio(P(lt,l1+.4,l1+1.6)));
+  $(el,'.plus').style.opacity=P(lt,l1+1.3,l1+1.5);
+  const tx=$(el,'.tx');tx.dataset.base='';slide(tx,P(lt,l2,l2+.3),20);
+  const q=$(el,'.q');q.dataset.base='';pop(q,P(lt,l3,l3+.3));q.style.transform+=` scale(${1+0.15*Math.sin(lt*12)*(lt>l3?1:0)})`;
+  const svg=$(el,'#b3');
+  expr(svg,{tilt:lt>l3?14:0,raise:lt>l1+.4?7:0,look:[0,-5],mouth:lt>l3?'wavy':lt>l1+.4?'o':'flat',blink:blinkAt(lt,1),glow:.9,sweat:lt>l3?P(lt,l3,l3+.5):0});
+  $(el,'.b').style.transform=`translateY(${Math.sin(lt*1.6)*2}px)`;
+ }};
+
+S.s4={build(el){el.innerHTML=`
+ <div class="abs" style="inset:0;background:radial-gradient(ellipse at 50% 70%,#2a1f14,#0b0906 70%)"></div>
+ <div class="abs gold" style="inset:0;background:radial-gradient(circle at 50% 30%,rgba(255,200,80,.35),rgba(0,0,0,0) 55%);opacity:0"></div>
+ <div class="abs b" style="left:110px;top:345px;width:320px;height:364px">${bust('b4')}</div>
+ <div class="abs d1" style="left:330px;top:330px;width:16px;height:16px;border-radius:50%;background:#f3f0e6"></div>
+ <div class="abs d2" style="left:350px;top:295px;width:24px;height:24px;border-radius:50%;background:#f3f0e6"></div>
+ <div class="card t1" style="right:24px;top:110px;width:200px;padding:14px;text-align:center;border-radius:24px">${ICON.car}<div style="font-weight:900;font-size:18px;margin-top:4px">تصليح: <span class="ltr">2,800</span></div></div>
+ <div class="card t2" style="left:24px;top:110px;width:200px;padding:14px;text-align:center;border-radius:24px">${ICON.paper}<div style="font-weight:900;font-size:18px;margin-top:4px;color:#e5484d">إيجار متأخر</div></div>
+ <div class="card t3" style="left:95px;right:95px;top:120px;padding:22px 10px;text-align:center;border-radius:30px;background:#fff4d2;box-shadow:0 0 60px rgba(255,200,60,.8)"><div style="font-weight:900;font-size:40px;color:#b07800">يمكن رزق؟</div></div>`},
+ update(el,lt,sc){
+  const l0=L(sc,0),l1=L(sc,1),l2=L(sc,2),l3=L(sc,3);
+  for(const [c,a] of [['.d1',l0],['.d2',l0+.25]]){const e=$(el,c);e.dataset.base='';pop(e,P(lt,a,a+.25))}
+  const t1=$(el,'.t1'),t2=$(el,'.t2'),t3=$(el,'.t3');
+  t1.dataset.base='';pop(t1,P(lt,l1,l1+.35));t2.dataset.base='';pop(t2,P(lt,l2,l2+.35));
+  const dim=1-0.75*P(lt,l3,l3+.3);t1.style.opacity=Math.min(+t1.style.opacity,dim);t2.style.opacity=Math.min(+t2.style.opacity,dim);
+  t3.dataset.base='';pop(t3,P(lt,l3+.6,l3+1.0));
+  $(el,'.gold').style.opacity=P(lt,l3+.6,l3+1.4);
+  const svg=$(el,'#b4');const smile=lt>l3+1.0;
+  expr(svg,{tilt:smile?0:8,raise:smile?4:0,look:[smile?0:-6,-7],mouth:smile?'smile':'flat',blink:blinkAt(lt,2)});
+  $(el,'.b').style.transform=`translateY(${Math.sin(lt*1.4)*2}px)`;
+ }};
+
+function callScreen(kind){return `
+ <div class="phone" style="left:145px;top:80px"><div class="notch"></div><div class="scr" style="background:linear-gradient(170deg,#23283a,#0b0c12 70%)">
+  <div style="position:absolute;top:70px;left:0;right:0;text-align:center">
+   <div class="rings abs" style="left:50%;top:44px"></div>
+   <div class="av" style="width:88px;height:88px;border-radius:50%;margin:0 auto;background:#3a3f52;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:46px;color:#cfd3dd;position:relative">؟</div>
+   <div style="font-weight:800;font-size:20px;margin-top:14px">رقم غير معروف</div>
+   <div class="ltr" style="opacity:.7;font-weight:700;font-size:15px;margin-top:2px">+966 5• ••• ••47</div>
+   <div class="st" style="opacity:.6;font-size:14px;margin-top:6px;font-weight:700">${kind==='in'?'مكالمة واردة...':'<span class="ltr tm">00:00</span>'}</div>
+   ${kind==='in'?'':`<div class="wave" style="display:flex;gap:4px;justify-content:center;align-items:center;height:80px;margin-top:20px">${Array.from({length:17},()=>'<div style="width:6px;border-radius:3px;background:#2ecc71"></div>').join('')}</div>`}
+  </div>
+  <div style="position:absolute;bottom:46px;left:0;right:0;display:flex;justify-content:${kind==='in'?'space-around':'center'}">
+   <div style="width:58px;height:58px;border-radius:50%;background:#e5484d"></div>${kind==='in'?'<div class="acc" style="width:58px;height:58px;border-radius:50%;background:#2ecc71"></div>':''}</div>
+ </div></div>`}
+
+S.s5={build(el){el.innerHTML=`
+ <div class="abs" style="inset:0;background:radial-gradient(ellipse at 50% 40%,#151a2a,#06070b 70%)"></div>
+ <div class="pre abs" style="inset:0">
+   <div class="phone" style="left:145px;top:80px"><div class="notch"></div><div class="scr" style="background:#101422">
+   <div style="padding:70px 18px 0"><div style="font-weight:800;font-size:14px;opacity:.6">رصيدك الحالي</div><div style="font-weight:900;font-size:38px"><span class="ltr">47,312</span> <span style="font-size:16px">ر.س</span></div></div></div></div></div>
+ <div class="inc abs" style="inset:0;opacity:0">${callScreen('in')}</div>`},
+ update(el,lt,sc){
+  const l1=L(sc,1);const on=lt>=l1;
+  $(el,'.pre').style.opacity=on?0:1;$(el,'.pre').style.transform=`scale(${1+lt*0.03})`;
+  const inc=$(el,'.inc');inc.style.opacity=on?1:0;
+  const ring=on?((lt-l1)%1.6<1.1?1:0):0;
+  inc.style.transform=`translateX(${ring?Math.sin(lt*80)*4:0}px)`;
+  const rg=$(el,'.rings');let h='';
+  if(on)for(let i=0;i<3;i++){const p=((lt-l1)*0.9+i/3)%1;h+=`<div style="position:absolute;left:${-44-p*60}px;top:${-p*60}px;width:${88+p*120}px;height:${88+p*120}px;border-radius:50%;border:3px solid rgba(46,204,113,${(1-p)*.7})"></div>`}
+  rg.innerHTML=h;
+  const acc=$(el,'.acc');if(acc)acc.style.transform=`scale(${1+0.12*Math.abs(Math.sin(lt*5))})`;
+  document.getElementById('redwash').style.opacity=0;
+ }};
+
+S.s6={build(el){el.innerHTML=`
+ <div class="abs" style="inset:0;background:radial-gradient(ellipse at 50% 40%,#1a2236,#06070b 70%)"></div>
+ ${callScreen('on')}`},
+ update(el,lt,sc){
+  $(el,'.tm').textContent='00:'+String(Math.floor(lt)).padStart(2,'0');
+  const env=sc.env||[];const vi=Math.floor((sc.start+lt-sc.voiceStart)*TL.fps);const e=(vi>=0&&vi<env.length)?env[vi]:0;
+  const bars=$(el,'.wave').children;const r=rnd(1+vi%997);
+  for(let i=0;i<bars.length;i++){const c=1-Math.abs(i-8)/9;bars[i].style.height=(6+70*e*c*(0.5+r()*0.5))+'px'}
+  $(el,'.phone').style.transform=`scale(${1+lt*0.006}) translateX(${Math.sin(lt*30)*e*2}px)`;
+ }};
+
+function chat(msgs){return `
+ <div class="phone" style="left:135px;top:44px;width:270px;height:540px"><div class="notch"></div><div class="scr" style="background:#0f121b">
+  <div style="position:absolute;top:0;left:0;right:0;height:84px;background:#171b27;z-index:3;display:flex;align-items:flex-end;padding:0 14px 10px;gap:10px">
+   <div style="width:36px;height:36px;border-radius:50%;background:#3a3f52;display:flex;align-items:center;justify-content:center;font-weight:900;color:#cfd3dd">؟</div>
+   <div><div style="font-weight:800;font-size:15px">رقم غير معروف</div><div class="typing" style="font-size:12px;color:#2ecc71;font-weight:700">يكتب...</div></div></div>
+  <div class="list abs" style="left:0;right:0;top:0">${msgs.map((m,i)=>`<div class="m" data-i="${i}" style="position:relative;margin:8px 10px;display:flex;justify-content:flex-start">
+    <div style="max-width:200px;padding:8px 12px 6px;border-radius:14px;border-top-right-radius:4px;background:${m.c||'#262a36'};font-weight:700;font-size:${m.s||15}px;line-height:1.45;color:#eef">${m.h}</div></div>`).join('')}</div>
+ </div></div>`}
+const IBAN=`<div style="font-size:12px;opacity:.7">رقم الآيبان:</div><div class="ltr" style="font-weight:900;font-size:13px;letter-spacing:.5px">SA44 8000 0000 6080 1012 3456</div>`;
+
+S.s7={build(el){el.innerHTML=`
+ <div class="abs" style="inset:0;background:radial-gradient(ellipse at 50% 40%,#161b29,#06070b 70%)"></div>
+ ${chat([{h:'الله يخليك رجّعها بسرعة'},{h:'هذا الآيبان، حوّل عليه:'},{h:IBAN,c:'#1d3b2f'}])}
+ <div class="card cmp" style="left:30px;right:30px;top:330px;padding:16px 18px">
+  <div style="display:flex;justify-content:space-between;font-weight:800;font-size:16px"><span>الحساب اللي حوّل</span><span class="ltr" style="font-weight:900">•••• 8841</span></div>
+  <div style="text-align:center;font-weight:900;font-size:44px;color:#e5484d;line-height:1.1" class="ne">≠</div>
+  <div style="display:flex;justify-content:space-between;font-weight:800;font-size:16px"><span>الآيبان اللي أرسله</span><span class="ltr" style="font-weight:900;color:#e5484d">•••• 3456</span></div></div>`},
+ update(el,lt,sc){
+  const l0=L(sc,0),l1=L(sc,1),l2=L(sc,2);const times=[l0+.1,l1,l1+.35];
+  el.querySelectorAll('.m').forEach((m,i)=>{m.dataset.base='';slide(m,P(lt,times[i],times[i]+.25),16)});
+  $(el,'.list').style.top='92px';
+  const c=$(el,'.cmp');c.dataset.base='';slide(c,P(lt,l2,l2+.35),120);
+  const ne=$(el,'.ne');ne.style.transform=`scale(${1+0.2*Math.abs(Math.sin(lt*6))*(lt>l2+.5?1:0)})`;
+  $(el,'.typing').style.opacity=lt<l1+.3?1:0;
+  document.getElementById('redwash').style.opacity=0.25*P(lt,l2,l2+.5);
+ }};
+
+S.s8={build(el){
+  this.msgs=[{h:IBAN,c:'#1d3b2f',pre:1},{h:'رد علي!!'},{h:'؟؟؟'},{h:'لا تكلم البنك… ياخذون أسبوع'},{h:'لا تكلمهم!!'},{h:'أمي حالتها خطيرة'},{h:'الحين الحين!!'},{h:'الله لا يسامحك لو صار لها شي',c:'#4a1d22',s:16},{h:'أنا أعرف وين تشتغل',c:'#4a1d22'}];
+  el.innerHTML=`<div class="abs" style="inset:0;background:radial-gradient(ellipse at 50% 40%,#1e1416,#06070b 70%)"></div>${chat(this.msgs)}
+  <div class="pill abs badge" style="top:20px;right:110px;background:#e5484d;font-size:16px;z-index:9">رسائل جديدة <span class="ltr cnt">0</span></div>`},
+ times(sc){const l=i=>L(sc,i);return [-1,l(0)+.1,l(0)+.55,l(1),l(1)+.7,l(2),l(2)+.6,l(3),l(3)+1.1]},
+ update(el,lt,sc){
+  const T=this.times(sc);let shown=0;
+  el.querySelectorAll('.m').forEach((m,i)=>{m.dataset.base='';const p=P(lt,T[i],T[i]+.2);slide(m,p,14);m.style.display=p>0||i==0?'flex':'none';if(lt>=T[i])shown++});
+  const list=$(el,'.list');const hh=list.scrollHeight;list.style.top=Math.min(92,540-14-hh)+'px';
+  $(el,'.cnt').textContent=Math.max(0,shown-1);
+  const b=$(el,'.badge');b.dataset.base='';pop(b,P(lt,T[1],T[1]+.3));
+  const rw=0.25+0.35*P(lt,0,sc.end-sc.start)+0.12*Math.sin(lt*7);
+  document.getElementById('redwash').style.opacity=rw;
+  el.style.transform=`translateX(${lt>T[7]&&lt<T[7]+.4?Math.sin(lt*90)*5:0}px)`;
+ }};
+
+S.s9={build(el){el.innerHTML=`
+ <div class="abs" style="inset:0;background:radial-gradient(ellipse at 50% 30%,#232533,#07080d 65%)"></div>
+ <div class="abs" style="left:248px;top:30px;width:44px;height:10px;border-radius:5px;background:#ffe6a6;box-shadow:0 0 30px 10px rgba(255,220,150,.4)"></div>
+ <div class="card cd" style="left:56px;right:56px;top:56px;padding:16px 20px 18px">
+  <div style="text-align:center;font-weight:900;font-size:22px;color:#e5484d">تفصيلة صغيرة</div><div style="height:3px;background:#e5484d;opacity:.5;margin:6px 30px 12px"></div>
+  <div class="r1" style="display:flex;justify-content:space-between;font-weight:800;font-size:19px"><span style="opacity:.6">صاحب الحوالة:</span><span style="font-weight:900">فهد ع.</span></div>
+  <div class="ne" style="text-align:center;font-weight:900;font-size:46px;color:#e5484d;line-height:1.15">≠</div>
+  <div class="r2" style="display:flex;justify-content:space-between;font-weight:800;font-size:19px"><span style="opacity:.6">المتصل قال اسمه:</span><span style="font-weight:900">سلطان</span></div></div>
+ <div class="abs mg" style="left:360px;top:236px">${ICON.mag}</div>
+ <div class="abs b" style="left:110px;top:345px;width:320px;height:364px">${bust('b9')}</div>`},
+ update(el,lt,sc){
+  const l0=L(sc,0),l1=L(sc,1),l2=L(sc,2);
+  const cd=$(el,'.cd');cd.dataset.base='';slide(cd,P(lt,l0,l0+.35),-30);
+  for(const [c,a] of [['.r1',l1],['.r2',l2]]){const e=$(el,c);e.dataset.base='';slide(e,P(lt,a,a+.3),10)}
+  const ne=$(el,'.ne');ne.dataset.base='';pop(ne,P(lt,l2+1.3,l2+1.6),2.5);
+  const mg=$(el,'.mg');mg.style.opacity=P(lt,l1,l1+.3);mg.style.transform=`translate(${Math.sin(lt*2)*-150-60}px,${Math.cos(lt*2.4)*20}px)`;
+  expr($(el,'#b9'),{tilt:-12,eyeY:lt>l2?.45:.7,look:[-4,-4],mouth:'flat',blink:blinkAt(lt,.5)});
+  document.getElementById('redwash').style.opacity=0.2*P(lt,l2+1.3,l2+1.8);
+ }};
+
+S.s10={build(el){el.innerHTML=`
+ <div class="abs" style="inset:0;background:radial-gradient(ellipse at 50% 45%,#2a0d10,#07080d 70%)"></div>
+ <div class="bubble bin msg" style="top:46px;right:60px;left:60px;max-width:none;font-size:19px;background:#2a1418;border:2px solid #5b2229">عندك 10 دقايق<span class="rest">… بعدها بشتكي عليك وأقول إنك سارق</span></div>
+ <div class="abs ring" style="left:120px;top:190px;width:300px;height:300px">
+  <svg viewBox="0 0 300 300" width="300" height="300"><circle cx="150" cy="150" r="126" fill="none" stroke="#2a1a1d" stroke-width="18"/>
+   <circle class="arc" cx="150" cy="150" r="126" fill="none" stroke="#ff4b4b" stroke-width="18" stroke-linecap="round" transform="rotate(-90 150 150)" stroke-dasharray="791.7" stroke-dashoffset="0" style="filter:drop-shadow(0 0 10px #ff4b4b)"/></svg>
+  <div class="abs" style="inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center"><div class="tm ltr" style="font-weight:900;font-size:76px">10:00</div><div style="font-weight:800;color:#ff8a8a;font-size:18px;margin-top:-8px">الوقت يمشي</div></div></div>
+ <div class="stamp abs" style="top:420px;left:0;right:0;text-align:center"><span style="display:inline-block;background:#ff4545;color:#fff;font-weight:900;font-size:30px;padding:6px 22px 2px;border-radius:12px;transform:rotate(-4deg);box-shadow:0 0 30px rgba(255,60,60,.7)">بلاغ: سرقة</span></div>`},
+ update(el,lt,sc){
+  const l0=L(sc,0),l1=L(sc,1),l2=L(sc,2);
+  const m=$(el,'.msg');m.dataset.base='';slide(m,P(lt,l0+.2,l0+.5),-20);
+  $(el,'.rest').style.opacity=P(lt,l2,l2+.3);
+  const r=$(el,'.ring');r.dataset.base='';pop(r,P(lt,l1,l1+.35));
+  const left=600-Math.max(0,lt-l1)*28;const s=Math.max(0,Math.floor(left));
+  $(el,'.tm').textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
+  $(el,'.arc').setAttribute('stroke-dashoffset',791.7*(1-left/600));
+  const beat=(lt%0.8)<0.1?1.04:1;r.style.transform+=` scale(${beat})`;
+  const st=$(el,'.stamp');st.dataset.base='';pop(st,P(lt,l2+1.0,l2+1.3),2);
+  document.getElementById('redwash').style.opacity=0.35+0.2*((lt%0.8)<0.12?1:0);
+ }};
+
+const OPTS=[['#2f6bff','ترجّع الفلوس','على الآيبان اللي أرسله'],['#f2b632','تكلّم البنك','وتبلّغ عن الحوالة'],['#e5484d','تسكت وتنتظر','يمكن ينسى... ويمكن لا']];
+S.s11={build(el){el.innerHTML=`
+ <div class="abs" style="inset:0;background:radial-gradient(ellipse at 50% 35%,#171b2a,#07080d 70%)"></div>
+ <div class="abs hd" style="top:58px;left:0;right:0;text-align:center"><div style="font-weight:800;color:#FFC93C;font-size:17px">واحد بس هو الصح</div>
+ <div style="font-weight:900;font-size:58px;line-height:1.2">وش <span style="color:#FFC93C">بتسوي؟</span></div></div>
+ <div class="pill abs tmr" style="top:14px;left:50%;margin-left:-44px;width:88px;text-align:center;background:#1b1f2c;border:2px solid #e5484d;font-size:20px"><span class="ltr t">0:59</span></div>
+ ${OPTS.map((o,i)=>`<div class="abs op op${i}" style="left:46px;right:46px;top:${200+i*118}px">
+   <div style="display:flex;align-items:center;gap:12px;background:${o[0]};border-radius:40px;padding:12px 14px 10px;box-shadow:0 8px 24px rgba(0,0,0,.5)">
+    <div style="width:42px;height:42px;border-radius:50%;background:#fff;color:#111;font-weight:900;font-size:24px;display:flex;align-items:center;justify-content:center"><span class="ltr">${i+1}</span></div>
+    <div style="font-weight:900;font-size:25px;color:${i==1?'#1a1408':'#fff'}">${o[1]}</div></div>
+   <div style="text-align:center;font-weight:700;font-size:15px;opacity:.75;margin-top:6px">${o[2]}</div></div>`).join('')}`},
+ update(el,lt,sc){
+  const l0=L(sc,0);const hd=$(el,'.hd');hd.dataset.base='';pop(hd,P(lt,l0-.1,l0+.3),1.4);
+  const tm=$(el,'.tmr');tm.dataset.base='';pop(tm,P(lt,l0+.3,l0+.6));
+  $(el,'.t').textContent='0:'+String(Math.max(0,59-Math.floor(Math.max(0,lt-l0)))).padStart(2,'0');
+  for(let i=0;i<3;i++){const e=$(el,'.op'+i),a=L(sc,i+1),nx=i<2?L(sc,i+2):sc.end-sc.start;
+   e.dataset.base='';slide(e,P(lt,a-.05,a+.3),40);
+   const act=lt>=a&&lt<nx;e.firstElementChild.style.transform=`scale(${act?1.05:1})`;
+   e.firstElementChild.style.boxShadow=act?`0 0 30px ${OPTS[i][0]}`:'0 8px 24px rgba(0,0,0,.5)'}
+  document.getElementById('redwash').style.opacity=0;
+ }};
+
+S.s12={build(el){el.innerHTML=`
+ <div class="abs" style="inset:0;background:#0d0e14"></div>
+ <div class="abs a" style="top:150px;left:0;right:0;text-align:center;font-weight:900;font-size:60px">اكتب <span style="color:#FFC93C">اختيارك</span></div>
+ <div class="abs bb" style="top:265px;left:150px;width:240px"><div style="background:#fff;color:#111;border-radius:22px;padding:18px 10px 12px;text-align:center;font-weight:900;font-size:34px;box-shadow:0 10px 40px rgba(0,0,0,.6)"><span class="ltr">1</span> أو <span class="ltr">2</span> أو <span class="ltr">3</span> ؟</div>
+   <div style="position:absolute;bottom:-18px;right:40px;width:0;height:0;border-left:16px solid transparent;border-right:16px solid transparent;border-top:20px solid #fff"></div></div>
+ <div class="abs c" style="top:400px;left:0;right:0;text-align:center;font-weight:800;font-size:20px;opacity:.85">والجواب الصح... في <span style="color:#FFC93C">الجزء الثاني</span></div>
+ <div class="abs br" style="top:520px;left:0;right:0;text-align:center"><span style="font-weight:900;font-size:18px;color:#8a8fa0">الحوالة <span style="color:#ff6b6b">الغلط</span> • الجزء الأول</span></div>
+ <div class="abs fo" style="inset:0;background:#000;opacity:0"></div>`},
+ update(el,lt,sc){
+  const a=$(el,'.a');a.dataset.base='';pop(a,P(lt,.1,.45),1.3);
+  const bb=$(el,'.bb');bb.dataset.base='';pop(bb,P(lt,.5,.85));bb.style.transform+=` rotate(${Math.sin(lt*3)*2}deg)`;
+  const c=$(el,'.c');c.dataset.base='';slide(c,P(lt,L(sc,1),L(sc,1)+.3),14);
+  $(el,'.br').style.opacity=P(lt,L(sc,1)+.8,L(sc,1)+1.2);
+  $(el,'.fo').style.opacity=P(lt,sc.end-sc.start-.6,sc.end-sc.start);
+  document.getElementById('redwash').style.opacity=0;
+ }};
+
+// ---------- engine ----------
+const HL_COLOR={s1:'#FFC93C',s6:'#7FD1FF',s8:'#ff5a5a',s9:'#ff5a5a',s10:'#ff5a5a'};
+const root=document.getElementById('scenes');
+const els={};
+for(const sc of TL.scenes){const d=document.createElement('div');d.className='scene';root.appendChild(d);S[sc.id].build(d);els[sc.id]=d}
+function subHTML(line){let h=line.text.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+  for(const w of line.hl){h=h.split(w).join(`<span class="hl">${w}</span>`)}return h.replace(/(\d[\d,.]*(?::\d+)?)/g,'<span class="ltr">$1</span>')}
+let lastSub=null;
+window.render=function(t){
+  for(const sc of TL.scenes){const el=els[sc.id];
+    const vis=t>=sc.start&&t<sc.end+0.35;
+    el.style.display=vis?'block':'none';
+    if(!vis)continue;
+    el.style.opacity=sc.id==='s1'?1:eo(P(t,sc.start,sc.start+0.3));
+    el.style.transform='';
+    S[sc.id].update(el,t-sc.start,sc);}
+  // current scene for overlays
+  const cur=TL.scenes.filter(s=>t>=s.start).pop();
+  // subtitles
+  let line=null,ls=0;
+  if(cur&&cur.id!=='s12'){cur.lines.forEach((l,i)=>{if(t>=l.start-0.08){line=l;ls=l.start}});
+    if(line){const nx=cur.lines[cur.lines.indexOf(line)+1];if(!nx&&t>cur.end-0.05)line=null}}
+  if(cur&&cur.id==='s12')line=null;
+  const sub=document.getElementById('sub');
+  if(line!==lastSub){sub.innerHTML=line?subHTML(line):'';lastSub=line}
+  sub.style.setProperty('--hl',(cur&&HL_COLOR[cur.id])||'#FFC93C');
+  const sp=line?P(t,ls-.08,ls+.1):0;sub.style.opacity=sp;sub.style.transform=`translateY(${(1-eo(sp))*10}px)`;
+  document.getElementById('subLabel').style.opacity=(cur&&cur.id==='s6'&&line)?1:0;
+};
+window.READY=document.fonts.ready.then(()=>true);
+</script>
+</body>
+</html>
