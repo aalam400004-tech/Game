@@ -6,7 +6,7 @@ service cloud.firestore {
     function me(uid) { return signed() && request.auth.uid == uid; }
     function isAdmin() {
       return signed() && request.auth.token.firebase.sign_in_provider == 'google.com'
-        && (request.auth.uid == 'no-admin-yet'
+        && (request.auth.uid == 'vHahArxe1dNbbXsmMcjmFbdd0Tn2'
             || (request.auth.token.get('email', '') == 'nobody@invalid' && request.auth.token.get('email_verified', false) == true));
     }
     function P(p) { return /databases/$(db)/documents/$(p); }

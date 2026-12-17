@@ -86,7 +86,7 @@ service cloud.firestore {
     function me(uid) { return signed() && request.auth.uid == uid; }
     function isAdmin() {
       return signed() && request.auth.token.firebase.sign_in_provider == 'google.com'
-        && (request.auth.uid == 'no-admin-yet'
+        && (request.auth.uid == 'vHahArxe1dNbbXsmMcjmFbdd0Tn2'
             || (request.auth.token.get('email', '') == 'nobody@invalid' && request.auth.token.get('email_verified', false) == true));
     }
     function P(p) { return /databases/$(db)/documents/$(p); }
@@ -234,7 +234,7 @@ const FB_CONFIG = {
   appId: "1:413575473029:web:c21b016fa8952b23fb86ec"
 };
 /* الأدمن: رقم حسابه (uid) بعد الدخول بـ Google في admin.html. لا نضع الإيميل لأن المستودع عام. */
-const ADMIN_UID = '';
+const ADMIN_UID = 'vHahArxe1dNbbXsmMcjmFbdd0Tn2';
 const ADMIN_EMAIL = '';
 
 'use strict';
