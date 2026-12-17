@@ -1,7 +1,22 @@
 <!doctype html>
 <html lang="ar" dir="rtl"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>ساحة الألعاب</title>
+<title>ألعاب عالم ٤٠٤</title>
+<meta name="description" content="ألعاب عالم ٤٠٤: خمس ألعاب سحب وإفلات، العب لحالك أو تحدّى أصحابك أونلاين. مجانية وبدون تحميل.">
+<meta name="theme-color" content="#12283c">
+<link rel="icon" type="image/png" sizes="32x32" href="brand/favicon-32.png">
+<link rel="apple-touch-icon" href="brand/icon-180.png">
+<meta name="apple-mobile-web-app-title" content="عالم ٤٠٤">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="ألعاب عالم ٤٠٤">
+<meta property="og:title" content="ألعاب عالم ٤٠٤">
+<meta property="og:description" content="ألعاب عالم ٤٠٤: خمس ألعاب سحب وإفلات، العب لحالك أو تحدّى أصحابك أونلاين. مجانية وبدون تحميل.">
+<meta property="og:url" content="https://aalam400004-tech.github.io/Game/">
+<meta property="og:image" content="https://aalam400004-tech.github.io/Game/brand/og.png">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta property="og:locale" content="ar_SA">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://aalam400004-tech.github.io/Game/brand/og.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lalezar&family=Tajawal:wght@400;500;700&display=swap">
 <style>
 :root {
@@ -221,13 +236,25 @@ input { -webkit-user-select: text; user-select: text; }
 .lb i { font-style: normal; font-weight: 700; font-variant-numeric: tabular-nums; }
 .banned { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 20px; background: rgba(10, 25, 40, .75); }
 
+/* ---------- brand: «ألعاب عالم ٤٠٤» wordmark ---------- */
+.hub-head .logo, .logo { display: flex; align-items: center; gap: .18em; margin: 0; font: 400 2.7rem/1 var(--display); color: var(--ink); }
+.logo .lg-a { align-self: flex-start; margin-top: -.1em; padding: .12em .34em .02em; font-size: .4em; border-radius: .3em; background: var(--sun); border: 2px solid var(--ink); transform: rotate(-6deg); }
+.logo .lg-w { letter-spacing: .01em; }
+.logo .lg-n { position: relative; padding: .12em .26em 0; border-radius: .22em; background: var(--cap); color: #fff; border: 3px solid var(--ink);
+  box-shadow: .09em .09em 0 var(--ink); transform: rotate(-5deg); text-shadow: .05em 0 0 var(--water), -.05em 0 0 var(--sun); }
+.yt { display: flex; align-items: center; justify-content: center; gap: 10px; width: fit-content; margin: 14px auto 0; padding: 10px 18px; border-radius: 99px;
+  background: var(--ink); color: #fff; text-decoration: none; font-weight: 700; font-size: .95rem; }
+.yt:focus-visible { outline: 3px solid var(--water-deep); outline-offset: 2px; }
+.yt-i { width: 26px; height: 18px; border-radius: 6px; background: #ff0033; position: relative; flex: none; }
+.yt-i::after { content: ""; position: absolute; left: 10px; top: 5px; border: 4px solid transparent; border-left: 7px solid #fff; border-right: 0; }
+
 </style></head><body>
 <div id="app" dir="rtl" lang="ar">
   <section id="hub" aria-label="اختيار اللعبة">
     <div class="hub-in">
       <header class="hub-head">
         <div>
-          <h1>ساحة الألعاب</h1>
+          <h1 class="logo" aria-label="ألعاب عالم ٤٠٤"><span class="lg-a" aria-hidden="true">ألعاب</span><span class="lg-w" aria-hidden="true">عالم</span><span class="lg-n" aria-hidden="true">٤٠٤</span></h1>
           <p>اختر لعبتك وتحدّى أصحابك</p>
         </div>
         <div class="lvl" id="lvl"><b id="lvl-n">المستوى 1</b><span id="lvl-t">0 / 20</span><div class="bar0"><i id="lvl-b"></i></div></div>
@@ -242,6 +269,7 @@ input { -webkit-user-select: text; user-select: text; }
       </div>
       <div class="grid" id="grid"></div>
       <div class="hub-foot"><div class="online" id="badge"><i></i><span>جارٍ الاتصال…</span></div></div>
+      <a class="yt" id="yt" hidden target="_blank" rel="noopener"><span class="yt-i" aria-hidden="true"></span><span>تابع قناة <b>عالم ٤٠٤</b> على يوتيوب</span></a>
     </div>
   </section>
 
@@ -304,6 +332,12 @@ input { -webkit-user-select: text; user-select: text; }
 </script>
 <script>
 (() => {
+/* هوية الموقع */
+const SITE = {
+  name: 'ألعاب عالم ٤٠٤',
+  yt: ''            // رابط قناة اليوتيوب، مثل: 'https://www.youtube.com/@...' (فاضي = يختفي الزر)
+};
+
 /* إعدادات Firebase (ليست سرية). اجعل FB_CONFIG = null ليعمل الموقع بدون سحابة. */
 const FB_CONFIG = {
   apiKey: "AIzaSyBoGnBYvm1a8PR8VpJOO8Kb22YNoTV7cTw",
@@ -1822,7 +1856,7 @@ function joinFromInput() {
 function setReady() { D.rd = true; pushPresence(); evaluate(); }
 function rematch() { D.m = Math.max(D.m, D.opp ? D.opp.m : 0) + 1; D.rd = true; D.h = []; D.oppSeen = 0; pushPresence(); evaluate(); }
 async function copyInvite(b) {
-  const txt = 'تعال تحداني في ' + GAME.name + '! ' + location.origin + location.pathname + '?g=' + GAME.id + '&room=' + D.code;
+  const txt = 'تعال تحداني في ' + GAME.name + ' على ألعاب عالم ٤٠٤! ' + location.origin + location.pathname + '?g=' + GAME.id + '&room=' + D.code;
   let ok = true;
   try { await navigator.clipboard.writeText(txt); } catch (e) { ok = false; }
   b.textContent = ok ? 'تم النسخ' : 'ما انسخ، أرسل الكود';
@@ -1921,7 +1955,7 @@ function viewFull(title, body) {
 }
 function viewBadLink(title, body) {
   title.textContent = 'رابط غير صحيح';
-  body.append(el('p', { class: 'lead' }, 'اللعبة في رابط الدعوة غير موجودة. اختر لعبة من الساحة.'),
+  body.append(el('p', { class: 'lead' }, 'اللعبة في رابط الدعوة غير موجودة. اختر لعبة من القائمة.'),
     el('div', { class: 'acts' }, btn('حسناً', () => { UI.err = ''; renderPanel(); }, 'primary')));
 }
 function renderPanel() {
@@ -2396,6 +2430,7 @@ window.addEventListener('resize', () => { layout(); clearTimeout(thumbT); thumbT
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (S.view === 'hub') drawThumbs(); }).catch(() => {});
 if (TEST) window.__hub = { S, D, net, game: () => GAME, wal, myTurn: () => myTurn(), Cloud };
 Cloud.init();
+if (SITE.yt && /^https:\/\/(www\.|m\.)?youtube\.com\//.test(SITE.yt)) { const a = $('#yt'); a.href = SITE.yt; a.hidden = false; }
 openLobby();
 requestAnimationFrame(frame);
 

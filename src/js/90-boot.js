@@ -18,5 +18,6 @@ window.addEventListener('resize', () => { layout(); clearTimeout(thumbT); thumbT
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (S.view === 'hub') drawThumbs(); }).catch(() => {});
 if (TEST) window.__hub = { S, D, net, game: () => GAME, wal, myTurn: () => myTurn(), Cloud };
 Cloud.init();
+if (SITE.yt && /^https:\/\/(www\.|m\.)?youtube\.com\//.test(SITE.yt)) { const a = $('#yt'); a.href = SITE.yt; a.hidden = false; }
 openLobby();
 requestAnimationFrame(frame);

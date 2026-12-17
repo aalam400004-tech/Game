@@ -109,3 +109,8 @@ thumb(ctx,w,h)  skinThumb(ctx,w,h,skin)
 - `src/vendor/fb.min.js`: Firebase (auth + firestore/lite) مضمّن. يُعاد بناؤه بـ `cd tools/fb && npm i && node bundle.mjs`.
 - الاختبارات (`tools/fb`): `npm test` = 48 اختبار قواعد على المحاكي. `e2e.test.cjs` = اختبار المتصفح للصفحتين (انظر أول الملف لطريقة التشغيل). firebase-tools@14 لأن Java في البيئة 21.
 - الخطوة التالية: المستخدم ينشئ مشروع Firebase، يفعّل Anonymous وGoogle في Authentication، يضيف `aalam400004-tech.github.io` في Authorized domains، ينشئ Firestore، يلصق القواعد، ويعطينا `firebaseConfig` وإيميل الأدمن.
+
+## الهوية: «ألعاب عالم ٤٠٤» (قناة يوتيوب المستخدم: عالم ٤٠٤)
+- الشعار نصي (CSS) في `body.html` (`.logo`). الألوان نفس ألوان الألعاب (كحلي/أصفر/أحمر/أزرق).
+- `src/site-config.js`: الاسم ورابط القناة `SITE.yt` (فاضي = زر اليوتيوب مخفي).
+- `brand/`: أيقونات وصورة المشاركة og.png، تُولَّد بـ `FB_OFF=1 python3 src/build.py build/off && node tools/brand/render.cjs`.

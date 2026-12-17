@@ -1,7 +1,8 @@
 <!doctype html>
 <html lang="ar" dir="rtl"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>لوحة الأدمن · ساحة الألعاب</title>
+<title>لوحة الأدمن · ألعاب عالم ٤٠٤</title>
+<meta name="robots" content="noindex"><link rel="icon" type="image/png" sizes="32x32" href="brand/favicon-32.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lalezar&family=Tajawal:wght@400;500;700&display=swap">
 <style>
 :root { --ink: #12283c; --ink-soft: #52687d; --bg: #eaf2f6; --card: #fff; --line: rgba(18, 40, 60, .14); --sun: #ffc93c; --blue: #1a82c6; --bad: #c2432f; --ok: #0e8a58;
@@ -72,7 +73,7 @@ textarea { resize: vertical; line-height: 1.6; }
 
 </style></head><body>
 <header class="top">
-  <h1>لوحة الأدمن · ساحة الألعاب</h1>
+  <h1>لوحة الأدمن · ألعاب عالم ٤٠٤</h1>
   <div class="who" id="who"></div>
 </header>
 <main id="main"></main>
@@ -224,6 +225,12 @@ service cloud.firestore {
 </script>
 <script>
 (() => {
+/* هوية الموقع */
+const SITE = {
+  name: 'ألعاب عالم ٤٠٤',
+  yt: ''            // رابط قناة اليوتيوب، مثل: 'https://www.youtube.com/@...' (فاضي = يختفي الزر)
+};
+
 /* إعدادات Firebase (ليست سرية). اجعل FB_CONFIG = null ليعمل الموقع بدون سحابة. */
 const FB_CONFIG = {
   apiKey: "AIzaSyBoGnBYvm1a8PR8VpJOO8Kb22YNoTV7cTw",

@@ -214,3 +214,15 @@ input { -webkit-user-select: text; user-select: text; }
 .lb span { flex: 1; min-width: 0; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lb i { font-style: normal; font-weight: 700; font-variant-numeric: tabular-nums; }
 .banned { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 20px; background: rgba(10, 25, 40, .75); }
+
+/* ---------- brand: «ألعاب عالم ٤٠٤» wordmark ---------- */
+.hub-head .logo, .logo { display: flex; align-items: center; gap: .18em; margin: 0; font: 400 2.7rem/1 var(--display); color: var(--ink); }
+.logo .lg-a { align-self: flex-start; margin-top: -.1em; padding: .12em .34em .02em; font-size: .4em; border-radius: .3em; background: var(--sun); border: 2px solid var(--ink); transform: rotate(-6deg); }
+.logo .lg-w { letter-spacing: .01em; }
+.logo .lg-n { position: relative; padding: .12em .26em 0; border-radius: .22em; background: var(--cap); color: #fff; border: 3px solid var(--ink);
+  box-shadow: .09em .09em 0 var(--ink); transform: rotate(-5deg); text-shadow: .05em 0 0 var(--water), -.05em 0 0 var(--sun); }
+.yt { display: flex; align-items: center; justify-content: center; gap: 10px; width: fit-content; margin: 14px auto 0; padding: 10px 18px; border-radius: 99px;
+  background: var(--ink); color: #fff; text-decoration: none; font-weight: 700; font-size: .95rem; }
+.yt:focus-visible { outline: 3px solid var(--water-deep); outline-offset: 2px; }
+.yt-i { width: 26px; height: 18px; border-radius: 6px; background: #ff0033; position: relative; flex: none; }
+.yt-i::after { content: ""; position: absolute; left: 10px; top: 5px; border: 4px solid transparent; border-left: 7px solid #fff; border-right: 0; }

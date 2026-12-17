@@ -391,7 +391,7 @@ function joinFromInput() {
 function setReady() { D.rd = true; pushPresence(); evaluate(); }
 function rematch() { D.m = Math.max(D.m, D.opp ? D.opp.m : 0) + 1; D.rd = true; D.h = []; D.oppSeen = 0; pushPresence(); evaluate(); }
 async function copyInvite(b) {
-  const txt = 'تعال تحداني في ' + GAME.name + '! ' + location.origin + location.pathname + '?g=' + GAME.id + '&room=' + D.code;
+  const txt = 'تعال تحداني في ' + GAME.name + ' على ألعاب عالم ٤٠٤! ' + location.origin + location.pathname + '?g=' + GAME.id + '&room=' + D.code;
   let ok = true;
   try { await navigator.clipboard.writeText(txt); } catch (e) { ok = false; }
   b.textContent = ok ? 'تم النسخ' : 'ما انسخ، أرسل الكود';
@@ -490,7 +490,7 @@ function viewFull(title, body) {
 }
 function viewBadLink(title, body) {
   title.textContent = 'رابط غير صحيح';
-  body.append(el('p', { class: 'lead' }, 'اللعبة في رابط الدعوة غير موجودة. اختر لعبة من الساحة.'),
+  body.append(el('p', { class: 'lead' }, 'اللعبة في رابط الدعوة غير موجودة. اختر لعبة من القائمة.'),
     el('div', { class: 'acts' }, btn('حسناً', () => { UI.err = ''; renderPanel(); }, 'primary')));
 }
 function renderPanel() {
