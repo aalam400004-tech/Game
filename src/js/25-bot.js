@@ -3,9 +3,9 @@
    في دوره يجرّب رميات مخفية على نفس الفيزياء (بعشوائية مزروعة حتى تتكرر النتيجة نفسها)،
    ثم يختار رمية حسب الصعوبة ويرميها قدامك بخطوات ثابتة. */
 const BOT_LV = {
-  easy: { name: 'سهل', n: 14, p: 0.35, bonus: 5 },
-  mid: { name: 'وسط', n: 26, p: 0.6, bonus: 10 },
-  hard: { name: 'صعب', n: 44, p: 0.88, bonus: 20 }
+  easy: { name: 'سهل', n: 14, p: 0.35, bonus: 25 },
+  mid: { name: 'وسط', n: 26, p: 0.6, bonus: 50 },
+  hard: { name: 'صعب', n: 44, p: 0.88, bonus: 100 }
 };
 // [axMin, axMax, ayMin, ayMax] of the drag the bot samples, per game
 const BOT_BOX = { bottle: [-10, 200, 40, 260], basket: [0, 230, 20, 260], paper: [0, 230, 20, 260], puck: [-55, 55, 140, 245], cans: [0, 230, 20, 260] };
@@ -45,7 +45,7 @@ function startBot(lvl) {
 }
 
 /* ---------- the bot's turn ---------- */
-const botTurn = () => D.bot && (D.phase === 'play' || D.phase === 'done') && BOT.h.length < ROUNDS && BOT.h.length < D.h.length;
+const botTurn = () => D.bot && (D.phase === 'play' || D.phase === 'done') && BOT.h.length < need(D.h, BOT.h) && BOT.h.length < D.h.length;
 function botSnap() { return { st: GAME.st, acc: GAME.acc, x: GAME.botSnap ? GAME.botSnap() : null }; }
 function botRestore(s) { GAME.st = s.st; GAME.acc = s.acc; if (GAME.botRestore) GAME.botRestore(s.x); }
 function botBegin() {
@@ -140,10 +140,10 @@ function botFinish(res) {
   if (res.ok) {
     const mult = 1 + Math.min(4, Math.floor(BOT.streak / 3)), pts = clamp(Math.round(res.base * mult), 0, 60);
     BOT.streak++; BOT.h = BOT.h.concat([pts]);
-    toast('🤖 ' + res.title, '+' + pts + (mult > 1 ? '  ×' + mult : '') + '  ·  ' + BOT.h.length + '/' + ROUNDS, false);
+    toast('🤖 ' + res.title, '+' + pts + (mult > 1 ? '  ×' + mult : '') + '  ·  ' + roundTag(BOT.h.length), false);
   } else {
     BOT.streak = 0; BOT.h = BOT.h.concat([0]);
-    toast('🤖 ' + res.title, 'الكمبيوتر  ·  ' + BOT.h.length + '/' + ROUNDS, true);
+    toast('🤖 ' + res.title, 'الكمبيوتر  ·  ' + roundTag(BOT.h.length), true);
   }
   if (BOT.room) BOT.room.emit();
 }

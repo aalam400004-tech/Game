@@ -249,6 +249,9 @@ input { -webkit-user-select: text; user-select: text; }
 .yt-i::after { content: ""; position: absolute; left: 10px; top: 5px; border: 4px solid transparent; border-left: 7px solid #fff; border-right: 0; }
 .card .row.lvl { margin-top: 8px; }
 .card .row.lvl .btn { flex: 1; padding: 0 8px; }
+.pips.tie { flex-wrap: wrap; gap: 3px; }
+.pips.tie .pip:nth-child(n+6) { width: 8px; height: 8px; border-style: dashed; }
+.pips.tie .pip.w:nth-child(n+6), .pips.tie .pip.l:nth-child(n+6) { border-style: solid; }
 
 </style></head><body>
 <div id="app" dir="rtl" lang="ar">
@@ -1475,7 +1478,14 @@ function joinRoom(name) {
 const NET = typeof window.Peer === 'function' ? { join: joinRoom } : null;
 
 /* ================= shell: hub, loop, input, duel, chat, shop, matchmaking ================= */
-const ROUNDS = 5, WIN_BONUS = 20;
+const ROUNDS = 5, WIN_BONUS = 100, TIE_MAX = 20;
+// a tie after the 5 rounds goes to sudden death: one more throw each until someone leads (both sides compute the same)
+function need(a, b) {
+  let n = ROUNDS;
+  while (n < ROUNDS + TIE_MAX && a.length >= n && b.length >= n && sum(a.slice(0, n)) === sum(b.slice(0, n))) n++;
+  return n;
+}
+const roundTag = (k) => k > ROUNDS ? 'ترجيح ' + (k - ROUNDS) : k + '/' + ROUNDS;
 const stage = $('#stage'), hubEl = $('#hub'), playEl = $('#play');
 let GAME = null;
 const S = { view: 'hub', mode: 'ready', score: 0, streak: 0, throws: 0, drag: null, resultT: 0, wasTurn: false, lkey: '' };
@@ -1584,13 +1594,13 @@ function finish(res) {
     S.streak++; w.coins += pts * cm; Cloud.earn(GAME.id, pts * cm);
     if (duel) D.h = D.h.concat([pts]);
     else { S.score += pts; if (S.score > w.best) w.best = S.score; }
-    const tail = duel ? '  ·  ' + D.h.length + '/' + ROUNDS : (S.streak > 1 ? '  ·  ' + S.streak + ' متتالية' : '');
+    const tail = duel ? '  ·  ' + roundTag(D.h.length) : (S.streak > 1 ? '  ·  ' + S.streak + ' متتالية' : '');
     toast(res.title, '+' + pts + (mult > 1 ? '  ×' + mult : '') + (cm > 1 ? '  🪙×' + cm : '') + (res.sub ? '  ·  ' + res.sub : '') + tail, true);
     FX.confetti(res.x, res.y); sfx.win();
   } else {
     S.streak = 0; sfx.fail();
     if (duel) D.h = D.h.concat([0]);
-    toast(res.title, (res.sub || '') + (duel ? '  ·  ' + D.h.length + '/' + ROUNDS : ''), false);
+    toast(res.title, (res.sub || '') + (duel ? '  ·  ' + roundTag(D.h.length) : ''), false);
   }
   saveWallets(); setHUD(res.ok && !duel);
   if (duel) { pushPresence(); evaluate(); }
@@ -1733,7 +1743,7 @@ function genCode() {
 // what another player's page says about them is untrusted: keep only what we can show
 function readPeer(p) {
   const x = p.presence || {};
-  const hh = Array.isArray(x.h) ? x.h.slice(0, ROUNDS).map((v) => clamp(Math.round(+v) || 0, 0, 60)) : [];
+  const hh = Array.isArray(x.h) ? x.h.slice(0, ROUNDS + TIE_MAX).map((v) => clamp(Math.round(+v) || 0, 0, 60)) : [];
   const g = Array.isArray(x.g) && x.g.length <= 64 && x.g.every(Number.isFinite) ? x.g : null;
   return { n: clean(x.n, 14) || 'لاعب', m: clamp(Math.round(+x.m) || 1, 1, 999), rd: x.rd === true, g, c: Array.isArray(x.c) ? x.c.slice(-5) : [], h: hh, a: x.a === 1 };
 }
@@ -1760,14 +1770,17 @@ const myTurn = () => D.phase === 'play' && performance.now() > (D.turnAt || 0) &
 function feed(msg) { D.feedMsg = msg; D.feedUntil = performance.now() + 3200; renderDuelHud(); setTimeout(renderDuelHud, 3300); }
 function pips(sel, arr) {
   const e = $(sel); e.textContent = '';
-  for (let i = 0; i < ROUNDS; i++) e.append(el('i', { class: 'pip' + (i < arr.length ? (arr[i] > 0 ? ' w' : ' l') : '') }));
+  const n = D.on ? Math.max(ROUNDS, need(D.h, oppH())) : ROUNDS;
+  e.classList.toggle('tie', n > ROUNDS);
+  for (let i = 0; i < n; i++) e.append(el('i', { class: 'pip' + (i < arr.length ? (arr[i] > 0 ? ' w' : ' l') : '') }));
 }
 function statusText() {
   const on = D.opp ? D.opp.n : 'صديقك';
   if (S.bot && S.bot.phase === 'think') return '🤖 الكمبيوتر يفكّر…';
   if (D.phase === 'play' && !myTurn()) return 'دور ' + on + ' 👀';
+  if (D.phase === 'play' && D.h.length >= ROUNDS) return 'دورك! ضربة ترجيح ' + (D.h.length - ROUNDS + 1) + ' ⚡ اللي يتقدّم يفوز';
   if (D.phase === 'play') return 'دورك! المرحلة ' + (D.h.length + 1) + ' من ' + ROUNDS + (hintOff() ? ' · بدون تلميح 🔥' : '');
-  if (D.phase === 'done') return 'خلّصت رمياتك. بانتظار ' + on + ' (' + oppH().length + '/' + ROUNDS + ')';
+  if (D.phase === 'done') return 'خلّصت رمياتك. بانتظار ' + on + ' (' + roundTag(oppH().length) + ')';
   return '';
 }
 function renderDuelHud() {
@@ -1815,14 +1828,21 @@ function evaluate() {
   else if (o.m < D.m) ph = 'waitnew';
   else if (!D.rd) ph = 'ready';
   else if (!o.rd) ph = 'waitready';
-  else if (D.h.length < ROUNDS) ph = 'play';
-  else if (o.h.length < ROUNDS) ph = 'done';
+  else if (D.h.length < need(D.h, o.h)) ph = 'play';
+  else if (o.h.length < need(D.h, o.h)) ph = 'done';
   else ph = 'final';
+  const nd = o && o.m === D.m ? need(D.h, o.h) : ROUNDS;
+  if (nd > ROUNDS && nd > (D.tieSeen || ROUNDS) && ph !== 'final') {
+    D.tieSeen = nd;
+    if (nd === ROUNDS + 1) setTimeout(() => { if (D.on) { toast('تعادل! ⚡', 'ضربة ترجيح: كل واحد يرمي لين يتقدّم واحد', true); sfx.win(); } }, 1300);
+  }
+  if (nd === ROUNDS) D.tieSeen = 0;
   if (ph !== D.phase) { const prev = D.phase; D.phase = ph; onPhase(ph, prev); }
   renderDuelHud(); renderPanel();
 }
 function onPhase(ph, prev) {
-  if (ph === 'play' && prev !== 'play') {
+  if (ph === 'play' && prev === 'done') { /* sudden death after a tie: keep the board, streak and turn order */ }
+  else if (ph === 'play' && prev !== 'play') {
     S.streak = 0; S.wasTurn = false; if (GAME.clear) GAME.clear();
     toast('ابدأ!', ROUNDS + ' رميات لكل لاعب', true);
     if (S.mode === 'ready') GAME.reset();
@@ -1949,7 +1969,7 @@ function viewMenu(title, body) {
   title.textContent = 'تحدّي صديق';
   const ok = !!D.room, note = netNote();
   body.append(
-    el('p', { class: 'lead' }, 'تلعبون بالأدوار: لكل واحد ' + ROUNDS + ' مراحل، آخر مرحلتين بدون تلميح، والأعلى نقاطاً يفوز.'),
+    el('p', { class: 'lead' }, 'تلعبون بالأدوار: لكل واحد ' + ROUNDS + ' مراحل، آخر مرحلتين بدون تلميح، والأعلى نقاطاً يفوز. وإذا تعادلتوا تكملون ضربة ضربة لين يفوز واحد.'),
     el('label', { for: 'nick' }, 'اسمك'), nickInput(null),
     btn(D.busy ? 'جارٍ الدخول…' : 'إنشاء تحدٍّ جديد', () => startDuel(genCode()), 'primary wide', { disabled: !ok || D.busy }),
     el('p', { class: 'sep' }, 'أو انضم بكود صديقك'),
@@ -1974,7 +1994,7 @@ function viewReady(title, body) {
   title.textContent = D.m > 1 ? 'جولة جديدة مع ' + name : name + ' دخل التحدي!';
   const wait = D.phase === 'waitready' ? 'بانتظار ' + name + '…' : D.phase === 'waitnew' ? 'بانتظار ' + name + ' للجولة الجديدة…' : '';
   body.append(
-    el('p', { class: 'lead' }, 'لعبة ' + GAME.name + '. كل واحد عنده ' + ROUNDS + ' رميات. تلعبون بالأدوار، وكل واحد يشوف رمية الثاني.'),
+    el('p', { class: 'lead' }, 'لعبة ' + GAME.name + '. كل واحد عنده ' + ROUNDS + ' رميات. تلعبون بالأدوار، وكل واحد يشوف رمية الثاني. التعادل يكمّل بضربات ترجيح، والفايز ياخذ ' + WIN_BONUS + ' 🪙.'),
     el('div', { class: 'acts' }, btn(wait || 'جاهز!', setReady, 'primary', { disabled: !!wait }), btn('خروج', () => leaveDuel())));
 }
 function viewFinal(title, body) {
@@ -2122,9 +2142,9 @@ setInterval(() => { if (net.room && Date.now() - net.last > 12000) { net.room.le
    في دوره يجرّب رميات مخفية على نفس الفيزياء (بعشوائية مزروعة حتى تتكرر النتيجة نفسها)،
    ثم يختار رمية حسب الصعوبة ويرميها قدامك بخطوات ثابتة. */
 const BOT_LV = {
-  easy: { name: 'سهل', n: 14, p: 0.35, bonus: 5 },
-  mid: { name: 'وسط', n: 26, p: 0.6, bonus: 10 },
-  hard: { name: 'صعب', n: 44, p: 0.88, bonus: 20 }
+  easy: { name: 'سهل', n: 14, p: 0.35, bonus: 25 },
+  mid: { name: 'وسط', n: 26, p: 0.6, bonus: 50 },
+  hard: { name: 'صعب', n: 44, p: 0.88, bonus: 100 }
 };
 // [axMin, axMax, ayMin, ayMax] of the drag the bot samples, per game
 const BOT_BOX = { bottle: [-10, 200, 40, 260], basket: [0, 230, 20, 260], paper: [0, 230, 20, 260], puck: [-55, 55, 140, 245], cans: [0, 230, 20, 260] };
@@ -2164,7 +2184,7 @@ function startBot(lvl) {
 }
 
 /* ---------- the bot's turn ---------- */
-const botTurn = () => D.bot && (D.phase === 'play' || D.phase === 'done') && BOT.h.length < ROUNDS && BOT.h.length < D.h.length;
+const botTurn = () => D.bot && (D.phase === 'play' || D.phase === 'done') && BOT.h.length < need(D.h, BOT.h) && BOT.h.length < D.h.length;
 function botSnap() { return { st: GAME.st, acc: GAME.acc, x: GAME.botSnap ? GAME.botSnap() : null }; }
 function botRestore(s) { GAME.st = s.st; GAME.acc = s.acc; if (GAME.botRestore) GAME.botRestore(s.x); }
 function botBegin() {
@@ -2259,10 +2279,10 @@ function botFinish(res) {
   if (res.ok) {
     const mult = 1 + Math.min(4, Math.floor(BOT.streak / 3)), pts = clamp(Math.round(res.base * mult), 0, 60);
     BOT.streak++; BOT.h = BOT.h.concat([pts]);
-    toast('🤖 ' + res.title, '+' + pts + (mult > 1 ? '  ×' + mult : '') + '  ·  ' + BOT.h.length + '/' + ROUNDS, false);
+    toast('🤖 ' + res.title, '+' + pts + (mult > 1 ? '  ×' + mult : '') + '  ·  ' + roundTag(BOT.h.length), false);
   } else {
     BOT.streak = 0; BOT.h = BOT.h.concat([0]);
-    toast('🤖 ' + res.title, 'الكمبيوتر  ·  ' + BOT.h.length + '/' + ROUNDS, true);
+    toast('🤖 ' + res.title, 'الكمبيوتر  ·  ' + roundTag(BOT.h.length), true);
   }
   if (BOT.room) BOT.room.emit();
 }
@@ -2320,7 +2340,7 @@ const Cloud = {
       const dp = Math.min(p.dp, 50);
       if (Date.now() - this.lastAt < dp * 1000 + 800) return;   // rules: at most one throw per second
       const earn = Math.min(p.earn, (dp * 60 + 20) * this.mult()), w = wal(gid), F = this.F();
-      p.dp -= dp; p.earn = 0; this.savePend();
+      p.dp -= dp; p.earn -= earn; this.savePend();   // over the rules' cap (e.g. a win bonus): carried to the next write
       const b = F.writeBatch(this.db);
       b.update(F.doc(this.db, 'wallets', this.uid, 'games', gid), { plays: F.increment(dp), coins: F.increment(earn), best: Math.min(100000, w.best), op: 'play', ref: '', at: F.serverTimestamp() });
       b.update(F.doc(this.db, 'players', this.uid), { plays: F.increment(dp), ['b_' + gid]: Math.min(100000, w.best), seen: F.serverTimestamp() });

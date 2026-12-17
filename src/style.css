@@ -228,3 +228,6 @@ input { -webkit-user-select: text; user-select: text; }
 .yt-i::after { content: ""; position: absolute; left: 10px; top: 5px; border: 4px solid transparent; border-left: 7px solid #fff; border-right: 0; }
 .card .row.lvl { margin-top: 8px; }
 .card .row.lvl .btn { flex: 1; padding: 0 8px; }
+.pips.tie { flex-wrap: wrap; gap: 3px; }
+.pips.tie .pip:nth-child(n+6) { width: 8px; height: 8px; border-style: dashed; }
+.pips.tie .pip.w:nth-child(n+6), .pips.tie .pip.l:nth-child(n+6) { border-style: solid; }
