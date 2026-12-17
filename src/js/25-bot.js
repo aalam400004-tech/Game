@@ -8,7 +8,7 @@ const BOT_LV = {
   hard: { name: 'صعب', n: 44, p: 0.88, bonus: 100 }
 };
 // [axMin, axMax, ayMin, ayMax] of the drag the bot samples, per game
-const BOT_BOX = { bottle: [-10, 200, 40, 260], basket: [0, 230, 20, 260], paper: [0, 230, 20, 260], puck: [-55, 55, 140, 245], cans: [0, 230, 20, 260] };
+const BOT_BOX = { bottle: [-10, 200, 40, 260], basket: [0, 230, 20, 260], paper: [0, 230, 20, 260], puck: [-55, 55, 140, 245], cans: [0, 230, 20, 260], penalty: [-140, 140, 50, 210] };
 const BOT_DT = 1 / 60, BOT_AIM = 48, BOT_MAXSTEPS = 60 * 10;
 const BOT = { lvl: null, h: [], m: 1, streak: 0, room: null };
 const botName = () => 'كمبيوتر · ' + BOT_LV[BOT.lvl].name;
@@ -27,7 +27,7 @@ function botRoom() {
     emit,
     peers: () => [
       { kind: 'viewer', peer: 'me', presence: mine, isMe: true, sameTab: true },
-      { kind: 'viewer', peer: 'bot', presence: { n: botName(), m: BOT.m, rd: true, h: BOT.h.slice(), t: (+mine.t || Date.now()) + 1, c: [], g: null, a: 0 }, isMe: false, sameTab: false }
+      { kind: 'viewer', peer: 'bot', presence: { n: botName(), m: BOT.m, rd: true, h: BOT.h.slice(), t: (+mine.t || Date.now()) + 1, c: [], g: null, k: null, a: 0 }, isMe: false, sameTab: false }
     ],
     presence: (p) => { mine = p; if (p.m > BOT.m) { BOT.m = p.m; BOT.h = []; BOT.streak = 0; } emit(); return Promise.resolve(); },
     onPeers: (c) => { cb = c; return () => { cb = null; }; },
@@ -75,7 +75,7 @@ function botRun(aim, seed) {
 }
 function botTrials(budgetMs) {
   const b = S.bot, lv = BOT_LV[BOT.lvl], t0 = performance.now();
-  const fxN = FX.parts.length, sh = FX.shakeV, snd = PREF.sound; PREF.sound = false;
+  const fxN = FX.parts.length, sh = FX.shakeV, snd = PREF.sound; PREF.sound = false; GAME.trial = true;
   try {
     while (b.trials.length < lv.n && performance.now() - t0 < budgetMs) {
       const okT = b.trials.filter((x) => x.pts > 0).sort((p, q) => q.pts - p.pts);
@@ -84,7 +84,7 @@ function botTrials(budgetMs) {
       let res = null; try { res = botRun(aim, b.seed); } catch (e) { console.error(e); }
       b.trials.push({ aim, pts: res && res.ok ? res.base : 0 });
     }
-  } finally { botRestore(b.snap); FX.parts.length = Math.min(FX.parts.length, fxN); FX.shakeV = sh; PREF.sound = snd; }
+  } finally { botRestore(b.snap); FX.parts.length = Math.min(FX.parts.length, fxN); FX.shakeV = sh; PREF.sound = snd; GAME.trial = false; }
   return b.trials.length >= lv.n;
 }
 function botPick() {

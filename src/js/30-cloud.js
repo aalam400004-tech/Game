@@ -1,7 +1,10 @@
 /* ================= cloud: Firebase (anonymous players, wallets, codes, gifts, bans, leaderboard) =================
    Without FB_CONFIG everything stays local (localStorage) exactly as before.
    Wallet writes use increments, checked by firestore.rules (op: play | spend | code | gift). */
-const GAME_IDS = ['bottle', 'basket', 'paper', 'puck', 'cans'];
+const GAME_IDS = ['bottle', 'basket', 'paper', 'puck', 'cans', 'penalty'];
+// games added after the first rules: if the project still runs older rules, their wallet can't be created,
+// and they stay local-only (Cloud.skip) instead of breaking the cloud for the other games
+const NEW_IDS = ['penalty'];
 const nameKey = (s) => clean(s, 16).toLowerCase().replace(/[\s\u0640\u064b-\u065f]/g, '')
   .replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/[\/.#$\[\]~*`]/g, '').slice(0, 24);
 const jget = (k, d) => { try { return JSON.parse(rawGet(k) || 'null') || d; } catch (e) { return d; } };
@@ -9,7 +12,7 @@ const fmtDate = (ts) => { try { return (ts && ts.toDate ? ts.toDate() : new Date
 
 const Cloud = {
   on: false, ready: false, uid: null, db: null, name: '', banned: null,
-  ev: null, shop: null, ann: null, inbox: [], lb: {}, lbGame: 'bottle', msg: '', busy: false, codeGame: '',
+  skip: {}, ev: null, shop: null, ann: null, inbox: [], lb: {}, lbGame: 'bottle', msg: '', busy: false, codeGame: '',
   pend: jget('bf2-pend', {}),           // gid -> {dp, earn}: progress not yet written to the cloud
   lastAt: 0, q: Promise.resolve(),
 
@@ -18,10 +21,10 @@ const Cloud = {
   price(gid, p) { return Math.round(p * (1 - this.sale(gid) / 100)); },
   pd(gid) { return this.pend[gid] || (this.pend[gid] = { dp: 0, earn: 0 }); },
   savePend() { rawSet('bf2-pend', JSON.stringify(this.pend)); },
-  earn(gid, n) { if (!this.on) return; this.pd(gid).earn += n; this.savePend(); },
+  earn(gid, n) { if (!this.on || this.skip[gid]) return; this.pd(gid).earn += n; this.savePend(); },
   played(gid) {
     const w = wal(gid); w.plays++; saveWallets();
-    if (!this.on) return;
+    if (!this.on || this.skip[gid]) return;
     this.pd(gid).dp++; this.savePend();
     if (this.pend[gid].dp >= 5) this.flush(gid);
   },
@@ -30,7 +33,7 @@ const Cloud = {
 
   /* ---------- writes ---------- */
   flush(gid) {
-    if (!this.ready || this.banned) return;
+    if (!this.ready || this.banned || this.skip[gid]) return;
     return this.run(async () => {
       const p = this.pend[gid]; if (!p || p.dp < 1) return;
       const dp = Math.min(p.dp, 50);
@@ -46,7 +49,7 @@ const Cloud = {
   },
   flushAll() { for (const g of GAME_IDS) if (this.pend[g] && this.pend[g].dp > 0) this.flush(g); },
   spend(gid, cost, item) {
-    if (!this.ready) return;
+    if (!this.ready || this.skip[gid]) return;
     const F = this.F(), patch = { use: item, op: 'spend', ref: '', at: F.serverTimestamp() };
     if (cost > 0) { patch.coins = F.increment(-cost); patch.own = F.arrayUnion(item); }
     return this.run(async () => {
@@ -92,18 +95,25 @@ const Cloud = {
     this.ev = ev; this.shop = shop; this.ann = ann;
     if (ban.exists()) { this.banned = ban.data(); renderCloud(); return; }
     const have = {}; ws.forEach((s) => { have[s.id] = s.data(); });
-    const b = F.writeBatch(db); let n = 0;
+    const b = F.writeBatch(db); let n = 0; const late = [];
+    const fresh = (g) => {
+      const w = wal(g);
+      w.coins = Math.min(5000, w.coins); w.best = Math.min(100000, w.best); w.own = w.own.filter((i) => i >= 0 && i < 40).slice(0, 40); if (!w.own.length) w.own = [0];
+      if (!w.own.includes(w.use)) w.use = w.own[0];
+      return { coins: w.coins, own: w.own, use: w.use, best: w.best, plays: w.plays, op: 'new', ref: '', at: F.serverTimestamp() };
+    };
     for (const g of GAME_IDS) {
       if (have[g]) this.applyWallet(g, have[g]);
-      else {
-        const w = wal(g); this.pend[g] = { dp: 0, earn: 0 };
-        w.coins = Math.min(5000, w.coins); w.best = Math.min(100000, w.best); w.own = w.own.filter((i) => i >= 0 && i < 40).slice(0, 40); if (!w.own.length) w.own = [0];
-        if (!w.own.includes(w.use)) w.use = w.own[0];
-        b.set(F.doc(db, 'wallets', uid, 'games', g), { coins: w.coins, own: w.own, use: w.use, best: w.best, plays: w.plays, op: 'new', ref: '', at: F.serverTimestamp() }); n++;
-      }
+      else if (NEW_IDS.includes(g)) late.push(g);
+      else { this.pend[g] = { dp: 0, earn: 0 }; b.set(F.doc(db, 'wallets', uid, 'games', g), fresh(g)); n++; }
     }
     if (n) { await b.commit(); this.lastAt = Date.now(); }
     else this.lastAt = Date.now() - 60000;
+    for (const g of late) {
+      this.pend[g] = { dp: 0, earn: 0 };
+      try { await F.setDoc(F.doc(db, 'wallets', uid, 'games', g), fresh(g)); this.lastAt = Date.now(); }
+      catch (e) { this.skip[g] = true; }
+    }
     this.savePend(); saveWallets();
     if (me.exists()) this.useName(me.data().name);
     else await this.setName(clean(PREF.nick, 14) || ('لاعب' + Math.floor(1000 + Math.random() * 9000)));
@@ -165,7 +175,7 @@ const Cloud = {
     if (old && old.nameKey && old.nameKey !== k) b.delete(F.doc(db, 'names', old.nameKey));
     b.set(F.doc(db, 'names', k), { uid: this.uid });
     const prof = { name: show, nameKey: k, seen: F.serverTimestamp(), plays: old ? old.plays | 0 : totalPlays() };
-    for (const g of GAME_IDS) prof['b_' + g] = old && Number.isFinite(old['b_' + g]) ? old['b_' + g] : Math.min(100000, wal(g).best);
+    for (const g of GAME_IDS) if (!this.skip[g]) prof['b_' + g] = old && Number.isFinite(old['b_' + g]) ? old['b_' + g] : Math.min(100000, wal(g).best);
     b.set(F.doc(db, 'players', this.uid), prof);
     await b.commit(); this.useName(show);
   },
@@ -219,6 +229,7 @@ const Cloud = {
   /* ---------- gifts between players (pgifts): the sender pays, the receiver claims on arrival ---------- */
   async sendGift(to, gid, item, price) {
     if (!this.ready || this.banned) return 'الهدايا تحتاج اتصال بالسحابة.';
+    if (this.skip[gid]) return 'الهدايا في هذي اللعبة ما تشتغل للحين.';
     const w = wal(gid), p = this.pd(gid);
     if (w.coins < price) return 'رصيدك ما يكفي.';
     if (w.coins - p.earn < price) return 'جزء من عملاتك ما وصل السحابة للحين. العب كم رمية وجرّب بعد دقيقة.';
@@ -289,7 +300,7 @@ function renderCloud() {
   ann.hidden = !ann.childNodes.length;
 }
 function gamePicker(val, set) {
-  return el('div', { class: 'gpick' }, GAMES.map((g) => el('button', { type: 'button', class: 'btn' + (val === g.id ? ' primary' : ''), 'aria-pressed': String(val === g.id), on: { click: () => set(g.id) } }, g.name)));
+  return el('div', { class: 'gpick' }, GAMES.filter((g) => !Cloud.skip[g.id]).map((g) => el('button', { type: 'button', class: 'btn' + (val === g.id ? ' primary' : ''), 'aria-pressed': String(val === g.id), on: { click: () => set(g.id) } }, g.name)));
 }
 const closeCloud = () => { UI.cloud = null; renderPanel(); };
 function viewMe(title, body) {

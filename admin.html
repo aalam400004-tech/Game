@@ -92,7 +92,7 @@ service cloud.firestore {
     }
     function P(p) { return /databases/$(db)/documents/$(p); }
     function banned() { return exists(/databases/$(db)/documents/bans/$(request.auth.uid)); }
-    function gameOk(g) { return g in ['bottle', 'basket', 'paper', 'puck', 'cans']; }
+    function gameOk(g) { return g in ['bottle', 'basket', 'paper', 'puck', 'cans', 'penalty']; }
     function isInt(v, lo, hi) { return v is int && v >= lo && v <= hi; }
     function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
 
@@ -127,12 +127,12 @@ service cloud.firestore {
 
     // ---------- public player profile (leaderboard) ----------
     function validPlayer(d) {
-      return d.keys().hasOnly(['name', 'nameKey', 'seen', 'plays', 'b_bottle', 'b_basket', 'b_paper', 'b_puck', 'b_cans'])
+      return d.keys().hasOnly(['name', 'nameKey', 'seen', 'plays', 'b_bottle', 'b_basket', 'b_paper', 'b_puck', 'b_cans', 'b_penalty'])
         && d.name is string && d.name.size() >= 1 && d.name.size() <= 16
         && d.nameKey is string && d.nameKey.size() <= 30
         && isInt(d.plays, 0, 10000000)
         && isInt(d.get('b_bottle', 0), 0, 100000) && isInt(d.get('b_basket', 0), 0, 100000) && isInt(d.get('b_paper', 0), 0, 100000)
-        && isInt(d.get('b_puck', 0), 0, 100000) && isInt(d.get('b_cans', 0), 0, 100000)
+        && isInt(d.get('b_puck', 0), 0, 100000) && isInt(d.get('b_cans', 0), 0, 100000) && isInt(d.get('b_penalty', 0), 0, 100000)
         && d.seen == request.time
         && getAfter(/databases/$(db)/documents/names/$(d.nameKey)).data.uid == request.auth.uid;
     }
@@ -284,7 +284,7 @@ const ADMIN_EMAIL = '';
 'use strict';
 /* ================= admin page: stats, players (ban / message / coins), codes, announcement, events, shop ================= */
 const $ = (s, r) => (r || document).querySelector(s);
-const GAMES = [['bottle', 'تقليب القارورة'], ['basket', 'كرة السلة'], ['paper', 'رمي الورقة'], ['puck', 'دفع القرص'], ['cans', 'إسقاط العلب']];
+const GAMES = [['bottle', 'تقليب القارورة'], ['basket', 'كرة السلة'], ['paper', 'رمي الورقة'], ['puck', 'دفع القرص'], ['cans', 'إسقاط العلب'], ['penalty', 'ضربة جزاء']];
 const gname = (id) => (id === '*' ? 'أي لعبة (يختار اللاعب)' : (GAMES.find((g) => g[0] === id) || [0, id])[1]);
 const F = window.FBX;
 let db = null, auth = null, user = null, tab = 'stats';

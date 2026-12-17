@@ -1,7 +1,7 @@
 'use strict';
 /* ================= admin page: stats, players (ban / message / coins), codes, announcement, events, shop ================= */
 const $ = (s, r) => (r || document).querySelector(s);
-const GAMES = [['bottle', 'تقليب القارورة'], ['basket', 'كرة السلة'], ['paper', 'رمي الورقة'], ['puck', 'دفع القرص'], ['cans', 'إسقاط العلب']];
+const GAMES = [['bottle', 'تقليب القارورة'], ['basket', 'كرة السلة'], ['paper', 'رمي الورقة'], ['puck', 'دفع القرص'], ['cans', 'إسقاط العلب'], ['penalty', 'ضربة جزاء']];
 const gname = (id) => (id === '*' ? 'أي لعبة (يختار اللاعب)' : (GAMES.find((g) => g[0] === id) || [0, id])[1]);
 const F = window.FBX;
 let db = null, auth = null, user = null, tab = 'stats';

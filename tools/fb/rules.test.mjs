@@ -43,6 +43,10 @@ const newW = (coins) => ({ coins, own: [0], use: 0, best: 0, plays: 0, op: 'new'
 await no('create with 9999 coins', setDoc(W(p1.db, p1.uid, 'bottle'), newW(9999)));
 await ok('create with 300 coins', setDoc(W(p1.db, p1.uid, 'bottle'), newW(300)));
 await no('create for unknown game', setDoc(W(p1.db, p1.uid, 'zzz'), newW(0)));
+await ok('create penalty wallet (6th game)', setDoc(W(p1.db, p1.uid, 'penalty'), newW(0)));
+await ok('profile with a penalty best', updateDoc(doc(p1.db, 'players', p1.uid), { b_penalty: 12, seen: serverTimestamp() }));
+await no('profile with an unknown best', updateDoc(doc(p1.db, 'players', p1.uid), { b_zzz: 12, seen: serverTimestamp() }));
+await ok('penalty leaderboard query', getDocs(query(collection(p1.db, 'players'), orderBy('b_penalty', 'desc'), limit(10))));
 await no('p2 reads p1 wallet', getDoc(W(p2.db, p1.uid, 'bottle')));
 await sleep(3100);
 const play = (c, uid, dp, dc, best) => updateDoc(W(c.db, uid, 'bottle'), { plays: increment(dp), coins: increment(dc), best, op: 'play', ref: '', at: serverTimestamp() });

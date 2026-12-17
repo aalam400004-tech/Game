@@ -152,7 +152,10 @@ const host = {
   hintOff: () => false,
   skin: () => null,          // my equipped skin of the current game
   streak: () => 0,
-  solo: () => true
+  solo: () => true,
+  // duel info for games with a second role (the penalty keeper); the shell fills these in
+  mode: () => 'solo', botLvl: () => null, round: () => 1, myIdx: () => 0, shotIdx: () => 0,
+  myTurn: () => false, oppTurn: () => false, ready: () => true, side: () => {}, oppSide: () => null
 };
 
 /* shared pull-drag constants */
