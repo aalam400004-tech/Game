@@ -1,0 +1,504 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Aref+Ruqaa:wght@700&family=Tajawal:wght@700;800&display=swap">
+<style>html,body{margin:0;background:#000}canvas{display:block}</style></head>
+<body><canvas id="v" width="1080" height="1920"></canvas>
+<script>
+/* «ماذا لو بطارية جوالك صارت بطاريتك؟» – عالم ٤٠٤. Every frame is drawn by render(t) (seconds).
+   Style follows the channel: flat 2D vector, pastel street, red-shemagh man, big white word captions. */
+const cv = document.getElementById('v'), c = cv.getContext('2d');
+const W = 1080, H = 1920, TAU = Math.PI * 2;
+const WORDS = window.WORDS || [];
+const K = { ink: '#2b2b33', skin: '#f3c9a1', skinD: '#e0a97e', cheek: '#f4a3a3', red: '#d9353a', green: '#2f7d5b', vest: '#2e7d5e',
+  jacket: '#4f9a45', pill: { y: '#f6c33d', r: '#e2394a', b: '#2f8ae0', g: '#2e9a5a', d: '#3a2a2a' }, batG: '#34b24a', batY: '#f2b705', batR: '#e53935' };
+const cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const seg = (t, a, b) => cl((t - a) / (b - a));
+const eOut = (t) => 1 - Math.pow(1 - t, 3);
+const eIO = (t) => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+const eBack = (t) => { const s = 1.70158, u = t - 1; return 1 + (s + 1) * u * u * u + s * u * u; };
+const AR = (n) => String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]);
+function rr(x, y, w, h, r) { r = Math.min(r, w / 2, h / 2); c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
+function ell(x, y, rx, ry, rot) { c.beginPath(); c.ellipse(x, y, Math.abs(rx), Math.abs(ry), rot || 0, 0, TAU); }
+function rng(seed) { let s = seed | 0; return () => { s = (s + 0x6D2B79F5) | 0; let x = Math.imul(s ^ (s >>> 15), 1 | s); x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return ((x ^ (x >>> 14)) >>> 0) / 4294967296; }; }
+
+/* ---------------- text ---------------- */
+function bigWord(txt, x, y, size, sc) {
+  c.save(); c.translate(x, y); c.scale(sc, sc);
+  c.font = `700 ${size}px "Aref Ruqaa"`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.direction = 'rtl'; c.lineJoin = 'round';
+  c.strokeStyle = '#1d1d22'; c.lineWidth = size * .16; c.strokeText(txt, 0, 0);
+  c.fillStyle = '#fff'; c.fillText(txt, 0, 0); c.restore();
+}
+function pill(txt, x, y, size, bg, sc = 1, fg = '#fff') {
+  c.save(); c.translate(x, y); c.scale(sc, sc);
+  c.font = `800 ${size}px Tajawal`; const w = c.measureText(txt).width + size * 1.4, h = size * 1.55;
+  c.fillStyle = 'rgba(0,0,0,.18)'; rr(-w / 2 + 4, -h / 2 + 7, w, h, h / 2); c.fill();
+  c.fillStyle = bg; rr(-w / 2, -h / 2, w, h, h / 2); c.fill();
+  c.strokeStyle = 'rgba(0,0,0,.25)'; c.lineWidth = 4; c.stroke();
+  c.fillStyle = fg; c.textAlign = 'center'; c.textBaseline = 'middle'; c.direction = 'rtl'; c.fillText(txt, 0, size * .08); c.restore();
+}
+function popPill(t, t0, txt, x, y, size, bg, fg) { if (t < t0) return; const a = seg(t, t0, t0 + .35); pill(txt, x, y, size, bg, a < 1 ? eBack(a) : 1, fg); }
+function bubble(txt, x, y, size, t, t0, tail = 'down', maxW = 820) {
+  if (t < t0) return; const a = seg(t, t0, t0 + .3), sc = a < 1 ? eBack(a) : 1;
+  c.save(); c.translate(x, y); c.scale(sc, sc);
+  c.font = `800 ${size}px Tajawal`; c.direction = 'rtl'; c.textAlign = 'center'; c.textBaseline = 'middle';
+  const lines = wrap(txt, maxW - size); const lw = Math.max(...lines.map((l) => c.measureText(l).width));
+  const w = lw + size * 1.3, h = lines.length * size * 1.3 + size * .8;
+  c.fillStyle = '#fff'; c.strokeStyle = K.ink; c.lineWidth = 5;
+  rr(-w / 2, -h / 2, w, h, 28); c.fill(); c.stroke();
+  if (tail) { c.beginPath(); const s = tail === 'down' ? 1 : -1; c.moveTo(-26, s * h / 2 - s * 3); c.lineTo(0, s * (h / 2 + 40)); c.lineTo(26, s * h / 2 - s * 3); c.closePath(); c.fill(); c.stroke(); c.fillRect(-23, s > 0 ? h / 2 - 8 : -h / 2, 46, 8); }
+  c.fillStyle = K.ink; lines.forEach((l, i) => c.fillText(l, 0, (i - (lines.length - 1) / 2) * size * 1.3 + size * .06));
+  c.restore();
+}
+function wrap(txt, maxW) {
+  const ws = txt.split(' '), out = []; let cur = '';
+  for (const w of ws) { const n = cur ? cur + ' ' + w : w; if (c.measureText(n).width > maxW && cur) { out.push(cur); cur = w; } else cur = n; }
+  out.push(cur); return out;
+}
+
+/* ---------------- props ---------------- */
+function battery(x, y, w, level, o = {}) {
+  const h = w * .5, col = level > 50 ? K.batG : level > 20 ? K.batY : K.batR;
+  c.save(); c.translate(x, y); if (o.sc) c.scale(o.sc, o.sc);
+  c.fillStyle = 'rgba(0,0,0,.15)'; rr(-w / 2 + 3, -h / 2 + 5, w, h, h * .22); c.fill();
+  c.fillStyle = '#fff'; rr(-w / 2, -h / 2, w, h, h * .22); c.fill(); c.strokeStyle = K.ink; c.lineWidth = Math.max(3, w * .045); c.stroke();
+  c.fillStyle = K.ink; rr(w / 2, -h * .2, w * .07, h * .4, 3); c.fill();
+  const pad = w * .07, fw = (w - pad * 2) * cl(level / 100);
+  if (!(o.blink && level <= 20 && Math.floor(o.t * 3) % 2)) { c.fillStyle = col; rr(-w / 2 + pad, -h / 2 + pad, Math.max(fw, 2), h - pad * 2, h * .12); c.fill(); }
+  if (o.bolt) { c.fillStyle = '#fff'; c.strokeStyle = K.ink; c.lineWidth = 3; c.beginPath(); c.moveTo(w * .05, -h * .38); c.lineTo(-w * .12, h * .05); c.lineTo(0, h * .05); c.lineTo(-w * .05, h * .38); c.lineTo(w * .12, -h * .05); c.lineTo(0, -h * .05); c.closePath(); c.fill(); c.stroke(); }
+  if (o.label !== false) {
+    c.font = `800 ${w * .32}px Tajawal`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.direction = 'ltr';
+    c.lineWidth = w * .06; c.strokeStyle = '#fff'; c.lineJoin = 'round';
+    const s = AR(Math.round(level)) + '٪'; c.strokeText(s, 0, h * .5 + w * .24); c.fillStyle = level > 20 ? K.ink : K.batR; c.fillText(s, 0, h * .5 + w * .24);
+  }
+  c.restore();
+}
+function phone(x, y, s, o = {}) {
+  c.save(); c.translate(x, y); c.rotate(o.rot || 0); c.scale(s, s);
+  c.fillStyle = '#26262e'; rr(-40, -75, 80, 150, 14); c.fill();
+  c.fillStyle = o.screen || '#7fc4f0'; rr(-33, -64, 66, 126, 8); c.fill();
+  if (o.glow) { c.fillStyle = 'rgba(160,220,255,.5)'; rr(-33, -64, 66, 126, 8); c.fill(); }
+  if (o.bat != null) battery(0, -10, 48, o.bat, { label: false });
+  if (o.tiktok) { c.font = '800 38px Tajawal'; c.textAlign = 'center'; c.fillStyle = '#fff'; c.fillText('♪', 0, 20); }
+  c.fillStyle = '#111'; rr(-12, -72, 24, 5, 2); c.fill();
+  c.restore();
+}
+function sun(x, y, r) { c.fillStyle = 'rgba(255,240,190,.55)'; ell(x, y, r * 1.35, r * 1.35); c.fill(); c.fillStyle = '#fdeab7'; ell(x, y, r, r); c.fill(); }
+
+/* ---------------- characters ---------------- */
+/* The channel's main character: red shemagh, white thobe, green vest, mustache.
+   origin = between the feet. o: arms ('down'|'phone'|'hips'|'up'|'shrug'|'point'), mood ('ok'|'wow'|'sad'|'dead'|'happy'|'talk'), slump 0..1, look -1..1, t */
+function shemagh(x, y, s, o = {}) {
+  const t = o.t || 0, sl = o.slump || 0, mood = o.mood || 'ok';
+  c.save(); c.translate(x, y); c.scale(s, s);
+  c.fillStyle = 'rgba(0,0,0,.14)'; ell(0, 2, 120, 18); c.fill();
+  // feet
+  c.fillStyle = '#3a3036'; ell(-40, -8, 34, 14); c.fill(); ell(40, -8, 34, 14); c.fill();
+  c.save(); c.translate(0, -10); c.rotate(sl * .12); c.scale(1, 1 - sl * .1); c.translate(0, 10);
+  const bob = Math.sin(t * 2.4) * 3;
+  // thobe
+  c.fillStyle = '#fbfbf7'; c.beginPath(); c.moveTo(-88, -300 + bob); c.lineTo(88, -300 + bob); c.lineTo(100, -12); c.lineTo(-100, -12); c.closePath(); c.fill();
+  c.strokeStyle = '#d9d6cc'; c.lineWidth = 3; c.stroke();
+  // vest
+  c.fillStyle = K.vest; c.beginPath(); c.moveTo(-86, -298 + bob); c.lineTo(-30, -298 + bob); c.lineTo(-24, -40); c.lineTo(-94, -40); c.closePath(); c.fill();
+  c.beginPath(); c.moveTo(86, -298 + bob); c.lineTo(30, -298 + bob); c.lineTo(24, -40); c.lineTo(94, -40); c.closePath(); c.fill();
+  // arms
+  armsShemagh(o.arms || 'down', t, bob, o);
+  // head
+  c.save(); c.translate(0, -300 + bob); c.rotate(sl * .35 + (o.look || 0) * .06); headShemagh(mood, t, sl); c.restore();
+  c.restore(); c.restore();
+}
+function sleeve(sx, sy, hx, hy) {
+  c.strokeStyle = '#fbfbf7'; c.lineWidth = 40; c.lineCap = 'round'; c.beginPath(); c.moveTo(sx, sy); c.lineTo(hx, hy); c.stroke();
+  c.strokeStyle = '#d9d6cc'; c.lineWidth = 3;
+  c.fillStyle = K.skin; ell(hx, hy, 20, 20); c.fill();
+}
+function armsShemagh(p, t, bob, o) {
+  const L = [-84, -280 + bob], R = [84, -280 + bob];
+  if (p === 'down') { sleeve(L[0], L[1], -112, -150); sleeve(R[0], R[1], 112, -150); }
+  else if (p === 'hips') { sleeve(L[0], L[1], -150, -200); sleeve(-150, -200, -88, -160); sleeve(R[0], R[1], 150, -200); sleeve(150, -200, 88, -160); }
+  else if (p === 'phone') { sleeve(L[0], L[1], -112, -150); sleeve(R[0], R[1], 150, -175); if (o.phone !== false) phone(165, -235, .85, { bat: o.bat, glow: o.glow, tiktok: o.tiktok, rot: -.15 }); c.fillStyle = K.skin; ell(150, -180, 20, 20); c.fill(); }
+  else if (p === 'up') { const w = Math.sin(t * 9) * 12; sleeve(L[0], L[1], -150, -420 + w); sleeve(R[0], R[1], 150, -420 - w); }
+  else if (p === 'shrug') { sleeve(L[0], L[1], -160, -240); sleeve(R[0], R[1], 160, -240); }
+  else if (p === 'point') { sleeve(L[0], L[1], -112, -150); sleeve(R[0], R[1], 190, -330); }
+  else if (p === 'ask') { sleeve(L[0], L[1], -112, -150); sleeve(R[0], R[1], 170, -250); c.fillStyle = K.skin; ell(185, -262, 22, 14); c.fill(); }
+}
+function check(x, y, w, h) { // red/white checker clipped region
+  c.fillStyle = '#fff'; c.fillRect(x, y, w, h); c.fillStyle = K.red; const q = 15;
+  for (let i = 0; i * q < w; i++) for (let j = 0; j * q < h; j++) if ((i + j) % 2 === 0) c.fillRect(x + i * q, y + j * q, q, q);
+}
+function headShemagh(mood, t, sl) {
+  // back drape
+  c.save(); c.beginPath(); c.moveTo(-96, 30); c.quadraticCurveTo(-120, -110, -60, -150); c.quadraticCurveTo(0, -190, 60, -150); c.quadraticCurveTo(120, -110, 96, 30); c.lineTo(70, 40); c.lineTo(-70, 40); c.closePath(); c.clip(); check(-140, -200, 280, 260); c.restore();
+  // face
+  c.fillStyle = K.skin; ell(0, -70, 64, 72); c.fill();
+  // forehead fold
+  c.save(); c.beginPath(); c.moveTo(-78, -78); c.quadraticCurveTo(0, -122, 78, -78); c.quadraticCurveTo(80, -170, 0, -172); c.quadraticCurveTo(-80, -170, -78, -78); c.closePath(); c.clip(); check(-90, -180, 180, 110); c.restore();
+  // igal
+  c.strokeStyle = '#1b1b1f'; c.lineWidth = 9; c.beginPath(); c.ellipse(0, -132, 70, 16, 0, Math.PI * 1.05, Math.PI * 1.95); c.stroke();
+  c.beginPath(); c.ellipse(0, -122, 74, 16, 0, Math.PI * 1.05, Math.PI * 1.95); c.stroke();
+  // cheeks
+  c.fillStyle = K.cheek; ell(-40, -45, 12, 8); c.fill(); ell(40, -45, 12, 8); c.fill();
+  // eyes
+  const blink = (t % 3.7) < .1;
+  if (mood === 'dead') { c.strokeStyle = K.ink; c.lineWidth = 5; for (const ex of [-22, 22]) { c.beginPath(); c.moveTo(ex - 10, -80); c.lineTo(ex + 10, -62); c.moveTo(ex + 10, -80); c.lineTo(ex - 10, -62); c.stroke(); } }
+  else if (blink || mood === 'sleepy') { c.strokeStyle = K.ink; c.lineWidth = 5; for (const ex of [-22, 22]) { c.beginPath(); c.arc(ex, -72, 11, .1 * Math.PI, .9 * Math.PI); c.stroke(); } }
+  else {
+    const er = mood === 'wow' ? 19 : 16;
+    for (const ex of [-22, 22]) { c.fillStyle = '#fff'; ell(ex, -72, er, er); c.fill(); c.strokeStyle = K.ink; c.lineWidth = 4; c.stroke(); c.fillStyle = '#111'; ell(ex + (mood === 'sad' ? 0 : 2), -70 + (mood === 'sad' ? 4 : 0), 7, 7); c.fill(); }
+    if (mood === 'sad') { c.strokeStyle = K.ink; c.lineWidth = 4; c.beginPath(); c.moveTo(-36, -98); c.lineTo(-10, -92); c.moveTo(36, -98); c.lineTo(10, -92); c.stroke(); }
+  }
+  // mustache + mouth
+  c.fillStyle = '#5a3524'; c.beginPath(); c.moveTo(0, -42); c.quadraticCurveTo(-30, -48, -38, -30); c.quadraticCurveTo(-18, -38, 0, -34); c.quadraticCurveTo(18, -38, 38, -30); c.quadraticCurveTo(30, -48, 0, -42); c.fill();
+  c.fillStyle = '#7a2a2a';
+  if (mood === 'wow' || mood === 'talk') { const o = mood === 'talk' ? 6 + Math.abs(Math.sin(t * 14)) * 8 : 12; ell(0, -20, 10, o); c.fill(); }
+  else if (mood === 'happy') { c.beginPath(); c.arc(0, -28, 16, .1 * Math.PI, .9 * Math.PI); c.fill(); }
+  else if (mood === 'sad' || mood === 'dead') { c.strokeStyle = '#7a2a2a'; c.lineWidth = 4; c.beginPath(); c.arc(0, -10, 12, 1.15 * Math.PI, 1.85 * Math.PI); c.stroke(); }
+  else { c.strokeStyle = '#7a2a2a'; c.lineWidth = 4; c.beginPath(); c.moveTo(-8, -22); c.lineTo(8, -22); c.stroke(); }
+}
+/* bearded guy in a green jacket (second channel character) */
+function beard(x, y, s, o = {}) {
+  const t = o.t || 0, mood = o.mood || 'ok';
+  c.save(); c.translate(x, y); c.scale(s, s);
+  c.fillStyle = 'rgba(0,0,0,.14)'; ell(0, 2, 100, 16); c.fill();
+  c.fillStyle = '#2f2f36'; ell(-34, -8, 30, 13); c.fill(); ell(34, -8, 30, 13); c.fill();
+  c.fillStyle = '#4b5263'; c.fillRect(-52, -200, 44, 190); c.fillRect(8, -200, 44, 190);
+  c.fillStyle = K.jacket; rr(-80, -420, 160, 240, 30); c.fill(); c.fillStyle = '#f4f4ef'; c.fillRect(-20, -420, 40, 230);
+  c.strokeStyle = K.jacket; c.lineWidth = 34; c.lineCap = 'round';
+  if (o.arms === 'phone') { c.beginPath(); c.moveTo(-70, -400); c.lineTo(-100, -230); c.stroke(); c.beginPath(); c.moveTo(70, -400); c.lineTo(90, -320); c.lineTo(40, -350); c.stroke(); c.fillStyle = K.skin; ell(-100, -224, 18, 18); c.fill(); ell(36, -352, 18, 18); c.fill(); phone(30, -390, .7, { bat: o.bat, tiktok: o.tiktok, glow: true }); }
+  else { c.beginPath(); c.moveTo(-70, -400); c.lineTo(-100, -220); c.stroke(); c.beginPath(); c.moveTo(70, -400); c.lineTo(100, -220); c.stroke(); c.fillStyle = K.skin; ell(-100, -214, 18, 18); c.fill(); ell(100, -214, 18, 18); c.fill(); }
+  // head
+  c.save(); c.translate(0, -430);
+  c.fillStyle = K.skin; ell(0, -70, 60, 68); c.fill();
+  c.fillStyle = '#3b2a20'; c.beginPath(); c.ellipse(0, -100, 64, 46, 0, Math.PI, 0); c.fill();
+  c.beginPath(); c.moveTo(-60, -80); c.quadraticCurveTo(-64, 10, 0, 14); c.quadraticCurveTo(64, 10, 60, -80); c.quadraticCurveTo(40, -30, 0, -34); c.quadraticCurveTo(-40, -30, -60, -80); c.fill();
+  const bl = (t % 4.1) < .1 || mood === 'sleepy';
+  for (const ex of [-20, 20]) { if (bl) { c.strokeStyle = K.ink; c.lineWidth = 5; c.beginPath(); c.arc(ex, -76, 10, .1 * Math.PI, .9 * Math.PI); c.stroke(); } else { c.fillStyle = '#fff'; ell(ex, -78, 14, 14); c.fill(); c.strokeStyle = K.ink; c.lineWidth = 4; c.stroke(); c.fillStyle = '#111'; ell(ex, -76, 6, 6); c.fill(); } }
+  c.fillStyle = '#a85a4a'; if (mood === 'happy' || mood === 'talk') { c.beginPath(); c.arc(0, -40, 12, .1 * Math.PI, .9 * Math.PI); c.fill(); }
+  c.restore(); c.restore();
+}
+/* small background people */
+const SHIRTS = ['#d65a6f', '#4c8fd6', '#8a5fc9', '#3fa86e', '#f2c23d', '#3b6fd1', '#e0813d'];
+function person(x, y, s, col, o = {}) {
+  const t = o.t || 0, walk = o.walk || 0;
+  c.save(); c.translate(x, y); c.scale(s, s);
+  c.fillStyle = 'rgba(0,0,0,.13)'; ell(0, 2, 46, 8); c.fill();
+  const sw = Math.sin(t * walk * 6) * 10 * Math.sign(walk);
+  c.fillStyle = '#353a4a'; c.save(); c.translate(-14, -100); c.rotate(sw * .02); c.fillRect(-10, 0, 20, 96); c.restore(); c.save(); c.translate(14, -100); c.rotate(-sw * .02); c.fillRect(-10, 0, 20, 96); c.restore();
+  c.fillStyle = '#25252b'; ell(-16, -4, 16, 7); c.fill(); ell(16, -4, 16, 7); c.fill();
+  c.fillStyle = col; rr(-34, -210, 68, 118, 16); c.fill();
+  c.strokeStyle = col; c.lineWidth = 18; c.lineCap = 'round'; c.beginPath(); c.moveTo(-30, -195); c.lineTo(-40 - sw * .3, -110); c.moveTo(30, -195); c.lineTo(40 + sw * .3, -110); c.stroke();
+  c.fillStyle = K.skin; ell(-40 - sw * .3, -104, 9, 9); c.fill(); ell(40 + sw * .3, -104, 9, 9); c.fill();
+  c.fillStyle = K.skin; ell(0, -250, 34, 38); c.fill();
+  c.fillStyle = '#2b211b'; c.beginPath(); c.ellipse(0, -268, 36, 24, 0, Math.PI, 0); c.fill();
+  if (o.beard) { c.beginPath(); c.moveTo(-32, -250); c.quadraticCurveTo(-30, -205, 0, -208); c.quadraticCurveTo(30, -205, 32, -250); c.quadraticCurveTo(20, -228, 0, -230); c.quadraticCurveTo(-20, -228, -32, -250); c.fill(); }
+  const sl = o.sleepy;
+  for (const ex of [-12, 12]) { if (sl) { c.strokeStyle = K.ink; c.lineWidth = 3; c.beginPath(); c.moveTo(ex - 6, -252); c.lineTo(ex + 6, -252); c.stroke(); } else { c.fillStyle = '#fff'; ell(ex, -254, 8, 8); c.fill(); c.strokeStyle = K.ink; c.lineWidth = 2; c.stroke(); c.fillStyle = '#111'; ell(ex, -253, 3.5, 3.5); c.fill(); } }
+  if (o.smile) { c.strokeStyle = '#8a3b2e'; c.lineWidth = 3; c.beginPath(); c.arc(0, -238, 8, .15 * Math.PI, .85 * Math.PI); c.stroke(); }
+  c.restore();
+}
+
+/* ---------------- backgrounds ---------------- */
+function street(t, o = {}) {
+  const g = c.createLinearGradient(0, 0, 0, 1300); g.addColorStop(0, '#fbe6cf'); g.addColorStop(1, '#f8d9bd'); c.fillStyle = g; c.fillRect(0, 0, W, H);
+  sun(200, 420, 110);
+  const R = rng(7), cols = ['#e5a69b', '#efd6a6', '#d99487', '#e9bfa0'];
+  let x = -40;
+  while (x < W) {
+    const bw = 260 + R() * 120, bh = 700 + R() * 300, col = cols[Math.floor(R() * cols.length)];
+    c.fillStyle = col; c.fillRect(x, 1360 - bh, bw, bh);
+    c.fillStyle = 'rgba(0,0,0,.08)'; c.fillRect(x, 1360 - bh, bw, 18);
+    for (let wy = 1360 - bh + 70; wy < 1240; wy += 150) for (let wx = x + 30; wx < x + bw - 60; wx += 95) {
+      c.fillStyle = '#f7efe4'; c.fillRect(wx - 6, wy - 6, 62, 92); c.fillStyle = '#6f93b0'; c.fillRect(wx, wy, 50, 80);
+      c.fillStyle = '#f7efe4'; c.fillRect(wx + 23, wy, 4, 80);
+      if (R() < .45) { c.fillStyle = '#5aa84f'; ell(wx + 12, wy + 86, 12, 10); c.fill(); ell(wx + 36, wy + 86, 12, 10); c.fill(); c.fillStyle = '#7a5a3a'; c.fillRect(wx - 4, wy + 90, 58, 10); }
+    }
+    x += bw + 6;
+  }
+  // lamp
+  c.fillStyle = '#3c3c44'; c.fillRect(890, 980, 12, 380); c.fillRect(840, 980, 62, 10); c.fillStyle = '#fff3c4'; ell(838, 996, 26, 16); c.fill();
+  // sidewalk + road
+  c.fillStyle = '#c9c3bd'; c.fillRect(0, 1350, W, 50); c.fillStyle = '#5d5c66'; c.fillRect(0, 1400, W, 520);
+  c.fillStyle = '#eee'; for (let i = 0; i < 6; i++) c.fillRect(i * 210 + 30, 1720, 130, 14);
+}
+function room(t) {
+  c.fillStyle = '#f3e1c0'; c.fillRect(0, 0, W, 1380);
+  c.fillStyle = '#ead3aa'; for (let x = 0; x < W; x += 90) c.fillRect(x, 0, 45, 1380);
+  c.fillStyle = '#c98d55'; c.fillRect(0, 1380, W, 540); c.strokeStyle = 'rgba(0,0,0,.1)'; c.lineWidth = 3; for (let y = 1430; y < H; y += 70) { c.beginPath(); c.moveTo(0, y); c.lineTo(W, y); c.stroke(); }
+  // frame + clock
+  c.fillStyle = '#8a5a35'; c.fillRect(140, 470, 260, 200); c.fillStyle = '#bfe0ef'; c.fillRect(156, 486, 228, 168); c.fillStyle = '#7cc26a'; c.beginPath(); c.moveTo(156, 654); c.lineTo(250, 560); c.lineTo(330, 620); c.lineTo(384, 580); c.lineTo(384, 654); c.fill();
+  c.fillStyle = '#e8d29a'; ell(270, 560, 18, 18); c.fill();
+  c.fillStyle = '#a55'; c.fillRect(0, 1372, W, 12);
+}
+function sofa(x, y, s) {
+  c.save(); c.translate(x, y); c.scale(s, s);
+  c.fillStyle = '#3f8ea8'; rr(-380, -330, 760, 220, 40); c.fill();
+  c.fillStyle = '#4aa3bf'; rr(-360, -150, 720, 120, 26); c.fill();
+  c.fillStyle = '#367c93'; rr(-430, -250, 110, 230, 40); c.fill(); rr(320, -250, 110, 230, 40); c.fill();
+  c.fillStyle = '#5b3a25'; c.fillRect(-380, -30, 26, 34); c.fillRect(354, -30, 26, 34);
+  c.restore();
+}
+function clockIcon(x, y, r, t, spin) {
+  c.fillStyle = '#fff'; ell(x, y, r, r); c.fill(); c.strokeStyle = K.ink; c.lineWidth = 7; c.stroke();
+  const a = t * spin; c.lineWidth = 7; c.lineCap = 'round';
+  c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.sin(a) * r * .75, y - Math.cos(a) * r * .75); c.stroke();
+  c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.sin(a / 12) * r * .5, y - Math.cos(a / 12) * r * .5); c.stroke();
+}
+function majlis(t) {
+  c.fillStyle = '#f1dfc0'; c.fillRect(0, 0, W, 1300);
+  // sadu band
+  for (let x = 0; x < W; x += 60) { c.fillStyle = ['#b3262e', '#1f1f24', '#f2e6cf'][(x / 60) % 3]; c.fillRect(x, 820, 60, 40); c.fillStyle = '#f2e6cf'; c.beginPath(); c.moveTo(x + 30, 824); c.lineTo(x + 46, 840); c.lineTo(x + 30, 856); c.lineTo(x + 14, 840); c.fill(); }
+  // window w/ arch
+  c.fillStyle = '#e4cba0'; c.beginPath(); c.moveTo(390, 760); c.lineTo(390, 480); c.arc(540, 480, 150, Math.PI, 0); c.lineTo(690, 760); c.fill();
+  c.fillStyle = '#9fd0e6'; c.beginPath(); c.moveTo(410, 750); c.lineTo(410, 485); c.arc(540, 485, 130, Math.PI, 0); c.lineTo(670, 750); c.fill();
+  // carpet floor
+  c.fillStyle = '#9e2b30'; c.fillRect(0, 1300, W, 620); c.strokeStyle = '#e8c35a'; c.lineWidth = 8; c.strokeRect(40, 1360, W - 80, 500);
+  c.strokeStyle = '#2a1e2a'; c.lineWidth = 4; c.strokeRect(70, 1390, W - 140, 440);
+  // back cushions
+  c.fillStyle = '#b8323a'; c.fillRect(0, 1080, W, 220); c.fillStyle = '#d24a4f'; for (let x = 20; x < W; x += 210) rr(x, 1000, 180, 160, 30), c.fill();
+  c.fillStyle = '#e8c35a'; for (let x = 20; x < W; x += 210) c.fillRect(x + 20, 1070, 140, 10);
+}
+function bedroom(t) {
+  c.fillStyle = '#26315a'; c.fillRect(0, 0, W, H);
+  c.fillStyle = '#2d3a69'; for (let x = 0; x < W; x += 90) c.fillRect(x, 0, 45, 1350);
+  // window + moon
+  c.fillStyle = '#5b4632'; c.fillRect(620, 330, 340, 400); c.fillStyle = '#0f1735'; c.fillRect(640, 350, 300, 360);
+  const R = rng(3); c.fillStyle = '#fff'; for (let i = 0; i < 18; i++) { ell(650 + R() * 280, 360 + R() * 340, 2.5, 2.5); c.fill(); }
+  c.fillStyle = '#f4f0d8'; ell(790, 500, 70, 70); c.fill(); c.fillStyle = '#d9d4b8'; ell(765, 470, 12, 12); c.fill(); ell(820, 540, 16, 16); c.fill();
+  c.strokeStyle = '#555'; c.lineWidth = 4; c.beginPath(); c.arc(770, 505, 9, .1 * Math.PI, .9 * Math.PI); c.stroke(); c.beginPath(); c.arc(810, 505, 9, .1 * Math.PI, .9 * Math.PI); c.stroke();
+  c.fillStyle = '#5b4632'; c.fillRect(790 - 6, 330, 12, 400); c.fillRect(620, 520, 340, 12);
+  c.fillStyle = '#3a2f4d'; c.fillRect(0, 1350, W, 570);
+}
+function shop(t) {
+  const g = c.createRadialGradient(540, 900, 50, 540, 900, 1100); g.addColorStop(0, '#7a1d2c'); g.addColorStop(1, '#3a0c16'); c.fillStyle = g; c.fillRect(0, 0, W, H);
+  c.fillStyle = 'rgba(255,220,140,.12)'; c.beginPath(); c.moveTo(400, 0); c.lineTo(680, 0); c.lineTo(900, 1300); c.lineTo(180, 1300); c.fill();
+  // counter
+  c.fillStyle = '#c8a35a'; c.fillRect(80, 1300, 920, 40); c.fillStyle = '#4a2a1a'; c.fillRect(100, 1340, 880, 580);
+  c.fillStyle = 'rgba(200,235,255,.22)'; c.fillRect(100, 1000, 880, 300); c.strokeStyle = 'rgba(255,255,255,.5)'; c.lineWidth = 4; c.strokeRect(100, 1000, 880, 300);
+}
+function goldBar(x, y, s) { c.save(); c.translate(x, y); c.scale(s, s); c.fillStyle = '#d9a520'; c.beginPath(); c.moveTo(-70, 0); c.lineTo(70, 0); c.lineTo(50, -40); c.lineTo(-50, -40); c.closePath(); c.fill(); c.fillStyle = '#f5cd4f'; c.beginPath(); c.moveTo(-50, -40); c.lineTo(50, -40); c.lineTo(40, -50); c.lineTo(-40, -50); c.fill(); c.restore(); }
+function charger(x, y, s) {
+  c.save(); c.translate(x, y); c.scale(s, s);
+  c.fillStyle = '#fff'; rr(-60, -70, 120, 120, 18); c.fill(); c.strokeStyle = '#bbb'; c.lineWidth = 4; c.stroke();
+  c.fillStyle = '#999'; c.fillRect(-30, -100, 14, 32); c.fillRect(16, -100, 14, 32);
+  c.strokeStyle = '#fff'; c.lineWidth = 12; c.lineCap = 'round'; c.beginPath(); c.moveTo(0, 50); c.bezierCurveTo(0, 140, 160, 120, 180, 60); c.stroke();
+  c.fillStyle = '#ddd'; rr(170, 30, 26, 44, 6); c.fill();
+  c.restore();
+}
+function sparkle(x, y, r, t, ph) { const k = (Math.sin(t * 6 + ph) + 1) / 2; if (k < .3) return; c.save(); c.translate(x, y); c.scale(k, k); c.fillStyle = '#fff6c8'; c.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, rr2 = i % 2 ? r * .25 : r; c.lineTo(Math.cos(a) * rr2, Math.sin(a) * rr2); } c.fill(); c.restore(); }
+function heartIcon(x, y, r, col, sym) {
+  c.fillStyle = col; ell(x, y, r, r); c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 8; c.stroke();
+  c.fillStyle = '#fff'; c.font = `800 ${r * 1.1}px Tajawal`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.direction = 'ltr'; c.fillText(sym, x, y + r * .08);
+}
+
+/* ---------------- timeline ---------------- */
+const SC = [
+  { t0: 0, f: s1 }, { t0: 4.75, f: s2 }, { t0: 9.4, f: s3 }, { t0: 14.6, f: s4 }, { t0: 19.4, f: s5 },
+  { t0: 24.0, f: s6 }, { t0: 27.7, f: s7 }, { t0: 32.25, f: s8 }, { t0: 37.3, f: s9 }, { t0: 43.2, f: s10 },
+  { t0: 49.2, f: s11 }, { t0: 54.2, f: s12 }, { t0: 58.4, f: s13 },
+];
+const DUR = 64.2;
+
+function cam(t, z0, z1, d, fx = 540, fy = 1100) { const k = eIO(cl(t / d)); const z = lerp(z0, z1, k); c.translate(fx, fy); c.scale(z, z); c.translate(-fx, -fy); }
+
+// 1 ماذا لو بطارية جوالك صارت بطاريتك أنت؟
+function s1(t, T) {
+  c.save(); cam(t, 1.0, 1.08, 4.7); street(T);
+  for (let i = 0; i < 5; i++) person(120 + i * 210 + (i > 1 ? 80 : 0), 1520, .9, SHIRTS[i], { t: T, beard: i % 2 });
+  const pop = seg(T, 2.85, 3.25);
+  shemagh(540, 1640, 1.25, { t: T, arms: 'phone', mood: T > 2.85 ? 'wow' : 'ok', bat: 100 });
+  if (pop > 0) battery(540, 900 - eOut(pop) * 30, 200, 100, { sc: eBack(pop), label: true });
+  // dashed link phone -> head battery
+  if (T > 1.5 && T < 2.9) { const k = seg(T, 1.5, 2.6); c.setLineDash([16, 14]); c.lineDashOffset = -T * 60; c.strokeStyle = '#fff'; c.lineWidth = 8; c.beginPath(); c.moveTo(746, 1290); c.quadraticCurveTo(820, 1000, lerp(746, 600, k), lerp(1290, 900, k)); c.stroke(); c.setLineDash([]); }
+  c.restore();
+  popPill(T, 0.05, 'ماذا لو…', 540, 120, 50, K.pill.y, '#2b2b33');
+}
+// 2 كلنا نعرف القاعدة: الجوال يخلص، نشحنه ونكمل يومنا
+function s2(t, T) {
+  c.save(); cam(t, 1.05, 1.0, 4.6); room(T);
+  // table + phone + charger
+  c.fillStyle = '#8a5a35'; c.fillRect(260, 1250, 560, 40); c.fillRect(300, 1290, 30, 260); c.fillRect(750, 1290, 30, 260);
+  const charging = T > 7.3, lv = charging ? lerp(5, 100, eIO(seg(T, 7.4, 8.9))) : lerp(60, 5, seg(T, 5.6, 7.0));
+  phone(540, 1080, 2.2, { bat: lv, screen: '#8fd0f5' });
+  if (charging) { c.strokeStyle = '#fff'; c.lineWidth = 10; c.beginPath(); c.moveTo(540, 1250); c.bezierCurveTo(540, 1330, 860, 1300, 900, 1500); c.stroke(); }
+  battery(540, 700, 230, lv, { bolt: charging, blink: true, t: T });
+  beard(880, 1700, .9, { t: T, mood: T > 8 ? 'happy' : 'ok' });
+  c.restore();
+  popPill(T, 4.85, 'القاعدة المعروفة', 540, 120, 50, K.pill.b);
+}
+// 3 لكن في هذا العالم كل ما خلص شحن جوالك خلصت أنت معه
+function s3(t, T) {
+  const lv = lerp(45, 0, seg(T, 11.0, 13.1)), dead = T > 13.1, sl = eOut(seg(T, 13.1, 13.7));
+  c.save(); cam(t, 1.0, 1.12, 5.1, 540, 1150); street(T);
+  if (dead) { c.fillStyle = `rgba(40,40,60,${.25 * sl})`; c.fillRect(0, 0, W, H); }
+  shemagh(540, 1640, 1.25, { t: T, arms: dead ? 'down' : 'phone', mood: dead ? 'dead' : lv < 20 ? 'sad' : 'ok', slump: sl, bat: lv });
+  if (dead) phone(700, 1660, 1, { rot: 1.4, screen: '#222' });
+  battery(540 + sl * 40, 880 + sl * 40, 200, lv, { blink: true, t: T });
+  c.restore();
+  popPill(T, 9.45, 'لكن في هذا العالم…', 540, 120, 50, K.pill.d);
+}
+// 4 اليوم الأول: الناس صاروا يمشون ببطء عشان يوفرون الطاقة
+function s4(t, T) {
+  c.save(); cam(t, 1.0, 1.05, 4.8); street(T);
+  const lv = [62, 35, 80, 18, 50];
+  for (let i = 0; i < 5; i++) { const x = 160 + i * 190 + t * 6; person(x, 1600 + (i % 2) * 40, 1.35, SHIRTS[i + 1], { t: T, walk: .25, beard: i % 2, sleepy: lv[i] < 40 }); battery(x, 1170 + (i % 2) * 40, 90, lv[i], { label: false }); }
+  // snail overtakes everybody
+  const sx = lerp(-120, 1200, seg(T, 16.6, 19.4));
+  c.save(); c.translate(sx, 1790); c.fillStyle = '#c9a26b'; rr(-70, -20, 150, 40, 20); c.fill(); c.fillStyle = '#b5652f'; ell(-10, -55, 55, 50); c.fill(); c.strokeStyle = '#7a3a18'; c.lineWidth = 6; c.beginPath(); c.arc(-10, -55, 30, 0, 5); c.stroke();
+  c.strokeStyle = '#c9a26b'; c.lineWidth = 6; c.beginPath(); c.moveTo(70, -15); c.lineTo(85, -55); c.moveTo(60, -15); c.lineTo(65, -55); c.stroke(); c.restore();
+  if (T > 17.2 && T < 19.4) bubble('بالله جنبك!', Math.min(sx, 900) + 40, 1630, 40, T, 17.2, 'down', 400);
+  c.restore();
+  popPill(T, 14.7, 'اليوم الأول', 540, 120, 50, K.pill.g);
+}
+// 5 واحد فتح تيك توك ساعة وطاح على الكنبة على ٣٪
+function s5(t, T) {
+  const fall = eOut(seg(T, 21.2, 21.7)), lv = lerp(85, 3, seg(T, 20.2, 22.3));
+  c.save(); cam(t, 1.0, 1.08, 4.6, 540, 1300); room(T); sofa(540, 1560, 1.1);
+  clockIcon(800, 560, 90, T, T > 20.3 ? 14 : 1);
+  c.save(); c.translate(540, 1500); c.rotate(-fall * 1.35); c.translate(-540, -1500);
+  beard(540, 1640 - fall * 60, 1, { t: T, arms: 'phone', bat: lv, tiktok: true, mood: fall > .5 ? 'sleepy' : 'ok' });
+  c.restore();
+  battery(fall > 0 ? 380 : 540, fall > 0 ? 1060 : 860, 200, lv, { blink: true, t: T });
+  if (T > 21.3) { c.fillStyle = '#fff'; c.font = '800 70px Tajawal'; c.textAlign = 'center'; const z = (T * 1.2) % 1; c.globalAlpha = 1 - z; c.fillText('z', 260 - z * 40, 1200 - z * 160); c.globalAlpha = 1; }
+  c.restore();
+  popPill(T, 19.45, 'اليوم الأول', 540, 120, 50, K.pill.g);
+}
+// 6 بعد أسبوع: صار الشاحن أغلى من الذهب
+function s6(t, T) {
+  c.save(); cam(t, 1.0, 1.1, 3.7, 540, 1000); shop(T);
+  c.fillStyle = '#5b2a7a'; ell(540, 1270, 210, 50); c.fill();
+  const up = eBack(seg(T, 24.4, 24.9));
+  charger(520, 1200 - up * 40, 1.3 * up);
+  const gx = [180, 900], gold = seg(T, 26.1, 26.6);
+  for (const x of gx) { goldBar(x, 1290, .9 - gold * .25); goldBar(x, 1248 + gold * 8, .8 - gold * .25); }
+  for (let i = 0; i < 6; i++) sparkle(520 + Math.cos(i) * 230, 1080 + Math.sin(i * 2) * 140, 30, T, i);
+  // price tag
+  if (T > 25.3) { const a = eBack(seg(T, 25.3, 25.7)); c.save(); c.translate(760, 1000); c.rotate(.12); c.scale(a, a); c.fillStyle = '#fff3c4'; rr(-140, -60, 280, 120, 16); c.fill(); c.strokeStyle = '#c8a35a'; c.lineWidth = 6; c.stroke(); c.fillStyle = '#7a1d2c'; c.font = '800 54px Tajawal'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('١٠٠ ألف ريال', 0, 4); c.restore(); }
+  if (gold > 0) { c.globalAlpha = gold; c.fillStyle = '#fff'; c.font = '800 44px Tajawal'; c.textAlign = 'center'; c.fillText('(خصم)', 180, 1150); c.fillText('(خصم)', 900, 1150); c.globalAlpha = 1; }
+  c.restore();
+  popPill(T, 24.05, 'بعد أسبوع', 540, 120, 50, K.pill.r);
+}
+// 7 وصار السؤال المعتاد في كل مجلس: معك شاحن آيفون؟
+function s7(t, T) {
+  c.save(); cam(t, 1.0, 1.06, 4.6, 540, 1300); majlis(T);
+  const lv = [22, 9, 15];
+  [[200, '#4c8fd6'], [880, '#3fa86e']].forEach(([x, col], i) => { person(x, 1560, 1.5, col, { t: T, beard: 1, sleepy: true }); battery(x, 1060, 110, lv[i], { label: false }); });
+  shemagh(540, 1700, 1.15, { t: T, arms: T > 30 ? 'ask' : 'down', mood: T > 30 ? 'talk' : 'sad' });
+  battery(540, 960, 150, 6, { blink: true, t: T });
+  bubble('معك شاحن آيفون؟', 560, 760, 58, T, 30.0, 'down');
+  if (T > 30.9) { bubble('ولا أنا!', 200, 900, 44, T, 30.9, 'down', 360); bubble('دوّرت!', 880, 900, 44, T, 31.3, 'down', 360); }
+  c.restore();
+  popPill(T, 27.75, 'بعد أسبوع', 540, 120, 50, K.pill.r);
+}
+// 8 بعد شهر: الناس طفت جوالاتها ورجعت تسولف مع بعض
+function s8(t, T) {
+  c.save(); cam(t, 1.08, 1.0, 5); majlis(T);
+  const xs = [170, 400, 680, 910];
+  xs.forEach((x, i) => { const bounce = Math.abs(Math.sin(T * 5 + i)) * 10; person(x, 1580 - bounce, 1.35, SHIRTS[i], { t: T, beard: i % 2, smile: true }); battery(x, 1110 - bounce, 100, 100, { label: false }); });
+  for (let i = 0; i < 4; i++) phone(220 + i * 220, 1800, .9, { rot: 1.57, screen: '#26262e' });
+  if (T > 35.4) { bubble('هههههه', 300, 880, 42, T, 35.4, 'down', 300); bubble('والله؟!', 780, 860, 42, T, 35.8, 'down', 300); }
+  c.restore();
+  popPill(T, 32.3, 'بعد شهر', 540, 120, 50, K.pill.b);
+}
+// 9 إلا واحد قاعد يقول: يا جماعة أنا بس أبغى أشوف إشعار واحد
+function s9(t, T) {
+  c.save(); cam(t, 1.0, 1.15, 5.8, 540, 1400); majlis(T);
+  c.fillStyle = 'rgba(20,20,30,.45)'; c.fillRect(0, 0, W, H);
+  const g = c.createRadialGradient(540, 1350, 50, 540, 1350, 520); g.addColorStop(0, 'rgba(255,240,200,.55)'); g.addColorStop(1, 'rgba(255,240,200,0)'); c.fillStyle = g; c.fillRect(0, 0, W, H);
+  shemagh(540, 1700, 1.25, { t: T, arms: 'phone', mood: T > 39 ? 'talk' : 'sad', bat: 1, glow: true });
+  battery(540, 900, 170, 100, { label: false });
+  bubble('يا جماعة… أنا بس أبغى أشوف إشعار واحد!', 540, 640, 56, T, 39.0, 'down', 860);
+  // notification teaser
+  if (T > 41.2) { const a = eBack(seg(T, 41.2, 41.6)); c.save(); c.translate(560, 1120); c.scale(a, a); c.fillStyle = '#fff'; rr(-210, -45, 420, 90, 24); c.fill(); c.fillStyle = K.batR; ell(-165, 0, 22, 22); c.fill(); c.fillStyle = K.ink; c.font = '800 36px Tajawal'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('إشعار جديد (١)', 20, 2); c.restore(); }
+  c.restore();
+  popPill(T, 37.35, 'إلا واحد…', 540, 120, 50, K.pill.y, '#2b2b33');
+}
+// 10 والآن الفائدة: ضوء الشاشة قبل النوم يؤخر هرمون النوم في جسمك
+function s10(t, T) {
+  c.save(); cam(t, 1.0, 1.08, 6, 540, 1300); bedroom(T);
+  // bed
+  c.fillStyle = '#6b4a35'; c.fillRect(80, 1300, 920, 60); c.fillRect(80, 1100, 40, 420); c.fillStyle = '#f2f2f2'; rr(130, 1180, 260, 120, 40); c.fill();
+  // person in bed (head on pillow) + blanket
+  c.save(); c.translate(270, 1150); c.scale(.85, .85); headShemagh(T > 47 ? 'sad' : 'ok', T, 0); c.restore();
+  c.fillStyle = '#4c8fd6'; rr(300, 1150, 700, 170, 40); c.fill();
+  // phone glow
+  const glow = T > 45.2;
+  phone(390, 1000, 1.1, { rot: -.5, screen: '#bfe6ff', glow });
+  if (glow) { const g = c.createRadialGradient(390, 1000, 20, 390, 1000, 460); g.addColorStop(0, 'rgba(120,200,255,.55)'); g.addColorStop(1, 'rgba(120,200,255,0)'); c.fillStyle = g; c.fillRect(0, 500, W, 1000); }
+  // sleep hormone character trying to come in, pushed back by the light
+  const hx = T < 46.9 ? lerp(1150, 760, eOut(seg(T, 45.3, 46.6))) : lerp(760, 1000, eOut(seg(T, 46.9, 47.6)));
+  c.save(); c.translate(hx, 1180); c.fillStyle = '#c9b8ff'; ell(0, 0, 80, 70); c.fill(); ell(-60, 20, 50, 45); c.fill(); ell(60, 20, 50, 45); c.fill();
+  c.strokeStyle = K.ink; c.lineWidth = 4; c.beginPath(); c.arc(-22, -5, 10, .1 * Math.PI, .9 * Math.PI); c.stroke(); c.beginPath(); c.arc(22, -5, 10, .1 * Math.PI, .9 * Math.PI); c.stroke();
+  c.fillStyle = '#fff'; c.font = '800 44px Tajawal'; c.textAlign = 'center'; c.fillText('Z', 70, -70); c.restore();
+  if (T > 47.3) { const a = eBack(seg(T, 47.3, 47.7)); c.save(); c.translate(820, 960); c.scale(a, a); pill('هرمون النوم', 0, 0, 40, '#7d64d8'); c.restore(); }
+  if (T > 47.0) bubble('مو الحين…', Math.min(hx, 880), 1010, 40, T, 47.0, 'down', 320);
+  c.restore();
+  popPill(T, 43.3, 'الفائدة', 540, 120, 56, K.pill.g);
+}
+// 11 يعني جوالك فعلاً يسحب من طاقتك… بس بهدوء
+function s11(t, T) {
+  c.save(); cam(t, 1.0, 1.06, 5); street(T);
+  const lv = lerp(100, 55, seg(T, 50.2, 53.6));
+  shemagh(380, 1640, 1.2, { t: T, arms: 'down', mood: T > 52.4 ? 'sad' : 'ok' });
+  phone(820, 1250, 2, { bat: lerp(20, 100, seg(T, 50.2, 53.6)), screen: '#8fd0f5' });
+  battery(380, 880, 190, lv);
+  // energy flowing head battery -> phone
+  c.strokeStyle = '#fff'; c.lineWidth = 10; c.beginPath(); c.moveTo(480, 880); c.bezierCurveTo(700, 820, 820, 950, 820, 1090); c.stroke();
+  if (T > 50.2) for (let i = 0; i < 4; i++) { const k = ((T * .6 + i / 4) % 1); const x = Math.pow(1 - k, 3) * 480 + 3 * Math.pow(1 - k, 2) * k * 700 + 3 * (1 - k) * k * k * 820 + k * k * k * 820, y = Math.pow(1 - k, 3) * 880 + 3 * Math.pow(1 - k, 2) * k * 820 + 3 * (1 - k) * k * k * 950 + k * k * k * 1090; c.fillStyle = K.batG; ell(x, y, 16, 16); c.fill(); }
+  c.restore();
+  popPill(T, 49.25, 'الفائدة', 540, 120, 56, K.pill.g);
+}
+// 12 اكتبوا في التعليقات: كم نسبة بطاريتك أنت الحين؟
+function s12(t, T) {
+  c.save(); street(T); c.fillStyle = 'rgba(30,30,40,.35)'; c.fillRect(0, 0, W, H);
+  const a = eBack(seg(T, 54.3, 54.7));
+  c.save(); c.translate(540, 1000); c.scale(a, a);
+  c.fillStyle = '#fff'; rr(-420, -330, 840, 660, 40); c.fill();
+  c.fillStyle = K.ink; c.font = '800 50px Tajawal'; c.textAlign = 'center'; c.direction = 'rtl'; c.fillText('التعليقات', 0, -250);
+  c.fillStyle = '#eee'; c.fillRect(-380, -215, 760, 4);
+  [[100, '٢٤٠'], [50, '٣١٢'], [3, '٨٩٧']].forEach(([lv, likes], i) => {
+    const y = -120 + i * 150, sh = seg(T, 55.9 + i * .45, 56.3 + i * .45); if (sh <= 0) return;
+    c.globalAlpha = sh; c.fillStyle = i === 2 ? '#fff6d6' : '#f6f6f6'; rr(-380, y - 55, 760, 110, 24); c.fill();
+    battery(220, y - 12, 120, lv, { label: false });
+    c.fillStyle = K.ink; c.font = '800 46px Tajawal'; c.fillText(AR(lv) + '٪', -40, y + 16);
+    c.fillStyle = K.batR; c.fillText('♥ ' + likes, -270, y + 16); c.globalAlpha = 1;
+  });
+  c.restore();
+  c.restore();
+  popPill(T, 54.3, 'كم بطاريتك الحين؟ 🔋', 540, 300, 56, K.pill.y, '#2b2b33');
+}
+// 13 like + follow + share
+function s13(t, T) {
+  c.save(); street(T);
+  shemagh(330, 1640, 1.1, { t: T, arms: 'up', mood: 'happy' });
+  battery(330, 950, 170, 100);
+  person(800, 1620, 1.4, SHIRTS[4], { t: T, beard: 1, sleepy: true }); battery(800, 1180, 110, 1, { blink: true, t: T, label: false });
+  if (T > 60.3) bubble('هذا صاحبك 👆', 800, 1000, 42, T, 60.3, 'down', 400);
+  c.restore();
+  [[58.5, K.batR, '♥', 820], [58.95, K.pill.g, '+', 540], [59.9, K.pill.b, '➤', 260]].forEach(([t0, col, sym, x]) => { if (T < t0) return; const a = eBack(seg(T, t0, t0 + .35)); c.save(); c.translate(x, 560); c.scale(a, a); heartIcon(0, 0, 90, col, sym); c.restore(); });
+}
+
+/* big word captions synced to the narrator */
+const FIX = { 'TikTok': 'تيك توك', 'iPhone؟': 'آيفون؟', '3%.': '٣٪', '1%.': '١٪', 'وlike': 'ولايك' };
+function captions(T) {
+  let cur = null;
+  for (let i = 0; i < WORDS.length; i++) { const w = WORDS[i]; if (w.start <= T && T < Math.min(w.end + .35, WORDS[i + 1] ? WORDS[i + 1].start : 1e9)) cur = w; }
+  if (!cur) return;
+  let txt = FIX[cur.text] || cur.text; txt = txt.replace(/[.,،:!]/g, '');
+  if (txt === 'أنت؟') txt = 'أنت؟';
+  const a = seg(T, cur.start, cur.start + .18), sc = a < 1 ? eBack(a) * .9 + .1 : 1;
+  bigWord(txt, 540, 300, 128, sc);
+}
+function brand() { c.save(); c.globalAlpha = .85; c.font = '800 34px Tajawal'; c.textAlign = 'left'; c.direction = 'rtl'; c.fillStyle = '#fff'; c.strokeStyle = 'rgba(0,0,0,.45)'; c.lineWidth = 6; c.strokeText('عالم ٤٠٤', 40, 1870); c.fillText('عالم ٤٠٤', 40, 1870); c.restore(); }
+
+window.render = function (T) {
+  let k = 0; for (let i = 0; i < SC.length; i++) if (T >= SC[i].t0) k = i;
+  c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, H);
+  SC[k].f(T - SC[k].t0, T);
+  if (k !== 11) captions(T);
+  brand();
+  // quick white flash on cuts
+  const since = T - SC[k].t0; if (k > 0 && since < .12) { c.fillStyle = `rgba(255,255,255,${.35 * (1 - since / .12)})`; c.fillRect(0, 0, W, H); }
+};
+window.DUR = DUR;
+</script></body></html>
