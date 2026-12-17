@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>صياد يوزرات تيك توك</title>
+<style>
+  :root {
+    --bg: #0b0b10; --card: #15151d; --line: #262633; --text: #f1f1f5; --mute: #9a9aae;
+    --pink: #fe2c55; --cyan: #25f4ee; --ok: #2ecc71; --bad: #6b6b7d; --warn: #f5b041;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-family: system-ui, "Segoe UI", Tahoma, sans-serif; line-height: 1.5; }
+  .wrap { max-width: 1050px; margin: 0 auto; padding: 24px 16px 60px; }
+  h1 { margin: 0 0 4px; font-size: 28px; }
+  h1 span { background: linear-gradient(90deg, var(--cyan), var(--pink)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .sub { color: var(--mute); margin: 0 0 22px; }
+  .grid { display: grid; grid-template-columns: 360px 1fr; gap: 18px; align-items: start; }
+  @media (max-width: 820px) { .grid { grid-template-columns: 1fr; } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
+  .card h2 { font-size: 16px; margin: 0 0 12px; }
+  label { display: block; font-size: 13px; color: var(--mute); margin: 12px 0 5px; }
+  input[type=text], input[type=number], select {
+    width: 100%; padding: 9px 11px; border-radius: 9px; border: 1px solid var(--line);
+    background: #0f0f16; color: var(--text); font-size: 15px; direction: ltr; text-align: left;
+  }
+  select { direction: rtl; text-align: right; }
+  input:focus, select:focus { outline: 2px solid var(--cyan); outline-offset: -1px; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .range { display: flex; align-items: center; gap: 10px; }
+  .range input { flex: 1; accent-color: var(--pink); }
+  .range b { min-width: 28px; text-align: center; font-size: 18px; }
+  .checks { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 6px; }
+  .checks label { display: flex; gap: 6px; align-items: center; margin: 0; color: var(--text); font-size: 14px; cursor: pointer; }
+  .hint { font-size: 12px; color: var(--mute); margin-top: 4px; }
+  .btns { display: flex; gap: 10px; margin-top: 18px; }
+  button { border: 0; border-radius: 10px; padding: 11px 16px; font-size: 15px; font-weight: 700; cursor: pointer; }
+  .go { flex: 1; background: var(--pink); color: #fff; }
+  .go:disabled { opacity: .5; cursor: default; }
+  .stop { background: #2a2a38; color: var(--text); }
+  .ghost { background: #22222e; color: var(--text); font-weight: 500; padding: 7px 12px; font-size: 13px; }
+  .stats { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+  .stat { flex: 1; min-width: 90px; background: #0f0f16; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
+  .stat small { color: var(--mute); display: block; font-size: 12px; }
+  .stat b { font-size: 20px; }
+  .stat.ok b { color: var(--ok); }
+  .bar { height: 6px; background: #0f0f16; border-radius: 6px; overflow: hidden; margin-bottom: 14px; }
+  .bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--cyan), var(--pink)); transition: width .2s; }
+  .toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+  .tabs { display: flex; gap: 6px; }
+  .tabs button { background: #1c1c26; color: var(--mute); font-weight: 600; padding: 6px 12px; font-size: 13px; }
+  .tabs button.on { background: var(--text); color: var(--bg); }
+  .list { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 8px; max-height: 560px; overflow: auto; }
+  .u { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 8px 10px; border-radius: 9px;
+       background: #0f0f16; border: 1px solid var(--line); direction: ltr; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 15px; }
+  .u.available { border-color: var(--ok); background: rgba(46,204,113,.09); }
+  .u.taken { color: var(--bad); }
+  .u.unknown { border-color: var(--warn); color: var(--warn); }
+  .u.checking { opacity: .6; }
+  .u .acts { display: flex; gap: 4px; }
+  .u a, .u button { color: var(--mute); background: none; padding: 2px 4px; font-size: 13px; text-decoration: none; font-weight: 400; }
+  .u a:hover, .u button:hover { color: var(--text); }
+  .empty { color: var(--mute); text-align: center; padding: 40px 10px; }
+  .note { font-size: 12px; color: var(--mute); margin-top: 14px; }
+  .toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--text); color: var(--bg);
+           padding: 8px 16px; border-radius: 10px; font-weight: 600; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>صياد <span>يوزرات تيك توك</span></h1>
+  <p class="sub">اختر الطول وأول حرف ونوع اليوزر، والأداة تولّد يوزرات وتفحص أيّها متاح على تيك توك.</p>
+
+  <div class="grid">
+    <!-- الإعدادات -->
+    <div class="card">
+      <h2>الإعدادات</h2>
+
+      <label>عدد الحروف</label>
+      <div class="range"><input id="len" type="range" min="2" max="12" value="4"><b id="lenV">4</b></div>
+
+      <div class="row">
+        <div>
+          <label>أول حرف</label>
+          <input id="first" type="text" maxlength="3" placeholder="مثلاً: a">
+        </div>
+        <div>
+          <label>آخر حرف</label>
+          <input id="last" type="text" maxlength="3" placeholder="اختياري">
+        </div>
+      </div>
+      <div class="hint">تقدر تكتب أكثر من حرف، مثلاً <b>ab</b> = يبدأ بـ ab.</div>
+
+      <label>يحتوي على (اختياري)</label>
+      <input id="contains" type="text" maxlength="10" placeholder="مثلاً: x">
+
+      <label>نوع الأحرف</label>
+      <select id="charset">
+        <option value="letters">حروف إنجليزية فقط</option>
+        <option value="digits">أرقام فقط</option>
+        <option value="mixed">حروف وأرقام</option>
+      </select>
+      <div class="checks">
+        <label><input id="dot" type="checkbox"> نقطة ( . )</label>
+        <label><input id="under" type="checkbox"> شرطة ( _ )</label>
+      </div>
+
+      <label>شكل اليوزر</label>
+      <select id="style">
+        <option value="random">عشوائي</option>
+        <option value="readable">سهل النطق (مثل: lumo, kavi)</option>
+        <option value="repeat">حرف مكرر (مثل: aaab, xxxz)</option>
+        <option value="pair">زوجي متكرر (مثل: abab, kiki)</option>
+        <option value="mirror">متماثل (مثل: abba, kayak)</option>
+        <option value="template">قالب مخصّص</option>
+      </select>
+      <div id="tplBox" style="display:none">
+        <label>القالب</label>
+        <input id="tpl" type="text" maxlength="24" placeholder="مثلاً: x?#?">
+        <div class="hint"><b>?</b> = أي حرف أو رقم، <b>*</b> = حرف، <b>#</b> = رقم، وأي شيء ثاني يبقى كما هو.</div>
+      </div>
+
+      <div class="row">
+        <div>
+          <label>كم يوزر يفحص</label>
+          <input id="count" type="number" min="1" max="500" value="40">
+        </div>
+        <div>
+          <label>يوقف بعد إيجاد</label>
+          <input id="target" type="number" min="1" max="500" value="10">
+        </div>
+      </div>
+
+      <div class="btns">
+        <button class="go" id="go">ابدأ الصيد</button>
+        <button class="stop" id="stop" disabled>إيقاف</button>
+      </div>
+      <p class="note">الفحص يمر على صفحة الحساب في تيك توك، فيأخذ تقريباً ثانية لكل يوزر. بعض اليوزرات المحذوفة أو المحجوزة تظهر متاحة لكن تيك توك يرفضها عند التسجيل.</p>
+    </div>
+
+    <!-- النتائج -->
+    <div class="card">
+      <div class="stats">
+        <div class="stat ok"><small>متاح</small><b id="sOk">0</b></div>
+        <div class="stat"><small>مأخوذ</small><b id="sTaken">0</b></div>
+        <div class="stat"><small>غير مؤكد</small><b id="sUnk">0</b></div>
+        <div class="stat"><small>تم فحصه</small><b id="sDone">0</b></div>
+      </div>
+      <div class="bar"><i id="prog"></i></div>
+      <div class="toolbar">
+        <div class="tabs">
+          <button data-f="available" class="on">المتاحة</button>
+          <button data-f="all">الكل</button>
+          <button data-f="saved">المحفوظة ⭐</button>
+        </div>
+        <span style="flex:1"></span>
+        <button class="ghost" id="copyAll">نسخ المتاحة</button>
+        <button class="ghost" id="clear">مسح</button>
+      </div>
+      <div class="list" id="list"><div class="empty">اضغط «ابدأ الصيد» وتطلع النتائج هنا.</div></div>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const LET = 'abcdefghijklmnopqrstuvwxyz', DIG = '0123456789';
+const VOW = 'aeiou', CON = 'bcdfghjklmnprstvwyz';
+const pick = s => s[Math.floor(Math.random() * s.length)];
+
+let results = [];             // {u, status}
+let filter = 'available';
+let running = false;
+let saved = JSON.parse(localStorage.getItem('tt-saved') || '[]');
+
+$('len').oninput = () => $('lenV').textContent = $('len').value;
+$('style').onchange = () => $('tplBox').style.display = $('style').value === 'template' ? '' : 'none';
+
+function opts() {
+  const cs = $('charset').value;
+  let pool = cs === 'letters' ? LET : cs === 'digits' ? DIG : LET + DIG;
+  let extra = ($('dot').checked ? '.' : '') + ($('under').checked ? '_' : '');
+  const clean = s => s.toLowerCase().replace(/[^a-z0-9._]/g, '');
+  return {
+    len: +$('len').value, pool, extra,
+    first: clean($('first').value), last: clean($('last').value), contains: clean($('contains').value),
+    style: $('style').value, tpl: $('tpl').value.toLowerCase(),
+  };
+}
+
+function valid(u) {
+  return /^[a-z0-9._]{2,24}$/.test(u) && !u.endsWith('.') && !/^[._]/.test(u) && !/\.\./.test(u);
+}
+
+// يولّد الجزء الأوسط بطول n حسب الشكل
+function body(n, o) {
+  const p = o.pool, all = p + o.extra;
+  let s = '';
+  switch (o.style) {
+    case 'readable': {
+      let v = Math.random() < .5;
+      const usesLetters = /[a-z]/.test(p);
+      for (let i = 0; i < n; i++) { s += usesLetters ? pick(v ? VOW : CON) : pick(p); v = !v; }
+      return s;
+    }
+    case 'repeat': {
+      const a = o.a || pick(p), b = pick(p);
+      const from = Math.min(n - 1, (o.first || '').length);
+      const pos = from + Math.floor(Math.random() * (n - from));  // مكان الحرف المختلف
+      for (let i = 0; i < n; i++) s += (n > 2 && i === pos) ? b : a;
+      return s;
+    }
+    case 'pair': {
+      const a = o.a || pick(p), b = o.b || pick(p);
+      for (let i = 0; i < n; i++) s += i % 2 ? b : a;
+      return s;
+    }
+    case 'mirror': {
+      const half = [];
+      for (let i = 0; i < Math.ceil(n / 2); i++) half.push(pick(p));
+      return (half.join('') + half.slice(0, Math.floor(n / 2)).reverse().join(''));
+    }
+    default:
+      for (let i = 0; i < n; i++) s += (i > 0 && i < n - 1 && o.extra && Math.random() < .15) ? pick(o.extra) : pick(p);
+      return s;
+  }
+}
+
+function generate(o) {
+  if (o.style === 'template') {
+    if (!o.tpl) return null;
+    return [...o.tpl].map(c => c === '?' ? pick(LET + DIG) : c === '*' ? pick(LET) : c === '#' ? pick(DIG) : c).join('');
+  }
+  // الأشكال المتماثلة تتولد بالطول الكامل ثم نثبّت البداية والنهاية عليها
+  if (['repeat', 'pair', 'mirror'].includes(o.style) && (o.first || o.last)) {
+    o = { ...o, a: o.first[0], b: o.first[1] };
+    let s = body(o.len, o);
+    if (o.first) s = o.first + s.slice(o.first.length);
+    if (o.last) s = s.slice(0, s.length - o.last.length) + o.last;
+    if (o.style === 'mirror' && o.first) {             // نخلي النهاية عكس البداية
+      const r = [...o.first].reverse().join('');
+      s = s.slice(0, s.length - r.length) + r;
+    }
+    return s.slice(0, o.len);
+  }
+  const mid = o.len - o.first.length - o.last.length - o.contains.length;
+  if (mid < 0) return null;
+  let m = body(mid, o);
+  if (o.contains) { const k = Math.floor(Math.random() * (m.length + 1)); m = m.slice(0, k) + o.contains + m.slice(k); }
+  return o.first + m + o.last;
+}
+
+function candidates(count, o) {
+  const seen = new Set(results.map(r => r.u)), out = [];
+  for (let tries = 0; out.length < count && tries < count * 200; tries++) {
+    const u = generate(o);
+    if (u && valid(u) && !seen.has(u)) { seen.add(u); out.push(u); }
+  }
+  return out;
+}
+
+async function check(u) {
+  try {
+    const r = await fetch('/api/check?u=' + encodeURIComponent(u));
+    return (await r.json()).status;
+  } catch { return 'unknown'; }
+}
+
+async function start() {
+  const o = opts();
+  if (o.style === 'template' && !o.tpl) return toast('اكتب القالب أولاً');
+  if (o.style !== 'template' && o.first.length + o.last.length + o.contains.length > o.len) return toast('الحروف المطلوبة أطول من عدد الحروف');
+  const count = Math.min(500, Math.max(1, +$('count').value || 40));
+  const target = Math.max(1, +$('target').value || 10);
+  const list = candidates(count, o);
+  if (!list.length) return toast('ما قدرت أولّد يوزرات بهذي الإعدادات');
+  if (list.length < count) toast(`بهذي الإعدادات فيه ${list.length} يوزر جديد فقط`);
+
+  running = true; $('go').disabled = true; $('stop').disabled = false;
+  let found = 0, done = 0;
+  const batch = list.map(u => ({ u, status: 'checking' }));
+  results = batch.concat(results);
+  render();
+
+  for (const r of batch) {
+    if (!running) break;
+    r.status = await check(r.u);
+    done++;
+    if (r.status === 'available') found++;
+    $('prog').style.width = (done / batch.length * 100) + '%';
+    render();
+    if (found >= target) break;
+  }
+  results = results.filter(r => r.status !== 'checking');
+  running = false; $('go').disabled = false; $('stop').disabled = true;
+  render();
+  toast(found ? `لقيت ${found} يوزر متاح 🎉` : 'ما لقيت شي متاح، جرّب طول أكبر أو شكل ثاني');
+}
+
+function render() {
+  const c = s => results.filter(r => r.status === s).length;
+  $('sOk').textContent = c('available'); $('sTaken').textContent = c('taken');
+  $('sUnk').textContent = c('unknown') + c('invalid'); $('sDone').textContent = results.length - c('checking');
+
+  let rows = filter === 'saved' ? saved.map(u => ({ u, status: 'available' }))
+           : filter === 'available' ? results.filter(r => r.status === 'available' || r.status === 'checking')
+           : results;
+  const list = $('list');
+  if (!rows.length) {
+    list.innerHTML = `<div class="empty">${filter === 'saved' ? 'ما حفظت شي للحين. اضغط ⭐ جنب أي يوزر متاح.' : 'لا توجد نتائج بعد.'}</div>`;
+    return;
+  }
+  list.innerHTML = rows.map(r => {
+    const isSaved = saved.includes(r.u);
+    const label = { taken: 'مأخوذ', unknown: '؟', invalid: 'غير صالح', checking: '…' }[r.status] || '';
+    const acts = r.status === 'available'
+      ? `<button data-copy="${r.u}" title="نسخ">📋</button><button data-save="${r.u}" title="حفظ">${isSaved ? '⭐' : '☆'}</button><a href="https://www.tiktok.com/@${r.u}" target="_blank" rel="noopener" title="افتح">↗</a>`
+      : `<small>${label}</small>`;
+    return `<div class="u ${r.status}"><span>@${r.u}</span><span class="acts">${acts}</span></div>`;
+  }).join('');
+}
+
+$('list').onclick = e => {
+  const t = e.target.closest('button'); if (!t) return;
+  if (t.dataset.copy) copy(t.dataset.copy);
+  if (t.dataset.save) {
+    const u = t.dataset.save;
+    saved = saved.includes(u) ? saved.filter(x => x !== u) : [u, ...saved];
+    localStorage.setItem('tt-saved', JSON.stringify(saved));
+    render();
+  }
+};
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.tabs button').forEach(x => x.classList.remove('on'));
+  b.classList.add('on'); filter = b.dataset.f; render();
+});
+$('go').onclick = start;
+$('stop').onclick = () => { running = false; };
+$('clear').onclick = () => { if (!running) { results = []; $('prog').style.width = 0; render(); } };
+$('copyAll').onclick = () => {
+  const a = (filter === 'saved' ? saved : results.filter(r => r.status === 'available').map(r => r.u));
+  a.length ? copy(a.join('\n')) : toast('ما فيه يوزرات متاحة للنسخ');
+};
+
+function copy(text) { navigator.clipboard.writeText(text).then(() => toast('تم النسخ ✓')); }
+let tt;
+function toast(m) { const t = $('toast'); t.textContent = m; t.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('show'), 2200); }
+</script>
+</body>
+</html>
