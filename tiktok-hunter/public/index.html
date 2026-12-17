@@ -283,6 +283,7 @@ async function start() {
   const batch = list.map(u => ({ u, status: 'checking' }));
   results = batch.concat(results);
   render();
+  if (innerWidth <= 820) document.querySelector('.stats').scrollIntoView({ behavior: 'smooth' });
 
   for (const r of batch) {
     if (!running) break;

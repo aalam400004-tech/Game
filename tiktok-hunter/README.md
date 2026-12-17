@@ -2,8 +2,10 @@
 
 موقع يولّد يوزرات حسب اختيارك ويفحص أيّها متاح على تيك توك.
 
+**الرابط:** https://tiktok-hunter.alam404.workers.dev
+
 ## التشغيل أونلاين (Cloudflare Workers، مجاني)
-الملف `worker.mjs` فيه الموقع كامل (الصفحة + الفحص). ينرفع على Cloudflare Workers ويعطيك رابط مثل `https://tiktok-hunter.اسمك.workers.dev`.
+الملف `worker.mjs` فيه الموقع كامل (الصفحة + الفحص). منشور على Cloudflare Workers باسم `tiktok-hunter`. لتحديثه: شغّل `node build.mjs` ثم ارفع `worker.mjs` من لوحة Cloudflare (Workers & Pages ← tiktok-hunter ← Edit code) أو عن طريق الـ API.
 
 ## التشغيل على الجهاز (اختياري)
 ```
