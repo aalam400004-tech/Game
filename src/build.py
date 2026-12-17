@@ -50,4 +50,4 @@ os.makedirs(out_dir, exist_ok=True)
 for name, txt in (('index.html', game), ('admin.html', admin), ('firestore.rules', rules)):
     open(os.path.join(out_dir, name), 'w', encoding='utf-8').write(txt)
     print('wrote', name, len(txt), 'bytes')
-print('parts:', parts, '| firebase:', 'ON' if 'FB_CONFIG = null' not in cfg else 'off (no config)', '| admin:', admin_uid or admin_email or '-')
+print('parts:', parts, '| firebase:', 'off (no config)' if re.search(r'^const FB_CONFIG = null', cfg, re.M) else 'ON', '| admin:', admin_uid or admin_email or '-')
