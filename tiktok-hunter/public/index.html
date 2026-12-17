@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>صياد يوزرات تيك توك</title>
+<title>صياد اليوزرات: تيك توك وإنستقرام</title>
 <style>
   :root {
     --bg: #0b0b10; --card: #15151d; --line: #262633; --text: #f1f1f5; --mute: #9a9aae;
@@ -40,7 +40,7 @@
   .stop { background: #2a2a38; color: var(--text); }
   .ghost { background: #22222e; color: var(--text); font-weight: 500; padding: 7px 12px; font-size: 13px; }
   .stats { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
-  .stat { flex: 1; min-width: 90px; background: #0f0f16; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
+  .stat { flex: 1; min-width: 68px; background: #0f0f16; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
   .stat small { color: var(--mute); display: block; font-size: 12px; }
   .stat b { font-size: 20px; }
   .stat.ok b { color: var(--ok); }
@@ -62,6 +62,21 @@
   .u a:hover, .u button:hover { color: var(--text); }
   .empty { color: var(--mute); text-align: center; padding: 40px 10px; }
   .note { font-size: 12px; color: var(--mute); margin-top: 14px; }
+  .plats { display: flex; gap: 8px; margin: 0 0 18px; }
+  .plats button { background: #1c1c26; color: var(--mute); padding: 9px 16px; font-size: 15px; }
+  .plats button.on { color: #fff; }
+  .plats button.on[data-p=tiktok] { background: linear-gradient(90deg, #12a8a4, var(--pink)); }
+  .plats button.on[data-p=instagram] { background: linear-gradient(90deg, #f58529, #dd2a7b, #8134af); }
+  #picker { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; max-width: 640px; margin: 30px auto; }
+  @media (max-width: 560px) { #picker { grid-template-columns: 1fr; } }
+  #picker button { padding: 34px 16px; border-radius: 18px; color: #fff; font-size: 22px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  #picker button small { font-weight: 400; font-size: 14px; opacity: .9; }
+  #picker .tt { background: linear-gradient(135deg, #0f6e6b, #1a1a24 50%, #a3173a); border: 1px solid #333; }
+  #picker .ig { background: linear-gradient(135deg, #f58529, #dd2a7b 55%, #8134af); }
+  [hidden] { display: none !important; }
+  .u .acts { font-family: system-ui, "Segoe UI", Tahoma, sans-serif; align-items: center; }
+  .u.unchecked .acts a { color: var(--cyan); font-weight: 700; }
+  .u.opened { border-color: #5865f2; }
   .toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--text); color: var(--bg);
            padding: 8px 16px; border-radius: 10px; font-weight: 600; opacity: 0; transition: opacity .2s; pointer-events: none; }
   .toast.show { opacity: 1; }
@@ -69,10 +84,20 @@
 </head>
 <body>
 <div class="wrap">
-  <h1>صياد <span>يوزرات تيك توك</span></h1>
-  <p class="sub">اختر الطول وأول حرف ونوع اليوزر، والأداة تولّد يوزرات وتفحص أيّها متاح على تيك توك.</p>
+  <h1>صياد <span>اليوزرات المميزة</span></h1>
+  <p class="sub" id="sub">اختر المنصة اللي تبي تصيد فيها يوزر.</p>
 
-  <div class="grid">
+  <div id="picker">
+    <button class="tt" data-pick="tiktok">تيك توك<small>فحص تلقائي للمتاح</small></button>
+    <button class="ig" data-pick="instagram">إنستقرام<small>توليد + فحص بضغطة</small></button>
+  </div>
+
+  <div class="plats" id="plats" hidden>
+    <button data-p="tiktok">تيك توك</button>
+    <button data-p="instagram">إنستقرام</button>
+  </div>
+
+  <div class="grid" id="main" hidden>
     <!-- الإعدادات -->
     <div class="card">
       <h2>الإعدادات</h2>
@@ -123,10 +148,10 @@
 
       <div class="row">
         <div>
-          <label>كم يوزر يفحص</label>
+          <label id="countLbl">كم يوزر يفحص</label>
           <input id="count" type="number" min="1" max="500" value="40">
         </div>
-        <div>
+        <div id="targetBox">
           <label>يوقف بعد إيجاد</label>
           <input id="target" type="number" min="1" max="500" value="10">
         </div>
@@ -136,7 +161,7 @@
         <button class="go" id="go">ابدأ الصيد</button>
         <button class="stop" id="stop" disabled>إيقاف</button>
       </div>
-      <p class="note">الفحص يمر على صفحة الحساب في تيك توك، فيأخذ تقريباً ثانية لكل يوزر. بعض اليوزرات المحذوفة أو المحجوزة تظهر متاحة لكن تيك توك يرفضها عند التسجيل.</p>
+      <p class="note" id="note"></p>
     </div>
 
     <!-- النتائج -->
@@ -144,12 +169,12 @@
       <div class="stats">
         <div class="stat ok"><small>متاح</small><b id="sOk">0</b></div>
         <div class="stat"><small>مأخوذ</small><b id="sTaken">0</b></div>
-        <div class="stat"><small>غير مؤكد</small><b id="sUnk">0</b></div>
-        <div class="stat"><small>تم فحصه</small><b id="sDone">0</b></div>
+        <div class="stat"><small id="sUnkLbl">غير مؤكد</small><b id="sUnk">0</b></div>
+        <div class="stat"><small id="sDoneLbl">تم فحصه</small><b id="sDone">0</b></div>
       </div>
       <div class="bar"><i id="prog"></i></div>
       <div class="toolbar">
-        <div class="tabs">
+        <div class="tabs" id="tabs">
           <button data-f="available" class="on">المتاحة</button>
           <button data-f="all">الكل</button>
           <button data-f="saved">المحفوظة ⭐</button>
@@ -170,10 +195,50 @@ const LET = 'abcdefghijklmnopqrstuvwxyz', DIG = '0123456789';
 const VOW = 'aeiou', CON = 'bcdfghjklmnprstvwyz';
 const pick = s => s[Math.floor(Math.random() * s.length)];
 
+const PLAT = {
+  tiktok: {
+    name: 'تيك توك', auto: true, savedKey: 'tt-saved', url: u => 'https://www.tiktok.com/@' + u,
+    note: 'الفحص يمر على صفحة الحساب في تيك توك، فيأخذ تقريباً ثانية لكل يوزر. بعض اليوزرات المحذوفة أو المحجوزة تظهر متاحة لكن تيك توك يرفضها عند التسجيل.',
+    valid: u => /^[a-z0-9._]{2,24}$/.test(u) && !u.endsWith('.') && !/^[._]/.test(u) && !/\.\./.test(u),
+  },
+  instagram: {
+    name: 'إنستقرام', auto: false, savedKey: 'ig-saved', url: u => 'https://www.instagram.com/' + u + '/',
+    note: 'إنستقرام يمنع الفحص التلقائي من المواقع، فالأداة تولّد لك اليوزرات وأنت تفحصها بضغطة: اضغط «افتح»، إذا طلع لك «هذه الصفحة غير متاحة» فاليوزر غالباً متاح، اضغط ✓. وإذا طلع حساب اضغط ✗.',
+    valid: u => /^[a-z0-9._]{1,30}$/.test(u) && !/^\./.test(u) && !u.endsWith('.') && !/\.\./.test(u),
+  },
+};
+let plat = null;
+const store = { tiktok: [], instagram: JSON.parse(localStorage.getItem('ig-results') || '[]') };
 let results = [];             // {u, status}
 let filter = 'available';
 let running = false;
-let saved = JSON.parse(localStorage.getItem('tt-saved') || '[]');
+let saved = [];
+
+function setPlat(p) {
+  if (running || !PLAT[p]) return;
+  if (plat) store[plat] = results;
+  plat = p; results = store[p];
+  const P = PLAT[p];
+  saved = JSON.parse(localStorage.getItem(P.savedKey) || '[]');
+  history.replaceState(null, '', '#' + p);
+  $('picker').hidden = true; $('plats').hidden = false; $('main').hidden = false;
+  document.querySelectorAll('#plats button').forEach(b => b.classList.toggle('on', b.dataset.p === p));
+  $('sub').textContent = P.auto
+    ? 'اختر الطول وأول حرف ونوع اليوزر، والأداة تولّد يوزرات وتفحص أيّها متاح على تيك توك.'
+    : 'اختر الطول وأول حرف ونوع اليوزر، والأداة تولّد لك يوزرات لإنستقرام وتفحصها بضغطة.';
+  $('note').textContent = P.note;
+  $('countLbl').textContent = P.auto ? 'كم يوزر يفحص' : 'كم يوزر يولّد';
+  $('targetBox').style.visibility = P.auto ? '' : 'hidden';
+  $('go').textContent = P.auto ? 'ابدأ الصيد' : 'ولّد يوزرات';
+  $('stop').hidden = !P.auto;
+  $('sUnkLbl').textContent = P.auto ? 'غير مؤكد' : 'لم يُفحص';
+  $('sDoneLbl').textContent = P.auto ? 'تم فحصه' : 'المجموع';
+  $('prog').style.width = 0;
+  filter = P.auto ? 'available' : 'all';
+  document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x.dataset.f === filter));
+  render();
+}
+function saveIg() { if (plat === 'instagram') localStorage.setItem('ig-results', JSON.stringify(results.slice(0, 500))); }
 
 $('len').oninput = () => $('lenV').textContent = $('len').value;
 $('style').onchange = () => $('tplBox').style.display = $('style').value === 'template' ? '' : 'none';
@@ -190,9 +255,7 @@ function opts() {
   };
 }
 
-function valid(u) {
-  return /^[a-z0-9._]{2,24}$/.test(u) && !u.endsWith('.') && !/^[._]/.test(u) && !/\.\./.test(u);
-}
+function valid(u) { return PLAT[plat].valid(u); }
 
 // يولّد الجزء الأوسط بطول n حسب الشكل
 function body(n, o) {
@@ -278,6 +341,14 @@ async function start() {
   if (!list.length) return toast('ما قدرت أولّد يوزرات بهذي الإعدادات');
   if (list.length < count) toast(`بهذي الإعدادات فيه ${list.length} يوزر جديد فقط`);
 
+  if (!PLAT[plat].auto) {
+    results = list.map(u => ({ u, status: 'unchecked' })).concat(results);
+    saveIg(); render();
+    if (innerWidth <= 820) document.querySelector('.stats').scrollIntoView({ behavior: 'smooth' });
+    if (list.length >= count) toast(`ولّدت ${list.length} يوزر، افحصها بضغطة «افتح»`);
+    return;
+  }
+
   running = true; $('go').disabled = true; $('stop').disabled = false;
   let found = 0, done = 0;
   const batch = list.map(u => ({ u, status: 'checking' }));
@@ -304,10 +375,11 @@ async function start() {
 function render() {
   const c = s => results.filter(r => r.status === s).length;
   $('sOk').textContent = c('available'); $('sTaken').textContent = c('taken');
-  $('sUnk').textContent = c('unknown') + c('invalid'); $('sDone').textContent = results.length - c('checking');
+  $('sUnk').textContent = PLAT[plat].auto ? c('unknown') + c('invalid') : c('unchecked') + c('opened');
+  $('sDone').textContent = PLAT[plat].auto ? results.length - c('checking') : results.length;
 
   let rows = filter === 'saved' ? saved.map(u => ({ u, status: 'available' }))
-           : filter === 'available' ? results.filter(r => r.status === 'available' || r.status === 'checking')
+           : filter === 'available' ? results.filter(r => ['available', 'checking'].includes(r.status))
            : results;
   const list = $('list');
   if (!rows.length) {
@@ -317,30 +389,51 @@ function render() {
   list.innerHTML = rows.map(r => {
     const isSaved = saved.includes(r.u);
     const label = { taken: 'مأخوذ', unknown: '؟', invalid: 'غير صالح', checking: '…' }[r.status] || '';
-    const acts = r.status === 'available'
-      ? `<button data-copy="${r.u}" title="نسخ">📋</button><button data-save="${r.u}" title="حفظ">${isSaved ? '⭐' : '☆'}</button><a href="https://www.tiktok.com/@${r.u}" target="_blank" rel="noopener" title="افتح">↗</a>`
-      : `<small>${label}</small>`;
+    const url = PLAT[plat].url(r.u);
+    const manual = !PLAT[plat].auto && filter !== 'saved';
+    let acts;
+    if (manual && (r.status === 'unchecked' || r.status === 'opened'))
+      acts = `<a href="${url}" target="_blank" rel="noopener" data-open="${r.u}">افتح</a><button data-mark="available" data-u="${r.u}" title="متاح">✓</button><button data-mark="taken" data-u="${r.u}" title="مأخوذ">✗</button>`;
+    else if (r.status === 'available')
+      acts = `<button data-copy="${r.u}" title="نسخ">📋</button><button data-save="${r.u}" title="حفظ">${isSaved ? '⭐' : '☆'}</button><a href="${url}" target="_blank" rel="noopener" title="افتح">↗</a>`
+        + (manual ? `<button data-mark="unchecked" data-u="${r.u}" title="تراجع">↺</button>` : '');
+    else
+      acts = `<small>${label}</small>` + (manual && r.status === 'taken' ? `<button data-mark="unchecked" data-u="${r.u}" title="تراجع">↺</button>` : '');
     return `<div class="u ${r.status}"><span>@${r.u}</span><span class="acts">${acts}</span></div>`;
   }).join('');
 }
 
 $('list').onclick = e => {
+  const a = e.target.closest('a[data-open]');
+  if (a) {
+    const r = results.find(x => x.u === a.dataset.open);
+    if (r && r.status === 'unchecked') { r.status = 'opened'; saveIg(); setTimeout(render, 0); }
+    return;
+  }
   const t = e.target.closest('button'); if (!t) return;
+  if (t.dataset.mark) {
+    const r = results.find(x => x.u === t.dataset.u);
+    if (r) { r.status = t.dataset.mark; saveIg(); render(); }
+    return;
+  }
   if (t.dataset.copy) copy(t.dataset.copy);
   if (t.dataset.save) {
     const u = t.dataset.save;
     saved = saved.includes(u) ? saved.filter(x => x !== u) : [u, ...saved];
-    localStorage.setItem('tt-saved', JSON.stringify(saved));
+    localStorage.setItem(PLAT[plat].savedKey, JSON.stringify(saved));
     render();
   }
 };
-document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
-  document.querySelectorAll('.tabs button').forEach(x => x.classList.remove('on'));
+document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('#tabs button').forEach(x => x.classList.remove('on'));
   b.classList.add('on'); filter = b.dataset.f; render();
 });
 $('go').onclick = start;
 $('stop').onclick = () => { running = false; };
-$('clear').onclick = () => { if (!running) { results = []; $('prog').style.width = 0; render(); } };
+$('clear').onclick = () => { if (!running) { results = []; store[plat] = results; saveIg(); $('prog').style.width = 0; render(); } };
+document.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => setPlat(b.dataset.pick));
+document.querySelectorAll('#plats button').forEach(b => b.onclick = () => setPlat(b.dataset.p));
+if (PLAT[location.hash.slice(1)]) setPlat(location.hash.slice(1));
 $('copyAll').onclick = () => {
   const a = (filter === 'saved' ? saved : results.filter(r => r.status === 'available').map(r => r.u));
   a.length ? copy(a.join('\n')) : toast('ما فيه يوزرات متاحة للنسخ');
