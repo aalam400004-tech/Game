@@ -1,0 +1,16 @@
+{
+  "name": "hub-firebase-tools",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "bundle": "node bundle.mjs",
+    "test": "sed s/__ADMIN_EMAIL__/admin@example.com/ ../../src/firestore.rules > firestore.test.rules && firebase emulators:exec --only firestore,auth --project demo-hub 'node rules.test.mjs'"
+  },
+  "dependencies": {
+    "esbuild": "^0.28.2",
+    "firebase": "^13.5.1"
+  },
+  "devDependencies": {
+    "firebase-tools": "^14.27.0"
+  }
+}

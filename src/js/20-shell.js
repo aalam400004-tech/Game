@@ -3,7 +3,7 @@ const ROUNDS = 5, WIN_BONUS = 20;
 const stage = $('#stage'), hubEl = $('#hub'), playEl = $('#play');
 let GAME = null;
 const S = { view: 'hub', mode: 'ready', score: 0, streak: 0, throws: 0, drag: null, resultT: 0, wasTurn: false, lkey: '' };
-const UI = { sheet: null, err: '' };
+const UI = { sheet: null, err: '', cloud: null };
 
 /* ---------- duel state (as in the live page) ---------- */
 const D = {
@@ -49,7 +49,7 @@ function openSheet(id) { UI.sheet = id; D.panelKey = ''; renderPanel(); }
 function showHub() {
   if (D.on) leaveDuel();
   if (net.q) stopSeek();
-  S.view = 'hub'; GAME = null; FX.clear(); D.menu = false; UI.sheet = null;
+  S.view = 'hub'; GAME = null; FX.clear(); D.menu = false; UI.sheet = null; UI.cloud = null;
   playEl.hidden = true; hubEl.hidden = false; $('#shop').hidden = true;
   try { history.replaceState(null, '', location.pathname); } catch (e) {}
   renderHub(); renderPanel();
@@ -103,11 +103,12 @@ function finish(res) {
   const duel = D.on && D.phase === 'play', w = wal(GAME.id);
   if (res.ok) {
     const mult = 1 + Math.min(4, Math.floor(S.streak / 3)), pts = clamp(Math.round(res.base * mult), 0, 60);
-    S.streak++; w.coins += pts;
+    const cm = host.coinMult ? host.coinMult() : 1;
+    S.streak++; w.coins += pts * cm; Cloud.earn(GAME.id, pts * cm);
     if (duel) D.h = D.h.concat([pts]);
     else { S.score += pts; if (S.score > w.best) w.best = S.score; }
     const tail = duel ? '  ·  ' + D.h.length + '/' + ROUNDS : (S.streak > 1 ? '  ·  ' + S.streak + ' متتالية' : '');
-    toast(res.title, '+' + pts + (mult > 1 ? '  ×' + mult : '') + (res.sub ? '  ·  ' + res.sub : '') + tail, true);
+    toast(res.title, '+' + pts + (mult > 1 ? '  ×' + mult : '') + (cm > 1 ? '  🪙×' + cm : '') + (res.sub ? '  ·  ' + res.sub : '') + tail, true);
     FX.confetti(res.x, res.y); sfx.win();
   } else {
     S.streak = 0; sfx.fail();
@@ -201,7 +202,7 @@ cv.addEventListener('pointerup', (e) => {
   const a = aimOf(S.drag); S.drag = null;
   if (!GAME.minPower(a)) { S.mode = 'ready'; GAME.st.preview = null; toast('اسحب أطول', 'أفلت بعد ما يظهر مسار الرمية', false); return; }
   GAME.launch(a); S.mode = 'flying'; S.throws++;
-  const w = wal(GAME.id); w.plays++; saveWallets();
+  Cloud.played(GAME.id);
   if (S.throws >= 2) $('#hint').classList.add('dim');
   whoosh();
 });
@@ -350,7 +351,7 @@ function onPhase(ph, prev) {
   if (ph === 'final' && prev !== 'final') {
     D.finalAt = performance.now();
     const a = sum(D.h), b = sum(oppH());
-    if (a > b) { sfx.win(); FX.confetti(View.LW / 2, View.LH * 0.4); wal(GAME.id).coins += WIN_BONUS; saveWallets(); setHUD(false); }
+    if (a > b) { sfx.win(); FX.confetti(View.LW / 2, View.LH * 0.4); { const bonus = WIN_BONUS * Cloud.mult(); wal(GAME.id).coins += bonus; Cloud.earn(GAME.id, bonus); } saveWallets(); setHUD(false); }
     else if (a < b) sfx.fail();
     setTimeout(() => { if (D.on && D.phase === 'final') { D.panelKey = ''; renderPanel(); } }, 1600);
   }
@@ -359,7 +360,7 @@ function onPhase(ph, prev) {
 async function startDuel(code) {
   if (!D.room || !GAME) return;
   if (net.q && !net.found) { net.q = 0; lobbySend(); }
-  D.nick = clean(D.nick, 14); PREF.nick = D.nick; rawSet('bf-nick', D.nick);
+  D.nick = clean(D.nick, 14); PREF.nick = D.nick; rawSet('bf-nick', D.nick); Cloud.nameChanged(D.nick);
   D.busy = true; D.err = ''; renderPanel();
   let nr;
   try { nr = await D.room.join('d-' + GAME.id + '-' + code); }
@@ -495,7 +496,7 @@ function viewBadLink(title, body) {
 function renderPanel() {
   const pn = $('#panel'), body = $('#pn-body'), title = $('#pn-title');
   let view = null;
-  if (S.view === 'hub') view = UI.err ? 'bad' : UI.sheet && byId(UI.sheet) ? 'sheet' : null;
+  if (S.view === 'hub') view = UI.err ? 'bad' : UI.cloud ? UI.cloud : UI.sheet && byId(UI.sheet) ? 'sheet' : null;
   else if (D.on) {
     const ph = D.phase;
     if (ph === 'lobby') view = 'lobby';
@@ -503,12 +504,12 @@ function renderPanel() {
     else if (ph === 'final' && performance.now() - D.finalAt > 1500) view = 'final';
   } else if (D.menu) view = D.full ? 'full' : 'menu';
   if (!view) { pn.hidden = true; D.panelKey = ''; D.lastView = ''; return; }
-  const key = [view, UI.sheet, D.phase, D.busy, D.err, D.kind, D.invite, net.q ? 1 : 0, D.room ? 'y' : 'n',
+  const key = [view, UI.cloud, UI.sheet, D.phase, D.busy, D.err, D.kind, D.invite, net.q ? 1 : 0, D.room ? 'y' : 'n',
     D.opp ? D.opp.n : '', sum(D.h), sum(oppH()), D.rd, D.code, D.m].join('|');
   if (key === D.panelKey && !pn.hidden) return;
   D.panelKey = key; pn.hidden = false; body.textContent = '';
   const add = body.append.bind(body); body.append = (...k) => add(...k.filter((x) => x != null && x !== false));
-  ({ sheet: viewSheet, bad: viewBadLink, menu: viewMenu, lobby: viewLobby, ready: viewReady, final: viewFinal, full: viewFull })[view](title, body);
+  Object.assign({ sheet: viewSheet, bad: viewBadLink, menu: viewMenu, lobby: viewLobby, ready: viewReady, final: viewFinal, full: viewFull }, CLOUD_VIEWS)[view](title, body);
   if (view !== D.lastView) {
     D.lastView = view;
     const first = body.querySelector('input, button');
@@ -517,7 +518,8 @@ function renderPanel() {
 }
 $('#panel').addEventListener('click', (e) => {
   if (e.target !== e.currentTarget) return;
-  if (S.view === 'hub' && UI.sheet) { UI.sheet = null; renderPanel(); }
+  if (S.view === 'hub' && UI.cloud) { UI.cloud = null; renderPanel(); }
+  else if (S.view === 'hub' && UI.sheet) { UI.sheet = null; renderPanel(); }
   else if (!D.on && D.menu && !net.q) { D.menu = false; renderPanel(); }
 });
 
@@ -561,10 +563,10 @@ function renderShop() {
   const g = byId(shopFor), w = wal(g.id), shop = $('#shop'); shop.textContent = '';
   const card = el('div', { class: 'card' }, el('h2', null, 'متجر ' + g.name), el('p', { class: 'coinline' }, 'رصيدك في هذه اللعبة: ' + w.coins + ' 🪙'));
   g.skins.forEach((k, i) => {
-    const own = w.own.includes(i), price = k[1];
-    const b = btn(w.use === i ? 'مستخدم ✓' : own ? 'استخدم' : price + ' 🪙', () => {
+    const own = w.own.includes(i), price = Cloud.price(g.id, k[1]), sale = price < k[1];
+    const b = btn(w.use === i ? 'مستخدم ✓' : own ? 'استخدم' : (sale ? '🏷️ ' : '') + price + ' 🪙', () => {
       if (!own) { if (w.coins < price) return; w.coins -= price; w.own.push(i); }
-      w.use = i; saveWallets(); renderShop(); setHUD(false);
+      w.use = i; saveWallets(); Cloud.spend(g.id, own ? 0 : price, i); renderShop(); setHUD(false);
     }, '', { disabled: w.use === i || (!own && w.coins < price) });
     const th = el('canvas', { 'aria-hidden': 'true' });
     const x = sizeCanvas(th, 64, 64); x.fillStyle = '#e3eef3'; x.fillRect(0, 0, 64, 64);
@@ -607,7 +609,7 @@ function stopSeek() { net.q = 0; lobbySend(); D.panelKey = ''; renderPanel(); }
 function seek() {
   if (!clean(D.nick, 14)) { D.err = 'اكتب اسمك أول.'; renderPanel(); return; }
   if (!net.room) { D.err = 'لسا نتصل بالسيرفر، جرّب بعد ثواني.'; renderPanel(); return; }
-  D.nick = clean(D.nick, 14); PREF.nick = D.nick; rawSet('bf-nick', D.nick);
+  D.nick = clean(D.nick, 14); PREF.nick = D.nick; rawSet('bf-nick', D.nick); Cloud.nameChanged(D.nick);
   D.err = ''; net.gm = GAME.id; net.q = Date.now(); net.w = 'r' + genCode() + genCode().slice(0, 3); lobbySend(); D.panelKey = ''; renderPanel(); match();
 }
 setInterval(() => { if (net.room && Date.now() - net.last > 12000) { net.room.leave(); net.room = null; reopen(); } }, 4000);

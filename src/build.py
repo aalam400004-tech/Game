@@ -1,29 +1,51 @@
 #!/usr/bin/env python3
-"""Assemble src/ parts into one self-contained index.html at the repo root (no dependencies). Run: python3 src/build.py [out.html]"""
-import os, sys
+"""Assemble src/ into two self-contained pages at the repo root: index.html (the game hub) and admin.html (the admin panel).
+Also writes firestore.rules (with the admin email filled in). No dependencies. Run: python3 src/build.py
+Test builds: FB_TEST=1 python3 src/build.py <outdir>  (uses a demo Firebase config for the local emulator)."""
+import os, re, sys, json
 here = os.path.dirname(os.path.abspath(__file__))
+root = os.path.dirname(here)
 rd = lambda p: open(os.path.join(here, p), encoding='utf-8').read()
-order = ['js/00-core.js', 'js/g-bottle.js', 'js/g-basket.js', 'js/g-paper.js', 'js/g-puck.js', 'js/g-cans.js',
-         'js/10-net.js', 'js/20-shell.js', 'js/90-boot.js']
-js = '\n'.join(rd(p) for p in order if os.path.exists(os.path.join(here, p)))
-html = f'''<!doctype html>
+out_dir = sys.argv[1] if len(sys.argv) > 1 else root
+
+cfg = rd('firebase-config.js')
+if os.environ.get('FB_TEST'):
+    cfg = "const FB_CONFIG = {apiKey:'demo',projectId:'demo-hub',authDomain:'localhost'};\nconst ADMIN_EMAIL = 'admin@example.com';\n"
+m = re.search(r"ADMIN_EMAIL\s*=\s*'([^']*)'", cfg)
+admin_email = m.group(1) if m else ''
+rules = rd('firestore.rules').replace('__ADMIN_EMAIL__', admin_email or 'nobody@invalid')
+
+def page(title, css, body, scripts, js):
+    tags = ''.join(f'<script>{s}</script>\n' for s in scripts)
+    return f'''<!doctype html>
 <html lang="ar" dir="rtl"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>ساحة الألعاب</title>
+<title>{title}</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lalezar&family=Tajawal:wght@400;500;700&display=swap">
 <style>
-{rd('style.css')}
+{css}
 </style></head><body>
-{rd('body.html')}
-<script>{rd('vendor/peerjs.min.js')}</script>
-<script>{rd('vendor/matter.min.js')}</script>
-<script>
+{body}
+{tags}<script>
 (() => {{
 {js}
 }})();
 </script>
 </body></html>
 '''
-out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(here), 'index.html')  # repo root = the published page
-open(out, 'w', encoding='utf-8').write(html)
-print('wrote', out, len(html), 'bytes; parts:', [p for p in order if os.path.exists(os.path.join(here, p))])
+
+order = ['js/00-core.js', 'js/g-bottle.js', 'js/g-basket.js', 'js/g-paper.js', 'js/g-puck.js', 'js/g-cans.js',
+         'js/10-net.js', 'js/20-shell.js', 'js/30-cloud.js', 'js/90-boot.js']
+parts = [p for p in order if os.path.exists(os.path.join(here, p))]
+game = page('ساحة الألعاب', rd('style.css'), rd('body.html'),
+            [rd('vendor/peerjs.min.js'), rd('vendor/matter.min.js'), rd('vendor/fb.min.js')],
+            cfg + '\n' + '\n'.join(rd(p) for p in parts))
+assert '</script' not in rules.lower()
+admin = page('لوحة الأدمن · ساحة الألعاب', rd('admin/admin.css'),
+             rd('admin/body.html') + f'\n<script type="text/plain" id="rules-src">{rules}</script>',
+             [rd('vendor/fb.min.js')], cfg + '\n' + rd('admin/admin.js'))
+os.makedirs(out_dir, exist_ok=True)
+for name, txt in (('index.html', game), ('admin.html', admin), ('firestore.rules', rules)):
+    open(os.path.join(out_dir, name), 'w', encoding='utf-8').write(txt)
+    print('wrote', name, len(txt), 'bytes')
+print('parts:', parts, '| firebase:', 'ON' if 'FB_CONFIG = null' not in cfg else 'off (no config)', '| admin:', admin_email or '-')

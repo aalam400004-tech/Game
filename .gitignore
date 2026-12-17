@@ -1,0 +1,4 @@
+tools/fb/node_modules/
+tools/fb/*.log
+build/
+tools/fb/firestore.test.rules

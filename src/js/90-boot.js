@@ -16,6 +16,7 @@ if ('ResizeObserver' in window) new ResizeObserver(() => layout()).observe(stage
 let thumbT = 0;
 window.addEventListener('resize', () => { layout(); clearTimeout(thumbT); thumbT = setTimeout(() => { if (S.view === 'hub') drawThumbs(); }, 120); });
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (S.view === 'hub') drawThumbs(); }).catch(() => {});
-if (TEST) window.__hub = { S, D, net, game: () => GAME, wal, myTurn: () => myTurn() };
+if (TEST) window.__hub = { S, D, net, game: () => GAME, wal, myTurn: () => myTurn(), Cloud };
+Cloud.init();
 openLobby();
 requestAnimationFrame(frame);

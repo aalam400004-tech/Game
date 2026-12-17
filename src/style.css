@@ -188,3 +188,29 @@ input { -webkit-user-select: text; user-select: text; }
 .chat-row .btn { min-height: 38px; padding: 0 12px; }
 .chat-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; font-size: .75rem; color: var(--ink-soft); }
 .chat-top button { border: 0; background: none; color: var(--ink-soft); font: 700 .75rem var(--body); text-decoration: underline; cursor: pointer; padding: 4px; }
+
+/* ---------- cloud: profile / inbox / leaderboard / announcement / ban ---------- */
+.cloud { margin: -6px 0 16px; }
+.ann { margin-bottom: 10px; padding: 10px 14px; border-radius: 14px; background: var(--sun); border: 1.5px solid rgba(18, 40, 60, .2); font-weight: 700; }
+.ann p { margin: 0; line-height: 1.6; }
+.ann p + p { margin-top: 4px; }
+.cbar { display: flex; gap: 8px; flex-wrap: wrap; }
+.cb { flex: 1 1 auto; min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1.5px solid rgba(18, 40, 60, .2); background: rgba(255, 255, 255, .8); color: var(--ink); font: 700 .95rem var(--body); cursor: pointer; white-space: nowrap; }
+.cb:active { transform: translateY(1px); }
+.cb:focus-visible { outline: 3px solid var(--water-deep); outline-offset: 2px; }
+.cb i { display: inline-block; min-width: 20px; padding: 0 6px; margin-inline-start: 4px; border-radius: 99px; background: var(--cap); color: #fff; font-style: normal; font-size: .8rem; line-height: 20px; }
+.gpick { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 10px; }
+.gpick .btn { min-height: 38px; padding: 0 12px; font-size: .85rem; }
+.msgs { display: grid; gap: 8px; max-height: 46vh; overflow: auto; margin-bottom: 6px; }
+.msg { padding: 10px 12px; border-radius: 12px; background: #eef5f8; border: 1px solid rgba(18, 40, 60, .1); }
+.msg.new { border-color: var(--water-deep); background: #e4f3fb; }
+.msg p { margin: 0 0 4px; line-height: 1.6; white-space: pre-wrap; -webkit-user-select: text; user-select: text; }
+.msg small { display: block; color: var(--ink-soft); font-size: .75rem; margin-bottom: 6px; }
+.msg .btn { min-height: 40px; }
+.lb { list-style: none; margin: 0; padding: 0; }
+.lb li { display: flex; align-items: center; gap: 10px; padding: 8px 4px; border-top: 1px solid rgba(18, 40, 60, .1); }
+.lb li.me { background: #fff6d6; border-radius: 8px; }
+.lb b { width: 2.2em; text-align: center; }
+.lb span { flex: 1; min-width: 0; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lb i { font-style: normal; font-weight: 700; font-variant-numeric: tabular-nums; }
+.banned { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 20px; background: rgba(10, 25, 40, .75); }

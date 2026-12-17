@@ -1,0 +1,139 @@
+rules_version = '2';
+// قواعد Firestore لساحة الألعاب. تُنسخ كاملة إلى Firebase Console > Firestore > Rules
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function signed() { return request.auth != null; }
+    function me(uid) { return signed() && request.auth.uid == uid; }
+    function isAdmin() {
+      return signed() && request.auth.token.get('email', '') == 'nobody@invalid' && request.auth.token.get('email_verified', false) == true;
+    }
+    function P(p) { return /databases/$(db)/documents/$(p); }
+    function banned() { return exists(/databases/$(db)/documents/bans/$(request.auth.uid)); }
+    function gameOk(g) { return g in ['bottle', 'basket', 'paper', 'puck', 'cans']; }
+    function isInt(v, lo, hi) { return v is int && v >= lo && v <= hi; }
+    function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+
+    // coin multiplier of the running event (config/event: {mult, until})
+    function evMult() {
+      let p = /databases/$(db)/documents/config/event;
+      return exists(p) && get(p).data.until > request.time ? get(p).data.mult : 1;
+    }
+
+    // ---------- config: announcement, event, shop ----------
+    match /config/{d} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // ---------- bans ----------
+    match /bans/{uid} {
+      allow read: if me(uid) || isAdmin();
+      allow write: if isAdmin();
+    }
+
+    // ---------- unique names: one name per player ----------
+    match /names/{k} {
+      allow get: if signed();
+      allow list: if isAdmin();
+      allow create: if signed() && !banned() && k.size() <= 30
+        && request.resource.data.keys().hasOnly(['uid']) && request.resource.data.uid == request.auth.uid
+        && getAfter(/databases/$(db)/documents/players/$(request.auth.uid)).data.nameKey == k;
+      allow delete: if isAdmin() || (signed() && resource.data.uid == request.auth.uid
+        && getAfter(/databases/$(db)/documents/players/$(request.auth.uid)).data.nameKey != k);
+    }
+
+    // ---------- public player profile (leaderboard) ----------
+    function validPlayer(d) {
+      return d.keys().hasOnly(['name', 'nameKey', 'seen', 'plays', 'b_bottle', 'b_basket', 'b_paper', 'b_puck', 'b_cans'])
+        && d.name is string && d.name.size() >= 1 && d.name.size() <= 16
+        && d.nameKey is string && d.nameKey.size() <= 30
+        && isInt(d.plays, 0, 10000000)
+        && isInt(d.get('b_bottle', 0), 0, 100000) && isInt(d.get('b_basket', 0), 0, 100000) && isInt(d.get('b_paper', 0), 0, 100000)
+        && isInt(d.get('b_puck', 0), 0, 100000) && isInt(d.get('b_cans', 0), 0, 100000)
+        && d.seen == request.time
+        && getAfter(/databases/$(db)/documents/names/$(d.nameKey)).data.uid == request.auth.uid;
+    }
+    match /players/{uid} {
+      allow read: if signed();
+      allow create: if me(uid) && !banned() && validPlayer(request.resource.data);
+      allow update: if isAdmin() || (me(uid) && !banned() && validPlayer(request.resource.data)
+        && (request.resource.data.nameKey == resource.data.nameKey
+            || !existsAfter(/databases/$(db)/documents/names/$(resource.data.nameKey))));
+      allow delete: if isAdmin();
+    }
+
+    // ---------- wallets: one per game ----------
+    function validWallet(d) {
+      return d.keys().hasOnly(['coins', 'own', 'use', 'best', 'plays', 'op', 'ref', 'at'])
+        && isInt(d.coins, 0, 100000000) && d.own is list && d.own.size() >= 1 && d.own.size() <= 40
+        && isInt(d.use, 0, 39) && isInt(d.best, 0, 100000) && isInt(d.plays, 0, 10000000)
+        && d.ref is string && d.ref.size() <= 40 && d.at == request.time;
+    }
+    function keep(ks) { return !changed().hasAny(ks); }
+    function playOp(o, n) {
+      let dp = n.plays - o.plays;
+      let m = evMult();
+      return n.op == 'play' && dp >= 1 && dp <= 50
+        && n.coins >= o.coins && n.coins - o.coins <= (dp * 60 + 20) * m
+        && n.best >= o.best && keep(['own', 'use'])
+        && request.time >= o.at + duration.value(dp, 's');
+    }
+    function spendOp(o, n) {
+      return n.op == 'spend' && n.coins <= o.coins && keep(['plays', 'best'])
+        && n.own.hasAll(o.own) && n.own.size() <= o.own.size() + 1
+        && (n.own.size() == o.own.size() || n.coins < o.coins);
+    }
+    function codeOp(o, n, uid, g) {
+      let cp = /databases/$(db)/documents/codes/$(n.ref);
+      let c = get(cp).data;
+      return n.op == 'code' && (c.game == g || c.game == '*') && n.coins == o.coins + c.amount
+        && keep(['plays', 'best', 'own', 'use'])
+        && !exists(/databases/$(db)/documents/codes/$(n.ref)/claims/$(uid))
+        && existsAfter(/databases/$(db)/documents/codes/$(n.ref)/claims/$(uid));
+    }
+    function giftOp(o, n, uid, g) {
+      let mp = /databases/$(db)/documents/inbox/$(uid)/msgs/$(n.ref);
+      let m = get(mp).data;
+      return n.op == 'gift' && m.claimed == false && getAfter(mp).data.claimed == true
+        && m.coins > 0 && (m.game == g || m.game == '*') && n.coins == o.coins + m.coins
+        && keep(['plays', 'best', 'own', 'use']);
+    }
+    match /wallets/{uid}/games/{g} {
+      allow read: if me(uid) || isAdmin();
+      allow create: if isAdmin() || (me(uid) && !banned() && gameOk(g) && validWallet(request.resource.data)
+        && request.resource.data.op == 'new' && request.resource.data.coins <= 5000);
+      allow update: if isAdmin() || (me(uid) && !banned() && validWallet(request.resource.data)
+        && (playOp(resource.data, request.resource.data) || spendOp(resource.data, request.resource.data)
+            || codeOp(resource.data, request.resource.data, uid, g) || giftOp(resource.data, request.resource.data, uid, g)));
+      allow delete: if isAdmin();
+    }
+
+    // ---------- coin codes ----------
+    match /codes/{code} {
+      allow get: if signed();
+      allow list, create, delete: if isAdmin();
+      allow update: if isAdmin() || (signed() && !banned()
+        && changed().hasOnly(['uses']) && request.resource.data.uses == resource.data.uses + 1
+        && request.resource.data.uses <= resource.data.max && resource.data.active == true
+        && (resource.data.until == null || request.time < resource.data.until)
+        && !exists(/databases/$(db)/documents/codes/$(code)/claims/$(request.auth.uid))
+        && existsAfter(/databases/$(db)/documents/codes/$(code)/claims/$(request.auth.uid)));
+      match /claims/{uid} {
+        allow read: if me(uid) || isAdmin();
+        allow create: if me(uid) && !banned()
+          && request.resource.data.keys().hasOnly(['at', 'game']) && request.resource.data.at == request.time
+          && getAfter(/databases/$(db)/documents/codes/$(code)).data.uses == get(/databases/$(db)/documents/codes/$(code)).data.uses + 1;
+        allow delete: if isAdmin();
+      }
+    }
+
+    // ---------- personal messages from the admin (optionally with coins) ----------
+    match /inbox/{uid}/msgs/{id} {
+      allow read: if me(uid) || isAdmin();
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin() || (me(uid) && changed().hasOnly(['read', 'claimed'])
+        && request.resource.data.read == true
+        && (request.resource.data.claimed == resource.data.claimed || (resource.data.claimed == false && request.resource.data.claimed == true)));
+    }
+  }
+}

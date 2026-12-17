@@ -99,3 +99,13 @@ thumb(ctx,w,h)  skinThumb(ctx,w,h,skin)
 ## كيف تسلّم
 - ملف `index.html` النهائي (من `python3 src/build.py`) + شرح قصير بالعربي لما جُرِّب وما لم يُجرَّب.
 - أخبره عند كل لعبة تكتمل. هو يرفع من الآيباد فاجعل الملف واحداً دائماً.
+
+## المرحلة 2: الحالة (17 ديسمبر 2026)
+مكتوبة ومُختبرة على محاكي Firebase المحلي فقط. لم تُجرَّب على مشروع Firebase حقيقي (المستخدم لم ينشئه بعد).
+- `src/firebase-config.js`: `FB_CONFIG` (null = الموقع يشتغل محلياً كما كان) و`ADMIN_EMAIL`.
+- `src/firestore.rules`: القواعد (قالب، `__ADMIN_EMAIL__` يُستبدل وقت البناء). `build.py` يكتب `firestore.rules` في الجذر ويضمّنها في صفحة الأدمن (زر نسخ).
+- `src/js/30-cloud.js`: دخول مجهول، محافظ لكل لعبة (زيادات increment مع `op`: play/spend/code/gift)، أسماء فريدة (`names/{key}`، المكرر يأخذ رقماً)، الرسائل والهدايا، الأكواد، المتصدرين، الإعلان، الفعالية (×العملات)، تخفيضات المتجر، شاشة الحظر.
+- `src/admin/`: صفحة `admin.html` (دخول Google): إحصائيات، لاعبين (حظر، رسالة+عملات، تعديل عملات، تصفير المتصدرين)، أكواد، إعلان وفعاليات، متجر، نسخ القواعد.
+- `src/vendor/fb.min.js`: Firebase (auth + firestore/lite) مضمّن. يُعاد بناؤه بـ `cd tools/fb && npm i && node bundle.mjs`.
+- الاختبارات (`tools/fb`): `npm test` = 48 اختبار قواعد على المحاكي. `e2e.test.cjs` = اختبار المتصفح للصفحتين (انظر أول الملف لطريقة التشغيل). firebase-tools@14 لأن Java في البيئة 21.
+- الخطوة التالية: المستخدم ينشئ مشروع Firebase، يفعّل Anonymous وGoogle في Authentication، يضيف `aalam400004-tech.github.io` في Authorized domains، ينشئ Firestore، يلصق القواعد، ويعطينا `firebaseConfig` وإيميل الأدمن.
