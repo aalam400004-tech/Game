@@ -23,6 +23,9 @@ class PaperBroker:
     def price(self, symbol):
         return float(self.ex.fetch_ticker(symbol)["last"])
 
+    def min_cost(self, symbol):
+        return self.cfg.min_order_usd
+
     def equity(self, positions):
         return self.s["cash"] + sum(p["qty"] * self.price(sym) for sym, p in positions.items())
 
@@ -59,12 +62,18 @@ class LiveBroker:
             total += p["qty"] * self.price(sym)
         return total
 
+    def min_cost(self, symbol):
+        lim = self.ex.market(symbol).get("limits", {}) or {}
+        mc = (lim.get("cost") or {}).get("min") or 0
+        ma = (lim.get("amount") or {}).get("min") or 0
+        return max(float(mc), float(ma) * self.price(symbol))
+
     def free_cash(self):
         return float(self.ex.fetch_balance()["free"].get(self.quote, 0) or 0)
 
     def buy(self, symbol, qty, stop):
         px = self.price(symbol)
-        qty = min(qty, self.free_cash() * 0.99 / px)
+        qty = min(qty, self.free_cash() * 0.995 / px)
         qty = float(self.ex.amount_to_precision(symbol, qty))
         m = self.ex.market(symbol)
         min_amt = (m.get("limits", {}).get("amount", {}) or {}).get("min") or 0

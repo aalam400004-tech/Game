@@ -71,9 +71,9 @@ def backtest(df, cfg, start=1000.0):
         elif bar["entry"] and not halted and 1 - eq / day_start < cfg.max_daily_loss:
             entry = nxt["open"]
             stop = entry - cfg.stop_atr * bar["atr"]
-            qty = position_size(eq, entry, stop, cfg)
+            qty, _ = position_size(eq, entry, stop, cfg)
             qty = min(qty, cash / (entry * (1 + cfg.fee)))
-            if qty > 0:
+            if qty > 0 and qty * entry >= cfg.min_order_usd:
                 cash -= qty * entry * (1 + cfg.fee)
                 pos = {"qty": qty, "entry": entry, "stop": stop, "init": stop,
                        "tp": entry + cfg.take_profit_atr * bar["atr"]}

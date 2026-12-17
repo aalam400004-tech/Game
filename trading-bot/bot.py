@@ -100,17 +100,22 @@ def run():
                 if not ok:
                     log.warning(why)
                     continue
-                entry = broker.price(sym)
-                stop = entry - cfg.stop_atr * bar["atr"]
-                tp = entry + cfg.take_profit_atr * bar["atr"]
-                qty = position_size(equity, entry, stop, cfg)
-                if qty <= 0:
+                try:
+                    entry = broker.price(sym)
+                    stop = entry - cfg.stop_atr * bar["atr"]
+                    tp = entry + cfg.take_profit_atr * bar["atr"]
+                    qty, why = position_size(equity, entry, stop, cfg, broker.min_cost(sym))
+                    if qty <= 0:
+                        log.info("%s: إشارة شراء بس %s", sym, why)
+                        continue
+                    qty, fill, stop_id = broker.buy(sym, qty, stop)
+                except Exception as e:  # noqa: BLE001
+                    log.warning("%s: ما قدرت أفتح الصفقة: %s", sym, e)
                     continue
-                qty, fill, stop_id = broker.buy(sym, qty, stop)
                 pos[sym] = {"qty": qty, "entry": fill, "stop": stop, "initial_stop": stop, "tp": tp,
                             "stop_id": stop_id, "opened": datetime.now(timezone.utc).isoformat()}
-                log.info("شراء %s | كمية %.6f @ %.4f | وقف %.4f | هدف %.4f | مخاطرة ≈ %.2f",
-                         sym, qty, fill, stop, tp, qty * (fill - stop))
+                log.info("شراء %s | كمية %.6f @ %.4f | وقف %.4f | هدف %.4f | مخاطرة ≈ %.2f$ (%.1f%%)",
+                         sym, qty, fill, stop, tp, qty * (fill - stop), 100 * qty * (fill - stop) / equity)
 
             save_state(state)
             log.info("الرصيد: %.2f | صفقات مفتوحة: %d", broker.equity(pos), len(pos))
