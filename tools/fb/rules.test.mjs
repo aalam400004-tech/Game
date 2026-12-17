@@ -2,7 +2,7 @@
 import { initializeApp, deleteApp, setLogLevel } from 'firebase/app';
 setLogLevel('silent');
 import { getAuth, connectAuthEmulator, signInAnonymously, signInWithCredential, GoogleAuthProvider } from 'firebase/auth';
-import { getFirestore, connectFirestoreEmulator, doc, getDoc, setDoc, updateDoc, writeBatch, increment, arrayUnion, serverTimestamp, Timestamp, collection, getDocs, query, orderBy, limit } from 'firebase/firestore/lite';
+import { getFirestore, connectFirestoreEmulator, doc, getDoc, setDoc, updateDoc, writeBatch, increment, arrayUnion, serverTimestamp, Timestamp, collection, getDocs, query, orderBy, limit, where } from 'firebase/firestore/lite';
 
 let n = 0, fails = 0;
 async function client(kind) {
@@ -94,6 +94,40 @@ await ok('admin event x2', setDoc(doc(A.db, 'config', 'event'), { mult: 2, until
 await sleep(1100);
 await ok('play 1 throw +150 during x2', play(p1, p1.uid, 1, 150, 40));
 await no('player writes config', setDoc(doc(p1.db, 'config', 'event'), { mult: 5 }));
+
+console.log('gifts between players');
+// p1 (bottle 1500, own [0,2]) gifts skins to p2 (bottle 250, own [0])
+const send = (c, to, item, price, pay, ref, opt) => { const r = ref || doc(collection(c.db, 'pgifts')), b = writeBatch(c.db);
+  b.set(r, Object.assign({ from: c.uid, fromName: 'x', to, game: 'bottle', item, price, at: serverTimestamp(), claimed: false }, opt || {}));
+  if (pay !== null) b.update(W(c.db, c.uid, 'bottle'), { coins: increment(-pay), op: 'pgsend', ref: r.id, at: serverTimestamp() });
+  return b.commit().then(() => r.id); };
+await no('gift without paying', send(p1, p2.uid, 3, 200, null));
+await no('gift paying less than its price', send(p1, p2.uid, 3, 200, 50));
+await no('gift to myself', send(p1, p1.uid, 3, 200, 200));
+await no('gift item 0 (free skin)', send(p1, p2.uid, 0, 200, 200));
+await no('gift more than I have', send(p1, p2.uid, 3, 900000, 900000));
+await no('gift as someone else', send(p1, p2.uid, 3, 200, 200, null, { from: p2.uid }));
+let g1, g2; await ok('p1 gifts skin 3 (200)', send(p1, p2.uid, 3, 200, 200).then((id) => { g1 = id; }));
+await ok('p1 gifts skin 3 again (200)', send(p1, p2.uid, 3, 200, 200).then((id) => { g2 = id; }));
+await no('p1 reuses a gift id', send(p1, p2.uid, 3, 200, 200, doc(p1.db, 'pgifts', g1)));
+await ok('p2 lists own unclaimed gifts', getDocs(query(collection(p2.db, 'pgifts'), where('to', '==', p2.uid), where('claimed', '==', false))).then((s) => { if (s.size !== 2) throw new Error('size ' + s.size); }));
+await no('p1 lists all gifts', getDocs(collection(p1.db, 'pgifts')));
+const take = (c, id, patch) => { const b = writeBatch(c.db);
+  b.update(doc(c.db, 'pgifts', id), { claimed: true });
+  b.update(W(c.db, c.uid, 'bottle'), Object.assign({ op: 'pgift', ref: id, at: serverTimestamp() }, patch)); return b.commit(); };
+await no('p1 claims p2 gift', take(p1, g1, { own: arrayUnion(3) }));
+await no('p2 takes skin + coins', take(p2, g1, { own: arrayUnion(3), coins: increment(200) }));
+await no('p2 takes another skin', take(p2, g1, { own: arrayUnion(5) }));
+await no('p2 takes coins for a skin not owned', take(p2, g1, { coins: increment(200) }));
+await ok('p2 claims skin 3', take(p2, g1, { own: arrayUnion(3) }));
+await no('p2 claims it twice', take(p2, g1, { own: arrayUnion(3) }));
+await no('p2 takes too many coins for the duplicate', take(p2, g2, { coins: increment(999) }));
+await ok('p2 gets 200 coins for the duplicate', take(p2, g2, { coins: increment(200) }));
+{ const a = (await getDoc(W(p1.db, p1.uid, 'bottle'))).data(), b = (await getDoc(W(p2.db, p2.uid, 'bottle'))).data();
+  const good = a.coins === 1100 && b.coins === 450 && b.own.includes(3);
+  console.log('   p1 =', a.coins, ' p2 =', b.coins, b.own, good ? '(right)' : '(WRONG)'); if (!good) fails++; }
+await sleep(1100);
+await ok('p1 plays after gifting', play(p1, p1.uid, 1, 10, 40));
 
 console.log('bans');
 await ok('admin bans p1', setDoc(doc(A.db, 'bans', p1.uid), { reason: 'غش', at: serverTimestamp() }));

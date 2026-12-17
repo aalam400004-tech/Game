@@ -108,7 +108,7 @@ const Cloud = {
     if (me.exists()) this.useName(me.data().name);
     else await this.setName(clean(PREF.nick, 14) || ('لاعب' + Math.floor(1000 + Math.random() * 9000)));
     this.ready = true;
-    refreshAll(); this.loadInbox(); this.flushAll();
+    refreshAll(); this.loadInbox(); this.loadGifts(); this.flushAll();
   },
   /* older admin pages shared this sign-in: the admin's Google account must not play as a player.
      Free its name and profile (the admin may delete them), sign out, and continue as an anonymous player. */
@@ -134,6 +134,7 @@ const Cloud = {
         F.getDoc(F.doc(db, 'config', 'announce')), F.getDoc(F.doc(db, 'config', 'event')), F.getDoc(F.doc(db, 'bans', this.uid))]);
       this.ann = ann.exists() ? ann.data() : null; this.ev = ev.exists() ? ev.data() : null;
       if (ban.exists()) { this.banned = ban.data(); renderCloud(); return; }
+      this.loadGifts();
       const top = h.docs[0];
       if (top && !this.inbox.some((m) => m.id === top.id)) await this.loadInbox();
       else renderCloud();
@@ -144,7 +145,7 @@ const Cloud = {
   },
 
   /* ---------- names: unique, a taken name gets a number (سلطان2) ---------- */
-  useName(n) { this.name = n; PREF.nick = n; D.nick = n; rawSet('bf-nick', n); renderCloud(); },
+  useName(n) { this.name = n; PREF.nick = n; D.nick = n; rawSet('bf-nick', n); renderCloud(); lobbySend(); },
   async setName(want) {
     want = clean(want, 14); const base = nameKey(want);
     if (!base || !this.uid) return { err: 'اكتب اسم صحيح.' };
@@ -214,6 +215,42 @@ const Cloud = {
     const F = this.F();
     for (const m of this.inbox) if (!m.read && !(m.coins > 0)) { m.read = true; F.updateDoc(F.doc(this.db, 'inbox', this.uid, 'msgs', m.id), { read: true }).catch(() => {}); }
     renderCloud();
+  },
+  /* ---------- gifts between players (pgifts): the sender pays, the receiver claims on arrival ---------- */
+  async sendGift(to, gid, item, price) {
+    if (!this.ready || this.banned) return 'الهدايا تحتاج اتصال بالسحابة.';
+    const w = wal(gid), p = this.pd(gid);
+    if (w.coins < price) return 'رصيدك ما يكفي.';
+    if (w.coins - p.earn < price) return 'جزء من عملاتك ما وصل السحابة للحين. العب كم رمية وجرّب بعد دقيقة.';
+    const F = this.F(), db = this.db, ref = F.doc(F.collection(db, 'pgifts')), b = F.writeBatch(db);
+    b.set(ref, { from: this.uid, fromName: clean(this.name, 16) || 'لاعب', to, game: gid, item, price, at: F.serverTimestamp(), claimed: false });
+    b.update(F.doc(db, 'wallets', this.uid, 'games', gid), { coins: F.increment(-price), op: 'pgsend', ref: ref.id, at: F.serverTimestamp() });
+    try { await this.run(() => b.commit()); this.lastAt = Date.now(); }
+    catch (e) { this.reloadWallet(gid); return 'ما انرسلت الهدية، جرّب مرة ثانية.'; }
+    w.coins -= price; saveWallets(); refreshAll();
+    return null;
+  },
+  async loadGifts() {
+    if (!this.ready || this.banned || this.giftBusy) return;
+    this.giftBusy = true;
+    const F = this.F(), db = this.db;
+    try {
+      const s = await F.getDocs(F.query(F.collection(db, 'pgifts'), F.where('to', '==', this.uid), F.where('claimed', '==', false), F.limit(10)));
+      for (const d of s.docs) await this.claimGift(d.id, d.data());
+    } catch (e) {}
+    this.giftBusy = false;
+  },
+  async claimGift(id, m) {
+    if (!byId(m.game) || !Number.isInteger(m.item) || !Number.isInteger(m.price)) return;
+    const F = this.F(), db = this.db, g = byId(m.game), w = wal(m.game), has = w.own.includes(m.item), b = F.writeBatch(db);
+    b.update(F.doc(db, 'pgifts', id), { claimed: true });
+    b.update(F.doc(db, 'wallets', this.uid, 'games', m.game), Object.assign(has ? { coins: F.increment(m.price) } : { own: F.arrayUnion(m.item) }, { op: 'pgift', ref: id, at: F.serverTimestamp() }));
+    try { await this.run(() => b.commit()); this.lastAt = Date.now(); } catch (e) { return this.reloadWallet(m.game); }
+    if (has) w.coins += m.price; else w.own.push(m.item);
+    saveWallets(); refreshAll(); sfx.win();
+    const from = clean(m.fromName, 16) || 'لاعب', sk = g.skins[m.item];
+    notice(has ? '🎁 ' + from + ' أهداك سكن عندك، فأخذت ' + m.price + ' 🪙 في ' + g.name
+      : '🎁 ' + from + ' أهداك «' + (sk ? sk[0] : 'سكن') + '» في ' + g.name + '! تلقاه في المتجر');
   },
   async loadLb(gid) {
     const F = this.F(); this.lbBusy = true;

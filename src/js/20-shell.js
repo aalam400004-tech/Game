@@ -59,7 +59,7 @@ function showHub() {
   S.view = 'hub'; GAME = null; FX.clear(); D.menu = false; UI.sheet = null; UI.cloud = null;
   playEl.hidden = true; hubEl.hidden = false; $('#shop').hidden = true;
   try { history.replaceState(null, '', location.pathname); } catch (e) {}
-  renderHub(); renderPanel();
+  renderHub(); renderPanel(); lobbySend();
 }
 function openGame(id, duel) {
   const g = byId(id); if (!g) return;
@@ -71,7 +71,7 @@ function openGame(id, duel) {
   g.st = null; layout(true);
   setHUD(false); syncButtons(); renderDuelHud();
   if (duel) { D.kind = ''; D.menu = true; D.err = ''; D.full = false; }
-  renderPanel();
+  renderPanel(); lobbySend();
 }
 
 /* ---------- layout ---------- */
@@ -109,10 +109,11 @@ function finish(res) {
   if (S.bot) return botFinish(res);
   S.mode = 'result'; S.resultT = 2.1;
   const duel = D.on && D.phase === 'play', w = wal(GAME.id);
+  let got = 0;
   if (res.ok) {
     const mult = 1 + Math.min(4, Math.floor(S.streak / 3)), pts = clamp(Math.round(res.base * mult), 0, 60);
     const cm = host.coinMult ? host.coinMult() : 1;
-    S.streak++; w.coins += pts * cm; Cloud.earn(GAME.id, pts * cm);
+    S.streak++; got = pts; w.coins += pts * cm; Cloud.earn(GAME.id, pts * cm);
     if (duel) D.h = D.h.concat([pts]);
     else { S.score += pts; if (S.score > w.best) w.best = S.score; }
     const tail = duel ? '  ·  ' + roundTag(D.h.length) : (S.streak > 1 ? '  ·  ' + S.streak + ' متتالية' : '');
@@ -124,6 +125,7 @@ function finish(res) {
     toast(res.title, (res.sub || '') + (duel ? '  ·  ' + roundTag(D.h.length) : ''), false);
   }
   saveWallets(); setHUD(res.ok && !duel);
+  Prog.throwEv({ g: GAME.id, ok: !!res.ok, pts: got, streak: S.streak, base: res.base, duel, score: S.score });
   if (duel) { pushPresence(); evaluate(); }
 }
 function aimOf(d) {
@@ -250,6 +252,8 @@ $('#b-back').addEventListener('click', () => {
 $('#b-shop').addEventListener('click', () => openShop());
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
+  if (!$('#ask').hidden) { People.decline(); return; }
+  if (!$('#people').hidden) { closePeople(); return; }
   if (!$('#shop').hidden) { $('#shop').hidden = true; return; }
   if (UI.sheet) { UI.sheet = null; renderPanel(); return; }
   if (D.menu && !D.on) { D.menu = false; renderPanel(); }
@@ -373,6 +377,7 @@ function onPhase(ph, prev) {
     const a = sum(D.h), b = sum(oppH());
     if (a > b) { sfx.win(); FX.confetti(View.LW / 2, View.LH * 0.4); { const bonus = (D.bot ? BOT_LV[D.bot].bonus : WIN_BONUS) * Cloud.mult(); wal(GAME.id).coins += bonus; Cloud.earn(GAME.id, bonus); } saveWallets(); setHUD(false); }
     else if (a < b) sfx.fail();
+    Prog.duelEv({ g: GAME.id, win: a > b, bot: D.bot, sudden: D.h.length > ROUNDS });
     setTimeout(() => { if (D.on && D.phase === 'final') { D.panelKey = ''; renderPanel(); } }, 1600);
   }
   syncButtons();
@@ -395,18 +400,19 @@ function enterDuel(nr, code) {
     if (!D.on) return;
     leaveDuel(); D.menu = true; D.err = 'انقطع الاتصال بالتحدي.'; renderPanel();
   });
-  pushPresence(); evaluate(); syncButtons();
+  pushPresence(); evaluate(); syncButtons(); lobbySend();
 }
 function leaveDuel() {
   if (S.bot) { botEnd(); S.mode = 'ready'; }
   D.bot = null; BOT.room = null;
   if (D.unsub) { D.unsub(); D.unsub = null; }
   if (D.nr) { const nr = D.nr; D.nr = null; nr.leave().catch(() => {}); }
-  chatReset(); D.lastG = null; D.turnAt = 0; sendUntil = 0; D.on = false; D.menu = false; D.full = false; D.busy = false; D.phase = 'off'; D.code = '';
+  D.lastCode = D.code; chatReset(); D.lastG = null; D.turnAt = 0; sendUntil = 0; D.on = false; D.menu = false; D.full = false; D.busy = false; D.phase = 'off'; D.code = '';
   D.m = 1; D.rd = false; D.h = []; D.opp = null; D.oppId = null; D.oppSeen = 0; D.leaveArm = 0; W.cur = null;
   S.streak = 0; if (GAME && GAME.clear) GAME.clear();
   if (GAME && S.mode === 'ready') GAME.reset();
-  setHUD(false); renderDuelHud(); renderPanel(); syncButtons();
+  if (People.pend && People.pend.code === D.lastCode) People.pend = null;
+  setHUD(false); renderDuelHud(); renderPanel(); syncButtons(); lobbySend();
 }
 function joinFromInput() {
   const c = clean(D.draftCode, 8).toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -478,7 +484,8 @@ function viewChoose(title, body) {
   }
   body.append(
     el('label', { for: 'nick' }, 'اسمك'), nickInput(null),
-    btn('🎲 شخص عشوائي', () => { D.kind = 'random'; D.err = ''; D.panelKey = ''; renderPanel(); }, 'primary wide'),
+    btn('👥 تحدّى أحد من المتصلين الآن', () => { D.nick = clean(D.nick, 14); if (D.nick) { PREF.nick = D.nick; rawSet('bf-nick', D.nick); Cloud.nameChanged(D.nick); } D.menu = false; renderPanel(); openPeople(); }, 'primary wide', { disabled: !D.room }),
+    btn('🎲 شخص عشوائي', () => { D.kind = 'random'; D.err = ''; D.panelKey = ''; renderPanel(); }, 'wide'),
     btn('🔒 جلسة خاصة مع صديق', () => { D.kind = 'private'; D.err = ''; D.panelKey = ''; renderPanel(); }, 'wide', { disabled: !D.room }),
     D.err ? el('p', { class: 'err', role: 'alert' }, D.err) : null,
     note ? el('p', { class: 'err', role: 'alert' }, note) : null,
@@ -505,6 +512,13 @@ function viewMenu(title, body) {
 function viewLobby(title, body) {
   title.textContent = 'بانتظار صديقك';
   const copy = btn('نسخ الدعوة', () => copyInvite(copy), 'primary');
+  const pd = People.pend && People.pend.code === D.code ? People.pend : null;
+  if (pd) {
+    title.textContent = 'بانتظار ' + pd.n + '…';
+    body.append(el('p', { class: 'lead' }, '📨 أرسلنا الدعوة لـ ' + pd.n + ' في ' + GAME.name + '. أول ما يقبل يبدأ التحدي.'),
+      el('div', { class: 'acts' }, btn('إلغاء الدعوة', () => { People.pend = null; leaveDuel(); })));
+    return;
+  }
   body.append(
     el('p', { class: 'lead' }, 'اضغط «نسخ الدعوة» وأرسل الرابط لصديقك، وبيدخل على طول. أو عطه الكود:'),
     el('div', { class: 'code' }, D.code.toUpperCase()),
@@ -557,7 +571,7 @@ function renderPanel() {
   if (view !== D.lastView) {
     D.lastView = view;
     const first = body.querySelector('input, button');
-    if (first && first.focus) setTimeout(() => first.focus(), 0);
+    if (first && first.focus) setTimeout(() => first.focus({ preventScroll: true }), 0);
   }
 }
 $('#panel').addEventListener('click', (e) => {
@@ -611,13 +625,15 @@ function renderShop() {
     const b = btn(w.use === i ? 'مستخدم ✓' : own ? 'استخدم' : (sale ? '🏷️ ' : '') + price + ' 🪙', () => {
       if (!own) { if (w.coins < price) return; w.coins -= price; w.own.push(i); }
       w.use = i; saveWallets(); Cloud.spend(g.id, own ? 0 : price, i); renderShop(); setHUD(false);
+      if (!own) Prog.count('buy', g.id);
     }, '', { disabled: w.use === i || (!own && w.coins < price) });
     const th = el('canvas', { 'aria-hidden': 'true' });
     const x = sizeCanvas(th, 64, 64); x.fillStyle = '#e3eef3'; x.fillRect(0, 0, 64, 64);
     try { g.skinThumb(x, 64, 64, k); } catch (e) {}
     card.append(el('div', { class: 'shop-item' }, th, el('span', null, k[0]), b));
   });
-  card.append(btn('إغلاق', () => { shop.hidden = true; if (S.view === 'hub') renderHub(); }, 'wide'));
+  card.append(btn('🎁 أهدِ سكن لصديق متصل', () => { shop.hidden = true; openPeople('gift', g.id); }, 'wide'),
+    btn('إغلاق', () => { shop.hidden = true; if (S.view === 'hub') renderHub(); }, 'wide'));
   shop.append(card);
 }
 $('#shop').addEventListener('click', (e) => { if (e.target === e.currentTarget) { e.currentTarget.hidden = true; if (S.view === 'hub') renderHub(); } });
@@ -625,20 +641,20 @@ $('#shop').addEventListener('click', (e) => { if (e.target === e.currentTarget) 
 /* ---------- online badge + random match (filtered by game) ---------- */
 const net = { room: null, q: 0, w: '', gm: '', last: 0, found: false };
 const setBadge = (t) => { $('#badge').lastChild.textContent = t; };
-const lobbySend = () => { if (net.room) net.room.presence({ q: net.q, w: net.w, gm: net.gm }); };
+const lobbySend = () => { if (net.room) net.room.presence(Object.assign({ q: net.q, w: net.w, gm: net.gm }, People.me())); };
 const reopen = () => { setBadge('جارٍ الاتصال…'); setTimeout(openLobby, 1000 + Math.random() * 3000); };
 function openLobby() {
   if (!NET) return setBadge('غير متصل');
   joinRoom('lobby-v2').then((room) => {
     net.room = room; net.last = Date.now();
-    room.onPeers(() => { net.last = Date.now(); match(); }, () => { net.room = null; reopen(); });
+    room.onPeers(() => { net.last = Date.now(); match(); People.scan(); }, () => { net.room = null; reopen(); if (!$('#people').hidden) renderPeople(); });
     lobbySend();
   }, reopen);
 }
 function match() {
   if (!net.room) return;
   const list = net.room.peers();
-  setBadge('المتواجدين الآن: ' + list.length);
+  setBadge('👥 المتواجدين الآن: ' + list.length);
   if (!net.q || net.found) return;
   const queue = list.filter((p) => p.presence && p.presence.q > 0 && p.presence.gm === net.gm)
     .sort((a, b) => a.presence.q - b.presence.q || (a.peer < b.peer ? -1 : 1));
