@@ -16,7 +16,7 @@ if ('ResizeObserver' in window) new ResizeObserver(() => layout()).observe(stage
 let thumbT = 0;
 window.addEventListener('resize', () => { layout(); clearTimeout(thumbT); thumbT = setTimeout(() => { if (S.view === 'hub') drawThumbs(); }, 120); });
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (S.view === 'hub') drawThumbs(); }).catch(() => {});
-if (TEST) window.__hub = { S, D, net, game: () => GAME, wal, myTurn: () => myTurn(), Cloud };
+if (TEST) { window.__hub = { S, D, net, game: () => GAME, wal, myTurn: () => myTurn(), Cloud }; window.__view = View; window.__fx = FX; }
 Cloud.init();
 if (SITE.yt && /^https:\/\/(www\.|m\.)?youtube\.com\//.test(SITE.yt)) { const a = $('#yt'); a.href = SITE.yt; a.hidden = false; }
 openLobby();

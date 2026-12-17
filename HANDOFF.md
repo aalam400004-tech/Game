@@ -114,3 +114,8 @@ thumb(ctx,w,h)  skinThumb(ctx,w,h,skin)
 - الشعار نصي (CSS) في `body.html` (`.logo`). الألوان نفس ألوان الألعاب (كحلي/أصفر/أحمر/أزرق).
 - `src/site-config.js`: الاسم ورابط القناة `SITE.yt` (فاضي = زر اليوتيوب مخفي).
 - `brand/`: أيقونات وصورة المشاركة og.png، تُولَّد بـ `FB_OFF=1 python3 src/build.py build/off && node tools/brand/render.cjs`.
+
+## فيديو تسويقي (شورت 30 ثانية، 1080×1920)
+- `tools/promo/`: `capture.cjs` يسجّل لقطات لعب حقيقية (وقت ثابت + عشوائية مزروعة + بحث عن رمية ناجحة)، `video.html` يرسم المشاهد الكرتونية (زيزو البرتقالي، صاحبه الأزرق، تميمة ٤٠٤)، `render.cjs` يطلع اللقطات، `audio.py` يركّب موسيقى ومؤثرات مولّدة + صوت الراوي، `timeline.json` التوقيت.
+- الصوت: ElevenLabs (الخطة المجانية: الأصوات الأساسية فقط، صوت Liam بنموذج eleven_v3). المفتاح محفوظ في بيئة «Game» (الوكيل يحقنه، `xi-api-key: proxy-injected`).
+- البناء: `FB_OFF=1 python3 src/build.py build/off && node tools/promo/capture.cjs && node tools/promo/render.cjs && python3 tools/promo/audio.py <vo dir> build/promo/mix.wav` ثم ffmpeg.
