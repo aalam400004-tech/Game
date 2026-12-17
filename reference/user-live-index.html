@@ -1,0 +1,1288 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>تقليب القارورة</title>
+<meta name="claude:search" content="لعبة تقليب قارورة الماء (Water Bottle Flip) تعمل في المتصفح. تسحب للأسفل واليسار ثم تفلت لتدور القارورة في الهواء وتحاول أن تهبط واقفة على الطاولة. فيزياء حقيقية، نقاط ومتتالية وأفضل نتيجة، ومنطقة صفراء للمكافأة، وتلميح لمسار الرمية. تعمل باللمس والفأرة. فيه وضع تحدّي صديق مباشر بكود غرفة: كل لاعب يرمي خمس مرات في نفس الوقت وتظهر نقاط الخصم لحظياً، ثم يُعلن الفائز.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lalezar&family=Tajawal:wght@400;500;700&display=swap">
+<style>
+:root {
+  /* Layout: full-bleed side view (tiled wall, navy desk, bottle) with a floating HUD on top. */
+  --wall-top: #c4dce6;
+  --wall-bot: #ecf4f7;
+  --ink: #12283c;
+  --ink-soft: #456079;
+  --desk: #27476a;
+  --desk-edge: #7399bd;
+  --desk-dark: #1a3351;
+  --floor: #a8bcc7;
+  --water: #3cbcf2;
+  --water-deep: #1a82c6;
+  --sun: #ffc93c;
+  --cap: #ff5a47;
+  --ok: #0e8a58;
+  --bad: #c2432f;
+  --card: #fcfeff;
+  --display: "Lalezar", "Tajawal", system-ui, sans-serif;
+  --body: "Tajawal", system-ui, "Segoe UI", Tahoma, sans-serif;
+}
+html, body { height: 100%; }
+body {
+  background: var(--wall-bot);
+  color: var(--ink);
+  font-family: var(--body);
+  overflow: hidden;
+  overscroll-behavior: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+#app { position: relative; width: 100%; height: 100%; }
+#stage { position: absolute; inset: 0; }
+#c { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+#c:active { cursor: grabbing; }
+
+.hud {
+  position: absolute; top: 12px; left: 0; right: 0;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; justify-content: space-between; align-items: flex-start; gap: 12px;
+  pointer-events: none;
+}
+.brand { min-width: 0; }
+.brand h1 { margin: 0; font: 400 1.6rem/1.05 var(--display); }
+.brand p { margin: 3px 0 0; font-size: .7rem; color: var(--ink-soft); letter-spacing: .16em; text-transform: uppercase; direction: ltr; text-align: right; }
+.stats { display: flex; gap: 8px; }
+.stat {
+  min-width: 0; padding: 6px 14px 7px; border-radius: 12px;
+  background: rgba(255, 255, 255, .64); border: 1px solid rgba(18, 40, 60, .12);
+}
+.stat b { display: block; font: 400 1.75rem/1.05 var(--display); font-variant-numeric: tabular-nums; }
+.stat span { display: block; font-size: .72rem; color: var(--ink-soft); }
+.stat.main { background: var(--ink); border-color: var(--ink); }
+.stat.main b { color: var(--sun); }
+.stat.main span { color: #b8cadb; }
+.bump { animation: bump .45s ease; }
+@keyframes bump { 30% { transform: scale(1.14); } }
+@media (max-width: 560px) {
+  .hud { flex-direction: column; gap: 8px; }
+  .stats { width: 100%; }
+  .stat { flex: 1; }
+}
+
+#toast {
+  position: absolute; left: 0; right: 0; top: 24%;
+  text-align: center; pointer-events: none; opacity: 0;
+  padding: 0 16px;
+}
+#toast .big { font: 400 clamp(2rem, 8vw, 3.6rem)/1.1 var(--display); color: var(--ink); text-wrap: balance; }
+#toast .sub { margin-top: 4px; font: 700 1.05rem var(--body); color: var(--ink-soft); }
+#toast.good .big { color: var(--ok); }
+#toast.show { animation: pop 1.9s ease both; }
+@keyframes pop {
+  0% { opacity: 0; transform: scale(.7); }
+  10% { opacity: 1; transform: scale(1.08); }
+  20% { transform: scale(1); }
+  78% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(-10px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #toast.show { animation: fade 1.9s ease both; }
+  .bump { animation: none; }
+  @keyframes fade { 0% { opacity: 0; } 12% { opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; } }
+}
+
+.hint {
+  position: absolute; left: 0; right: 0; bottom: 72px; margin: 0;
+  padding-left: max(24px, env(safe-area-inset-left, 0px));
+  padding-right: max(24px, env(safe-area-inset-right, 0px));
+  text-align: center; font-size: .95rem; line-height: 1.6; color: var(--ink);
+  text-wrap: balance; pointer-events: none; transition: opacity .6s;
+}
+.hint b { font-weight: 700; }
+.hint.dim { opacity: 0; }
+
+.bar {
+  position: absolute; bottom: 14px; left: 0; right: 0;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; justify-content: center; gap: 10px; flex-wrap: wrap;
+}
+.btn {
+  min-height: 44px; padding: 0 18px; border-radius: 999px;
+  border: 1.5px solid var(--ink); background: rgba(255, 255, 255, .74); color: var(--ink);
+  font: 700 .92rem var(--body); cursor: pointer;
+}
+.btn:hover { background: #fff; }
+.btn:active { transform: translateY(1px); }
+.btn:focus-visible { outline: 3px solid var(--water-deep); outline-offset: 2px; }
+.btn.primary { background: var(--ink); color: #fff; }
+.btn.primary:hover { background: #1c3b57; }
+.btn.wide { width: 100%; margin-top: 12px; }
+.btn[disabled] { opacity: .5; cursor: default; }
+input { -webkit-user-select: text; user-select: text; }
+
+/* live duel */
+.duelhud { min-width: 0; }
+.duelhud .row { display: flex; gap: 8px; }
+.pl { flex: 1; min-width: 112px; padding: 6px 14px 7px; border-radius: 12px; background: rgba(255, 255, 255, .64); border: 1px solid rgba(18, 40, 60, .12); }
+.pl.me { background: var(--ink); border-color: var(--ink); }
+.pl .nm { display: block; font-size: .72rem; color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pl b { display: block; font: 400 1.75rem/1.05 var(--display); font-variant-numeric: tabular-nums; }
+.pl.me b { color: var(--sun); }
+.pl.me .nm { color: #b8cadb; }
+.pips { display: flex; gap: 4px; margin-top: 5px; }
+.pip { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--ink-soft); }
+.pl.me .pip { border-color: #b8cadb; }
+.pip.w, .pl.me .pip.w { background: var(--ok); border-color: var(--ok); }
+.pip.l, .pl.me .pip.l { background: var(--bad); border-color: var(--bad); }
+.feed { margin-top: 6px; min-height: 1.3em; text-align: center; font: 700 .85rem var(--body); color: var(--ink); }
+@media (max-width: 560px) { .duelhud { width: 100%; } }
+
+.panel {
+  position: absolute; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center;
+  padding: 16px; background: rgba(18, 40, 60, .4);
+}
+.card {
+  width: min(420px, 100%); max-height: 100%; overflow: auto; background: var(--card);
+  border-radius: 18px; padding: 22px 20px 18px; box-shadow: 0 18px 48px rgba(10, 25, 40, .35);
+}
+.card h2 { margin: 0 0 8px; font: 400 1.9rem/1.1 var(--display); text-wrap: balance; }
+.card .lead { margin: 0 0 12px; line-height: 1.65; color: var(--ink-soft); }
+.card label { display: block; margin: 10px 0 4px; font-weight: 700; font-size: .85rem; }
+.card input {
+  width: 100%; min-height: 46px; padding: 0 12px; border-radius: 10px;
+  border: 1.5px solid rgba(18, 40, 60, .3); background: #fff; color: var(--ink); font: 500 1rem var(--body);
+}
+.card input:focus-visible { outline: 3px solid var(--water-deep); outline-offset: 1px; }
+.card .row { display: flex; gap: 8px; align-items: stretch; }
+.card .row input { flex: 1; min-width: 0; }
+.card .sep { margin: 16px 0 4px; font-size: .82rem; color: var(--ink-soft); text-align: center; }
+.card .err { margin: 10px 0 0; color: var(--bad); font-weight: 700; }
+.card .note { margin: 14px 0 0; font-size: .8rem; line-height: 1.65; color: var(--ink-soft); }
+.card .acts { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+.code {
+  margin: 8px 0 4px; text-align: center; font: 400 3.2rem/1.1 var(--display); letter-spacing: .18em;
+  direction: ltr; -webkit-user-select: all; user-select: all;
+}
+.res {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  margin-top: 8px; padding: 10px 14px; border-radius: 12px; background: rgba(18, 40, 60, .06);
+}
+.res.win { background: rgba(14, 138, 88, .14); }
+.res b { font: 400 1.7rem/1 var(--display); font-variant-numeric: tabular-nums; }
+.res .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+.chat { position: fixed; left: 10px; bottom: calc(70px + env(safe-area-inset-bottom, 0px)); z-index: 50; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.chat[hidden], .chat-win[hidden] { display: none; }
+.chat-win { width: min(250px, 75vw); padding: 8px; border-radius: 14px; background: #fff; color: #12283c; box-shadow: 0 6px 20px rgba(0,0,0,.25); }
+.chat-log { height: 120px; overflow-y: auto; font-size: 14px; overflow-wrap: anywhere; }
+.chat-log p { margin: 0 0 4px; }
+.chat-row { display: flex; gap: 6px; }
+.chat-row input { flex: 1; min-width: 0; font: inherit; font-size: 16px; }
+.shop { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.5); }
+.shop[hidden] { display: none; }
+.shop-card { width: min(340px, 92vw); max-height: 85%; overflow-y: auto; padding: 16px; border-radius: 16px; background: #fff; color: #12283c; text-align: center; }
+.shop-item { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.shop-item i { width: 18px; height: 30px; border-radius: 4px; }
+.shop-item span { flex: 1; text-align: start; }
+.online { position: fixed; top: calc(6px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); z-index: 40; display: flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 20px; background: #fff; color: #12283c; font-size: 13px; white-space: nowrap; pointer-events: none; }
+.online i { width: 9px; height: 9px; border-radius: 50%; background: #1fbf5b; }
+</style>
+
+<div id="app" dir="rtl" lang="ar">
+  <div id="stage"><canvas id="c" role="img" aria-label="لعبة تقليب القارورة: اسحب للأسفل واليسار ثم أفلت"></canvas></div>
+
+  <header class="hud">
+    <div class="brand">
+      <h1>تقليب القارورة</h1>
+      <p>Water Bottle Flip</p>
+    </div>
+    <div class="stats" id="stats">
+      <div class="stat main" id="st-score"><b id="score">0</b><span>النقاط</span></div>
+      <div class="stat" id="st-streak"><b id="streak">0</b><span>متتالية</span></div>
+      <div class="stat"><b id="best">0</b><span>الأفضل</span></div>
+    </div>
+    <div class="duelhud" id="duelhud" hidden>
+      <div class="row">
+        <div class="pl me"><span class="nm">أنت</span><b id="d-me-s">0</b><span class="pips" id="d-me-p"></span></div>
+        <div class="pl"><span class="nm" id="d-opp-n">بانتظار صديق</span><b id="d-opp-s">0</b><span class="pips" id="d-opp-p"></span></div>
+      </div>
+      <div class="feed" id="feed" aria-live="polite"></div>
+    </div>
+  </header>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <p class="hint" id="hint"><b>اسحب للأسفل واليسار ثم أفلت.</b> الأسفل يحدد الارتفاع والدوران، واليسار يحدد المسافة. اهبط على الشريط الأصفر لنقاط أكثر.</p>
+
+  <section class="panel" id="panel" hidden role="dialog" aria-modal="true" aria-labelledby="pn-title">
+    <div class="card"><h2 id="pn-title"></h2><div id="pn-body"></div></div>
+  </section>
+
+  <div class="bar">
+    <button class="btn primary" id="b-duel" type="button">تحدّي صديق</button>
+    <button class="btn" id="b-assist" type="button" aria-pressed="true">التلميح: يعمل</button>
+    <button class="btn" id="b-sound" type="button" aria-pressed="true">الصوت: يعمل</button>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+(() => {
+'use strict';
+
+/* Bottle physics: one rigid body (2D, y down) against a table top. */
+const PH = {
+  g: 1400,
+  yb: 47.2,          // centre of mass to base (water keeps it low)
+  I: 1500,           // moment of inertia, mass = 1
+  e: 0.05,           // bounce on hard impact
+  mu: 1.1,           // friction
+  impactDamp: 0.05,  // water soaks up spin on hard impacts
+  contactSpinDamp: 20,
+  // outline (local, y down, origin at centre of mass), clockwise from base-left
+  poly: [
+    [-23, 47.2], [23, 47.2], [23, -12], [21, -26], [11, -42], [10, -56],
+    [13, -57], [13, -70.8], [-13, -70.8], [-13, -57], [-10, -56], [-11, -42],
+    [-21, -26], [-23, -12]
+  ]
+};
+
+function makeBody(x, y) {
+  return { x, y, th: 0, vx: 0, vy: 0, w: 0, restTime: 0, touched: false,
+           first: null, t: 0, dw: 0, impact: 0 };
+}
+
+function stepBody(b, dt, env) {
+  const wBefore = b.w;
+  b.vy += PH.g * dt;
+  b.x += b.vx * dt; b.y += b.vy * dt; b.th += b.w * dt;
+  b.t += dt;
+  let touching = false, impact = 0, maxPen = 0;
+  for (let it = 0; it < 4; it++) {
+    const c = Math.cos(b.th), s = Math.sin(b.th);
+    for (let i = 0; i < PH.poly.length; i++) {
+      const lx = PH.poly[i][0], ly = PH.poly[i][1];
+      const rx = lx * c - ly * s, ry = lx * s + ly * c;
+      const wx = b.x + rx, wy = b.y + ry;
+      if (wy <= env.floorY || wx > env.tableRight || wx < env.tableLeft) continue;
+      touching = true;
+      if (it === 0) maxPen = Math.max(maxPen, wy - env.floorY);
+      // normal = (0,-1)
+      const vn = -(b.vy + b.w * rx);
+      if (vn < 0) {
+        const hard = -vn > 120;
+        const eff = hard ? PH.e : 0;
+        const j = -(1 + eff) * vn / (1 + rx * rx / PH.I);
+        b.vy -= j; b.w -= rx * j / PH.I;
+        if (hard) impact = Math.max(impact, -vn);
+        // friction
+        const vt = b.vx - b.w * ry;
+        let jt = -vt / (1 + ry * ry / PH.I);
+        const lim = PH.mu * j;
+        if (jt > lim) jt = lim; else if (jt < -lim) jt = -lim;
+        b.vx += jt; b.w -= ry * jt / PH.I;
+      }
+    }
+  }
+  if (maxPen > 0.05) b.y -= maxPen * 0.9;
+  if (touching) {
+    if (!b.touched) {
+      b.touched = true;
+      b.first = { x: b.x, y: b.y, th: b.th, w: b.w, vx: b.vx, vy: b.vy, t: b.t };
+    }
+    b.w *= 1 - PH.contactSpinDamp * dt;
+    if (impact > 150) b.w *= PH.impactDamp;
+  }
+  b.dw += b.w - wBefore;
+  if (impact > b.impact) b.impact = impact;
+  const slow = (b.vx * b.vx + b.vy * b.vy) < 64 && Math.abs(b.w) < 0.2;
+  b.restTime = (touching && slow) ? b.restTime + dt : 0;
+  return touching;
+}
+
+function wrapAngle(a) {
+  const t = Math.PI * 2;
+  a = ((a + Math.PI) % t + t) % t - Math.PI;
+  return a;
+}
+
+function classify(b) {
+  const a = wrapAngle(b.th);
+  if (Math.abs(a) < 0.22) return 'stand';
+  if (Math.abs(Math.abs(a) - Math.PI) < 0.2) return 'cap';
+  return 'side';
+}
+
+
+
+
+const $ = (s) => document.querySelector(s);
+const stage = $('#stage'), cv = $('#c'), ctx = cv.getContext('2d');
+const rs = getComputedStyle(document.documentElement);
+const tok = (n) => rs.getPropertyValue(n).trim();
+const C = {
+  wallTop: tok('--wall-top'), wallBot: tok('--wall-bot'), ink: tok('--ink'), desk: tok('--desk'),
+  deskEdge: tok('--desk-edge'), deskDark: tok('--desk-dark'), floor: tok('--floor'),
+  water: tok('--water'), waterDeep: tok('--water-deep'), sun: tok('--sun'), cap: tok('--cap'), ok: tok('--ok')
+};
+const reduceMotion = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ---------- tuning ---------- */
+const W0 = 6.4;        // spin of every throw (rad/s)
+const KV = 4.5;        // launch speed per css px of drag
+const MAXD = 260;      // longest drag counted (css px)
+const MIN_VY = 160;    // weakest throw that leaves the table
+const FILL = 0.34;     // share of the bottle that holds water
+
+/* ---------- state ---------- */
+const S = {
+  mode: 'ready', score: 0, streak: 0, best: 0, throws: 0,
+  assist: true, sound: true, b: null, matCx: 330, matW: 84,
+  drag: null, preview: null, parts: [], resultT: 0, shake: 0
+};
+try {
+  S.best = +localStorage.getItem('bf-best') || 0;
+  S.assist = localStorage.getItem('bf-assist') !== '0';
+  S.sound = localStorage.getItem('bf-sound') !== '0';
+} catch (e) {}
+
+/* ---------- layout ---------- */
+let cssW = 0, cssH = 0, dpr = 1, scale = 1, offX = 0, WW = 720, floorY = 500, tableRight = 660;
+const START_X = 90;
+const env = { floorY: 500, tableLeft: -1e5, tableRight: 660 };
+
+function layout() {
+  const r = stage.getBoundingClientRect();
+  cssW = Math.max(200, r.width); cssH = Math.max(200, r.height);
+  dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+  cv.width = Math.round(cssW * dpr); cv.height = Math.round(cssH * dpr);
+  const portrait = cssW / cssH < 0.8;
+  WW = portrait ? 560 : 720;
+  scale = Math.min(cssW / WW, cssH / (portrait ? 900 : 470));
+  offX = (cssW - WW * scale) / 2;
+  floorY = (portrait ? 0.64 : 0.74) * cssH / scale;
+  tableRight = WW - 60;
+  env.floorY = floorY; env.tableRight = tableRight;
+  if (S.b && (S.mode === 'ready' || S.mode === 'aiming')) newRound(true);
+}
+
+function pickMat() {
+  const lo = START_X + 190, hi = tableRight - 60;
+  let c;
+  for (let i = 0; i < 8; i++) { c = lo + Math.random() * (hi - lo); if (Math.abs(c - S.matCx) > 50) break; }
+  S.matCx = c;
+}
+
+function newRound(keepMat) {
+  S.b = makeBody(START_X, floorY - PH.yb);
+  S.b.sw = 0; S.b.swv = 1.6;
+  S.mode = 'ready'; S.drag = null; S.preview = null;
+  if (!keepMat) pickMat();
+  else S.matCx = Math.min(Math.max(S.matCx, START_X + 190), tableRight - 60);
+}
+
+/* ---------- sound ---------- */
+let AC = null, NB = null;
+function audio() {
+  if (!S.sound) return null;
+  try {
+    if (!AC) {
+      AC = new (window.AudioContext || window.webkitAudioContext)();
+      NB = AC.createBuffer(1, AC.sampleRate * 0.5, AC.sampleRate);
+      const d = NB.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    }
+    if (AC.state === 'suspended') AC.resume();
+  } catch (e) { return null; }
+  return AC;
+}
+function tone(f, t0, dur, type, gain, f2) {
+  const ac = audio(); if (!ac) return;
+  const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + t0;
+  o.type = type || 'sine';
+  o.frequency.setValueAtTime(f, t);
+  if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+  g.gain.setValueAtTime(gain, t);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g); g.connect(ac.destination);
+  o.start(t); o.stop(t + dur + 0.03);
+}
+function whoosh() {
+  const ac = audio(); if (!ac) return;
+  const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), t = ac.currentTime;
+  s.buffer = NB; f.type = 'bandpass'; f.Q.value = 1.2;
+  f.frequency.setValueAtTime(500, t); f.frequency.exponentialRampToValueAtTime(2600, t + 0.32);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.16, t + 0.08);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.36);
+  s.connect(f); f.connect(g); g.connect(ac.destination); s.start(t); s.stop(t + 0.4);
+}
+const sfx = {
+  thud: (v) => tone(150, 0, 0.16, 'sine', Math.min(0.4, v / 2200), 55),
+  win: () => { tone(660, 0, 0.16, 'triangle', 0.16); tone(880, 0.09, 0.16, 'triangle', 0.16); tone(1320, 0.18, 0.3, 'triangle', 0.14); },
+  fail: () => tone(240, 0, 0.32, 'sawtooth', 0.05, 110)
+};
+
+/* ---------- water ---------- */
+const POLY = PH.poly;
+function polyArea(p) {
+  let a = 0;
+  for (let i = 0; i < p.length; i++) { const q = p[(i + 1) % p.length]; a += p[i][0] * q[1] - q[0] * p[i][1]; }
+  return Math.abs(a) / 2;
+}
+const TOTAL = polyArea(POLY);
+function clipArea(gx, gy, t) {
+  const out = [], n = POLY.length;
+  for (let i = 0; i < n; i++) {
+    const a = POLY[i], b = POLY[(i + 1) % n];
+    const da = a[0] * gx + a[1] * gy - t, db = b[0] * gx + b[1] * gy - t;
+    if (da >= 0) out.push(a);
+    if ((da >= 0) !== (db >= 0)) { const k = da / (da - db); out.push([a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]); }
+  }
+  return out.length > 2 ? polyArea(out) : 0;
+}
+function waterT(gx, gy) {
+  let lo = -90, hi = 90;
+  for (let i = 0; i < 16; i++) { const m = (lo + hi) / 2; if (clipArea(gx, gy, m) > FILL * TOTAL) lo = m; else hi = m; }
+  return (lo + hi) / 2;
+}
+
+/* ---------- drawing helpers ---------- */
+function roundedPoly(c, pts, r) {
+  const n = pts.length; c.beginPath();
+  for (let i = 0; i < n; i++) {
+    const p0 = pts[(i - 1 + n) % n], p1 = pts[i], p2 = pts[(i + 1) % n];
+    const v1x = p0[0] - p1[0], v1y = p0[1] - p1[1], v2x = p2[0] - p1[0], v2y = p2[1] - p1[1];
+    const l1 = Math.hypot(v1x, v1y), l2 = Math.hypot(v2x, v2y), rr = Math.min(r, l1 / 2, l2 / 2);
+    const ax = p1[0] + v1x / l1 * rr, ay = p1[1] + v1y / l1 * rr;
+    const bx = p1[0] + v2x / l2 * rr, by = p1[1] + v2y / l2 * rr;
+    if (i === 0) c.moveTo(ax, ay); else c.lineTo(ax, ay);
+    c.quadraticCurveTo(p1[0], p1[1], bx, by);
+  }
+  c.closePath();
+}
+
+// [الاسم، السعر، لون الماء، اللون الغامق، الغطاء]
+const SKINS = [
+  ['العادية', 0], ['عصير برتقال', 100, '#ffa62b', '#e56b00', '#2f8f3e'], ['فراولة', 250, '#ff6b8b', '#c9184a', '#3a7d44'],
+  ['نعناع', 500, '#52d9a8', '#0b8f6a', '#12283c'], ['مجرة', 900, '#9d6bff', '#3c1a8f', '#ff5fd2'], ['الذهبية', 1500, '#ffd84d', '#b8860b', '#7a5200']
+];
+SKINS[0].push(C.water, C.waterDeep, C.cap);
+const wallet = { coins: 0, own: [0], use: 0 };
+try { Object.assign(wallet, JSON.parse(localStorage.getItem('bf-wallet') || '{}')); } catch (e) {}
+let skin = SKINS[wallet.use] || SKINS[0];
+function saveWallet() { try { localStorage.setItem('bf-wallet', JSON.stringify(wallet)); } catch (e) {} }
+function addCoins(n) { wallet.coins += n; saveWallet(); }
+function drawBottle(b, now) {
+  ctx.save();
+  ctx.translate(b.x, b.y); ctx.rotate(b.th);
+  roundedPoly(ctx, POLY, 5);
+  ctx.fillStyle = 'rgba(255,255,255,.30)'; ctx.fill();
+  ctx.save(); ctx.clip();
+  // water, kept level in the world with a sloshing tilt
+  const a = b.th - b.sw, gx = Math.sin(a), gy = Math.cos(a), t = waterT(gx, gy);
+  const px = gx * t, py = gy * t, dx = -gy, dy = gx;
+  const amp = 1.2 + Math.min(5, Math.abs(b.swv) * 2.2), ph = now / 1000 * 7;
+  ctx.beginPath();
+  for (let i = -8; i <= 8; i++) {
+    const s = i * 9, w = Math.sin(ph + i * 0.9) * amp;
+    const x = px + dx * s - gx * w, y = py + dy * s - gy * w;
+    if (i === -8) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.lineTo(px + dx * 72 + gx * 200, py + dy * 72 + gy * 200);
+  ctx.lineTo(px - dx * 72 + gx * 200, py - dy * 72 + gy * 200);
+  ctx.closePath();
+  const gr = ctx.createLinearGradient(px, py, px + gx * 80, py + gy * 80);
+  gr.addColorStop(0, skin[2]); gr.addColorStop(1, skin[3]);
+  ctx.fillStyle = gr; ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = 2; ctx.lineCap = 'round';
+  ctx.beginPath();
+  for (let i = -4; i <= 4; i++) {
+    const s = i * 9, w = Math.sin(ph + i * 0.9) * amp;
+    const x = px + dx * s - gx * w, y = py + dy * s - gy * w;
+    if (i === -4) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+  // label band with a wave
+  ctx.fillStyle = 'rgba(255,255,255,.62)'; ctx.fillRect(-24, -4, 48, 26);
+  ctx.strokeStyle = skin[3]; ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  for (let i = 0; i <= 12; i++) { const x = -18 + i * 3; const y = 9 + Math.sin(i * 1.1) * 3.4; if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
+  ctx.stroke();
+  // plastic highlight
+  ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 3.2;
+  ctx.beginPath(); ctx.moveTo(-15.5, -8); ctx.lineTo(-15.5, 38); ctx.stroke();
+  ctx.restore();
+  roundedPoly(ctx, POLY, 5);
+  ctx.lineWidth = 2.2; ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(18,40,60,.62)'; ctx.stroke();
+  // cap
+  ctx.fillStyle = skin[4]; ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(-13.5, -71.5, 27, 14.5, 3); else ctx.rect(-13.5, -71.5, 27, 14.5);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.fillRect(-13.5, -61.5, 27, 2.6);
+  ctx.restore();
+}
+
+function drawGhost(x, y, th, good) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(th);
+  roundedPoly(ctx, POLY, 5);
+  ctx.fillStyle = good ? 'rgba(14,138,88,.16)' : 'rgba(18,40,60,.07)'; ctx.fill();
+  ctx.setLineDash([6, 4]); ctx.lineWidth = 2;
+  ctx.strokeStyle = good ? C.ok : 'rgba(18,40,60,.45)'; ctx.stroke();
+  ctx.restore();
+}
+
+function drawBackground() {
+  const g = ctx.createLinearGradient(0, 0, 0, cssH);
+  g.addColorStop(0, C.wallTop); g.addColorStop(1, C.wallBot);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, cssW, cssH);
+  const tile = 64 * scale;
+  ctx.strokeStyle = 'rgba(18,40,60,.055)'; ctx.lineWidth = 1; ctx.beginPath();
+  for (let x = offX % tile; x < cssW; x += tile) { ctx.moveTo(x, 0); ctx.lineTo(x, cssH); }
+  for (let y = 0; y < cssH; y += tile) { ctx.moveTo(0, y); ctx.lineTo(cssW, y); }
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,.22)';
+  ctx.beginPath(); ctx.moveTo(cssW * .06, 0); ctx.lineTo(cssW * .34, 0); ctx.lineTo(cssW * .64, cssH); ctx.lineTo(cssW * .22, cssH); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.14)';
+  ctx.beginPath(); ctx.moveTo(cssW * .42, 0); ctx.lineTo(cssW * .52, 0); ctx.lineTo(cssW * .84, cssH); ctx.lineTo(cssW * .7, cssH); ctx.fill();
+  const fy = (floorY + 300) * scale;
+  if (fy < cssH) {
+    ctx.fillStyle = C.floor; ctx.fillRect(0, fy, cssW, cssH - fy);
+    ctx.fillStyle = 'rgba(18,40,60,.2)'; ctx.fillRect(0, fy, cssW, Math.max(2, 3 * scale));
+  }
+}
+
+function drawTable(now) {
+  const xl = -offX / scale - 40, w = tableRight - xl;
+  // legs
+  ctx.fillStyle = C.deskDark;
+  ctx.fillRect(tableRight - 54, floorY + 24, 24, 280);
+  ctx.fillRect(xl + 40 + 26, floorY + 24, 24, 280);
+  // apron + slab
+  ctx.fillStyle = C.deskDark; ctx.fillRect(xl, floorY + 24, w - 14, 34);
+  ctx.fillStyle = C.desk; ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(xl, floorY, w, 28, [0, 10, 10, 0]); else ctx.rect(xl, floorY, w, 28);
+  ctx.fill();
+  ctx.fillStyle = C.deskEdge; ctx.fillRect(xl, floorY, w - 10, 4);
+  // bonus strip painted on the desk top
+  const mx = S.matCx - S.matW / 2;
+  ctx.fillStyle = C.sun; ctx.fillRect(mx, floorY, S.matW, 7);
+  ctx.fillStyle = 'rgba(18,40,60,.35)';
+  for (let i = 0; i < 6; i++) ctx.fillRect(mx + 8 + i * 13, floorY + 2.5, 6, 2);
+  // marker above the strip
+  const bob = reduceMotion ? 0 : Math.sin(now / 380) * 3;
+  const my = floorY - 34 + bob;
+  ctx.fillStyle = C.sun; ctx.strokeStyle = C.ink; ctx.lineWidth = 2; ctx.lineJoin = 'round';
+  ctx.beginPath(); ctx.moveTo(S.matCx - 11, my - 12); ctx.lineTo(S.matCx + 11, my - 12); ctx.lineTo(S.matCx, my + 4); ctx.closePath();
+  ctx.fill(); ctx.stroke();
+}
+
+function drawParticles() {
+  for (const p of S.parts) {
+    ctx.globalAlpha = Math.max(0, Math.min(1, p.life / p.max * 1.6));
+    ctx.fillStyle = p.color;
+    if (p.rect) {
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot);
+      ctx.fillRect(-p.size, -p.size * .5, p.size * 2, p.size); ctx.restore();
+    } else { ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, 6.2832); ctx.fill(); }
+  }
+  ctx.globalAlpha = 1;
+}
+
+/* ---------- effects ---------- */
+function splash(x, y, n, power) {
+  for (let i = 0; i < n; i++) {
+    const a = -Math.PI / 2 + (Math.random() - .5) * 2.2, s = (0.4 + Math.random()) * power;
+    S.parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: .7 + Math.random() * .4, max: 1, size: 2 + Math.random() * 2.2, color: C.water });
+  }
+}
+function confetti(x, y) {
+  const cols = [C.sun, C.water, C.cap, '#ffffff', C.waterDeep];
+  for (let i = 0; i < 48; i++) {
+    const a = -Math.PI / 2 + (Math.random() - .5) * 2.6, s = 260 + Math.random() * 420;
+    S.parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 1.5 + Math.random() * .7, max: 2, size: 3 + Math.random() * 3.5,
+      color: cols[i % cols.length], rect: true, rot: Math.random() * 6, vr: (Math.random() - .5) * 14 });
+  }
+}
+
+/* ---------- aiming ---------- */
+function aimFromDrag(d) {
+  let dx = d.sx - d.cx, dy = d.cy - d.sy;
+  const len = Math.hypot(dx, dy);
+  if (len > MAXD) { dx *= MAXD / len; dy *= MAXD / len; }
+  return { vx: Math.max(-90, dx * KV), vy: Math.max(0, dy * KV), len: Math.min(len, MAXD) };
+}
+function updatePreview() {
+  const a = aimFromDrag(S.drag);
+  if (a.vy < MIN_VY) { S.preview = { weak: true, a }; return; }
+  const b = makeBody(START_X, floorY - PH.yb);
+  b.vx = a.vx; b.vy = -a.vy; b.w = W0;
+  const pts = [], h = 1 / 300; let next = 0;
+  for (let i = 0; i < 300 * 2.8; i++) {
+    stepBody(b, h, env);
+    if (b.t >= next) { pts.push({ x: b.x, y: b.y }); next += 0.07; }
+    if (b.touched) break;
+  }
+  const e = b.first ? b.first : { x: b.x, y: b.y, th: b.th };
+  S.preview = { pts, end: e, a };
+}
+const hintOff = () => D.on && D.h.length >= 3;
+function drawPreview() {
+  const p = S.preview; if (!p || p.weak) return;
+  const n = S.assist ? p.pts.length : Math.min(5, p.pts.length);
+  for (let i = 0; i < n; i++) {
+    const q = p.pts[i], k = 1 - i / (p.pts.length + 4);
+    ctx.globalAlpha = 0.25 + 0.7 * k;
+    ctx.beginPath(); ctx.arc(q.x, q.y, 3.4 * (0.6 + 0.5 * k), 0, 6.2832);
+    ctx.fillStyle = '#fff'; ctx.fill();
+    ctx.lineWidth = 1.4; ctx.strokeStyle = 'rgba(18,40,60,.55)'; ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+  if (S.assist && !hintOff()) {
+    const good = Math.abs(wrapAngle(p.end.th)) < 0.3;
+    drawGhost(p.end.x, p.end.y, p.end.th, good);
+  }
+}
+
+/* ---------- round flow ---------- */
+function throwBottle(a) {
+  const b = S.b, j = () => (Math.random() + Math.random() - 1) * 0.012;
+  b.vx = a.vx * (1 + j()); b.vy = -a.vy * (1 + j()); b.w = W0 * (1 + j());
+  b.swv += 3;
+  S.mode = 'flying'; S.drag = null; S.preview = null; S.throws++;
+  if (S.throws >= 2) $('#hint').classList.add('dim');
+  whoosh();
+}
+
+function setHUD(bumpScore) {
+  $('#score').textContent = S.score; $('#streak').textContent = S.streak; $('#best').textContent = S.best;
+  if (bumpScore) { const el = $('#st-score'); el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
+}
+function toast(big, sub, good) {
+  const t = $('#toast');
+  t.className = ''; void t.offsetWidth;
+  t.textContent = '';
+  const a = document.createElement('div'); a.className = 'big'; a.textContent = big;
+  const c = document.createElement('div'); c.className = 'sub'; c.textContent = sub;
+  t.append(a, c);
+  t.className = 'show' + (good ? ' good' : '');
+}
+
+const WINS = ['ثبتت!', 'واقفة!', 'نظيفة!', 'ضربة معلّم!'];
+function finish(kind) {
+  const b = S.b; S.mode = 'result'; S.resultT = 2.1;
+  const duel = D.on && D.phase === 'play';
+  if (kind === 'stand' || kind === 'cap') {
+    const onMat = Math.abs(b.x - S.matCx) < S.matW / 2;
+    let base = kind === 'cap' ? 5 : 1; if (onMat) base += 2;
+    const mult = 1 + Math.min(4, Math.floor(S.streak / 3));
+    const pts = base * mult;
+    S.streak++;
+    if (duel) D.h = D.h.concat([pts]);
+    else {
+      S.score += pts; addCoins(pts);
+      if (S.score > S.best) { S.best = S.score; try { localStorage.setItem('bf-best', String(S.best)); } catch (e) {} }
+    }
+    const title = kind === 'cap' ? 'على الغطاء! نادرة' : onMat ? 'على الشريط الأصفر!' : WINS[Math.floor(Math.random() * WINS.length)];
+    const tail = duel ? '  ·  ' + D.h.length + '/' + ROUNDS : (S.streak > 1 ? '  ·  ' + S.streak + ' متتالية' : '');
+    toast(title, '+' + pts + (mult > 1 ? '  ×' + mult : '') + tail, true);
+    confetti(b.x, b.y - 30); sfx.win(); setHUD(!duel); pickMat();
+  } else {
+    S.streak = 0; setHUD(false); sfx.fail();
+    if (duel) D.h = D.h.concat([0]);
+    const tail = duel ? '  ·  ' + D.h.length + '/' + ROUNDS : '';
+    if (kind === 'off') toast('طارت عن الطاولة', 'قلّل السحب جهة اليسار' + tail, false);
+    else {
+      const rot = b.first ? b.first.th / (Math.PI * 2) : 0;
+      if (rot < 0.9) toast('الدورة ناقصة', 'اسحب للأسفل أكثر قليلاً' + tail, false);
+      else if (rot > 1.08) toast('دارت زيادة', 'اسحب للأسفل أقل قليلاً' + tail, false);
+      else toast('كادت تثبت', 'عدّل قليلاً وحاول مرة ثانية' + tail, false);
+    }
+  }
+  if (duel) { pushPresence(); evaluate(); }
+}
+
+function update(dt, now) {
+  const b = S.b;
+  if (S.mode === 'flying' || S.mode === 'result') {
+    if (S.mode === 'flying') {
+      update.acc = (update.acc || 0) + Math.min(dt, 0.05);
+      const h = 1 / 600;
+      while (update.acc >= h) { stepBody(b, h, env); update.acc -= h; }
+      if (b.impact > 0) {
+        if (b.impact > 180) {
+          splash(b.x, floorY - 4, Math.min(12, 4 + (b.impact / 120 | 0)), Math.min(320, 80 + b.impact * 0.35));
+          sfx.thud(b.impact);
+          if (!reduceMotion) S.shake = Math.min(5, b.impact / 160);
+        }
+        b.impact = 0;
+      }
+      if (b.y > floorY + 300) finish('off');
+      else if (b.restTime > 0.5 || b.t > 7) finish(classify(b));
+    }
+  }
+  // slosh spring (every frame, all modes)
+  b.swv -= b.dw * 0.3; b.dw = 0;
+  const k = 70, c = 5.5, sdt = Math.min(dt, 0.033);
+  b.swv += (-k * b.sw - c * b.swv) * sdt; b.sw += b.swv * sdt;
+  b.sw = Math.max(-1, Math.min(1, b.sw));
+  // particles
+  for (const p of S.parts) {
+    p.vy += 900 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt;
+    if (p.rect) { p.rot += p.vr * dt; p.vx *= 0.99; }
+  }
+  S.parts = S.parts.filter((p) => p.life > 0);
+  S.shake = Math.max(0, S.shake - dt * 22);
+  if (S.mode === 'result') { S.resultT -= dt; if (S.resultT <= 0) newRound(true); }
+}
+
+/* ---------- render ---------- */
+function drawDrag(now) {
+  const d = S.drag;
+  if (S.mode === 'aiming' && d) {
+    ctx.save();
+    ctx.setLineDash([2, 7]); ctx.lineCap = 'round'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(18,40,60,.5)';
+    ctx.beginPath(); ctx.moveTo(d.sx, d.sy); ctx.lineTo(d.cx, d.cy); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = 'rgba(255,255,255,.8)'; ctx.strokeStyle = C.ink; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(d.sx, d.sy, 7, 0, 6.2832); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(d.cx, d.cy, 13, 0, 6.2832); ctx.fill(); ctx.stroke();
+    ctx.restore();
+  } else if (S.mode === 'ready' && S.throws === 0 && !reduceMotion) {
+    const bx = offX + START_X * scale, by = (floorY - 70) * scale;
+    const x0 = bx + 70, y0 = by - 40, x1 = x0 - 50, y1 = y0 + 105;
+    const t = (now % 2600) / 2600, e = t < .75 ? t / .75 : 1, ee = e * e * (3 - 2 * e);
+    ctx.save();
+    ctx.setLineDash([3, 8]); ctx.lineCap = 'round'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(18,40,60,.35)';
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); ctx.setLineDash([]);
+    ctx.globalAlpha = t < .75 ? 1 : 1 - (t - .75) / .25;
+    ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.strokeStyle = C.ink; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(x0 + (x1 - x0) * ee, y0 + (y1 - y0) * ee, 14, 0, 6.2832); ctx.fill(); ctx.stroke();
+    ctx.restore();
+  }
+}
+
+function draw(now) {
+  const sh = S.shake;
+  const sx = sh ? (Math.random() - .5) * sh * 2 : 0, sy = sh ? (Math.random() - .5) * sh * 2 : 0;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  drawBackground();
+  ctx.setTransform(dpr * scale, 0, 0, dpr * scale, dpr * (offX + sx), dpr * sy);
+  drawTable(now);
+  const b = S.b;
+  // contact shadow
+  const v = watchView(), vb = v || b;
+  if (v) S.matCx = START_X + v.mat * (tableRight - START_X);
+  const hgt = Math.max(0, floorY - vb.y - PH.yb);
+  if (vb.x < tableRight) {
+    ctx.fillStyle = 'rgba(10,25,40,' + (0.28 * Math.max(0, 1 - hgt / 320)).toFixed(3) + ')';
+    ctx.beginPath(); ctx.ellipse(vb.x, floorY + 3, 30 - Math.min(14, hgt / 20), 4, 0, 0, 6.2832); ctx.fill();
+  }
+  if (S.mode === 'aiming') drawPreview();
+  const own = skin; if (v) skin = v.skin;
+  drawBottle(vb, now); skin = own;
+  drawParticles();
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  drawDrag(now);
+}
+
+let last = 0;
+function frame(now) {
+  const dt = last ? Math.min(0.05, (now - last) / 1000) : 0.016; last = now;
+  update(dt, now); draw(now);
+  requestAnimationFrame(frame);
+}
+
+/* ---------- input ---------- */
+function pt(e) { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+cv.addEventListener('pointerdown', (e) => {
+  if (S.mode !== 'ready' || (D.on && !myTurn())) return;
+  audio();
+  try { cv.setPointerCapture(e.pointerId); } catch (err) {}
+  const p = pt(e);
+  S.drag = { id: e.pointerId, sx: p.x, sy: p.y, cx: p.x, cy: p.y };
+  S.mode = 'aiming'; updatePreview(); e.preventDefault();
+});
+cv.addEventListener('pointermove', (e) => {
+  if (S.mode !== 'aiming' || !S.drag || e.pointerId !== S.drag.id) return;
+  const p = pt(e); S.drag.cx = p.x; S.drag.cy = p.y; updatePreview();
+});
+function release(e) {
+  if (S.mode !== 'aiming' || !S.drag || (e && e.pointerId !== S.drag.id)) return;
+  const a = aimFromDrag(S.drag);
+  if (a.vy < MIN_VY) {
+    S.mode = 'ready'; S.drag = null; S.preview = null;
+    toast('اسحب أكثر للأسفل', 'أفلت بعد ما يظهر مسار الرمية', false);
+    return;
+  }
+  throwBottle(a);
+}
+cv.addEventListener('pointerup', release);
+cv.addEventListener('pointercancel', () => { if (S.mode === 'aiming') { S.mode = 'ready'; S.drag = null; S.preview = null; } });
+
+/* ---------- buttons ---------- */
+function syncButtons() {
+  const a = $('#b-assist'), s = $('#b-sound');
+  a.textContent = 'التلميح: ' + (S.assist ? 'يعمل' : 'متوقف'); a.setAttribute('aria-pressed', String(S.assist));
+  s.textContent = 'الصوت: ' + (S.sound ? 'يعمل' : 'متوقف'); s.setAttribute('aria-pressed', String(S.sound));
+  $('#b-duel').textContent = !D.on ? 'تحدّي صديق' : (D.leaveArm > performance.now() ? 'تأكيد الخروج؟' : 'إنهاء التحدي');
+}
+$('#b-assist').addEventListener('click', () => {
+  S.assist = !S.assist; try { localStorage.setItem('bf-assist', S.assist ? '1' : '0'); } catch (e) {}
+  syncButtons(); if (S.mode === 'aiming' && S.drag) updatePreview();
+  if (D.on) pushPresence();
+});
+$('#b-duel').addEventListener('click', () => {
+  if (!D.on) { D.kind = ''; if (net.q) stopSeek(); D.menu = true; D.err = ''; D.full = false; renderPanel(); return; }
+  if (D.leaveArm > performance.now()) { leaveDuel(); return; }
+  D.leaveArm = performance.now() + 3000; syncButtons();
+  setTimeout(() => { D.leaveArm = 0; syncButtons(); }, 3000);
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && D.menu && !D.on) { D.menu = false; renderPanel(); } });
+$('#b-sound').addEventListener('click', () => {
+  S.sound = !S.sound; try { localStorage.setItem('bf-sound', S.sound ? '1' : '0'); } catch (e) {}
+  syncButtons(); if (S.sound) { audio(); tone(880, 0, 0.1, 'triangle', 0.1); }
+});
+
+/* ---------- live duel: a named room, presence only ---------- */
+const ROUNDS = 5;
+const D = {
+  room: undefined, nr: null, on: false, menu: false, full: false, busy: false, err: '', code: '',
+  m: 1, rd: false, h: [], t: 0, nick: '', draftCode: '', oppId: null, opp: null, oppSeen: 0,
+  phase: 'off', finalAt: 0, panelKey: '', lastView: '', leaveArm: 0, unsub: null, feedMsg: '', feedUntil: 0
+};
+try { D.nick = localStorage.getItem('bf-nick') || ''; } catch (e) {}
+// ربط اللاعبين مباشرة عبر PeerJS: صاحب الكود هو المضيف ويوزّع حالة الجميع
+function joinRoom(name) {
+  return new Promise((resolve, reject) => {
+    const hostId = 'bottleflip-' + name, conns = new Map(), others = new Map();
+    let peer, isHost = true, mine = {}, onChange = null, onLost = null, timer = 0, done = false, dead = false;
+    const emit = () => { if (onChange) onChange(); };
+    const lost = () => { if (dead) return; api.leave(); if (onLost) onLost(); };
+    const all = () => [[peer.id, mine], ...others];
+    const send = () => {
+      for (const c of conns.values()) if (c.open) c.send(isHost ? { list: all() } : { p: mine });
+    };
+    const drop = (id) => {
+      if (!isHost) return lost();
+      conns.delete(id); others.delete(id); send(); emit();
+    };
+    const wire = (c) => {
+      c.seen = Date.now();
+      c.on('open', () => { conns.set(c.peer, c); send(); if (!isHost) ready(); });
+      c.on('data', (d) => {
+        c.seen = Date.now();
+        if (!d) return;
+        if (isHost && d.p) {
+          const changed = JSON.stringify(others.get(c.peer)) !== JSON.stringify(d.p);
+          others.set(c.peer, d.p); if (changed) { send(); emit(); }
+        } else if (!isHost && Array.isArray(d.list)) {
+          others.clear();
+          for (const [id, p] of d.list) if (id !== peer.id) others.set(id, p);
+          emit();
+        }
+      });
+      c.on('close', () => drop(c.peer));
+    };
+    const api = {
+      peers: () => all().map(([id, p]) => ({ kind: 'viewer', peer: id, presence: p, isMe: id === peer.id, sameTab: id === peer.id })),
+      presence: (p) => { mine = p; send(); emit(); return Promise.resolve(); },
+      onPeers: (cb, err) => { onChange = cb; onLost = err; return () => { onChange = onLost = null; }; },
+      leave: () => { dead = true; clearInterval(timer); peer.destroy(); return Promise.resolve(); }
+    };
+    const fail = () => { if (done) return; done = true; dead = true; clearTimeout(limit); peer.destroy(); reject(new Error('join')); };
+    const ready = () => {
+      if (done) return; done = true; clearTimeout(limit);
+      timer = setInterval(() => {
+        send();
+        for (const [id, c] of conns) if (Date.now() - c.seen > 30000) { c.close(); drop(id); }
+      }, 2000);
+      resolve(api);
+    };
+    const limit = setTimeout(fail, 15000);
+    const start = (id) => {
+      peer = id ? new Peer(id) : new Peer();
+      peer.on('open', () => {
+        if (isHost) ready(); else wire(peer.connect(hostId, { reliable: true }));
+      });
+      peer.on('connection', wire);
+      peer.on('disconnected', () => { if (!dead && !peer.destroyed) peer.reconnect(); });
+      peer.on('error', (e) => {
+        if (e.type === 'unavailable-id' && !done) { isHost = false; peer.destroy(); start(); }
+        else if (!done) fail();
+      });
+    };
+    start(hostId);
+  });
+}
+D.room = typeof window.Peer === 'function' ? { join: joinRoom } : null;
+
+const sum = (a) => a.reduce((x, y) => x + y, 0);
+const clean = (s, n) => String(s == null ? '' : s)
+  .replace(/[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁦-⁩﻿]/g, '').trim().slice(0, n);
+function h(tag, props, ...kids) {
+  const e = document.createElement(tag);
+  if (props) for (const k in props) {
+    const v = props[k];
+    if (v === false || v == null) continue;
+    if (k === 'class') e.className = v;
+    else if (k === 'on') { for (const ev in v) e.addEventListener(ev, v[ev]); }
+    else if (k === 'value') e.value = v;
+    else e.setAttribute(k, v === true ? '' : v);
+  }
+  for (const c of kids.flat()) if (c != null && c !== false) e.append(c instanceof Node ? c : String(c));
+  return e;
+}
+function genCode() {
+  const al = 'abcdefghjkmnpqrstuvwxyz23456789'; let s = '';
+  for (let i = 0; i < 4; i++) s += al[Math.floor(Math.random() * al.length)];
+  return s;
+}
+// what another player's page says about them is untrusted: keep only what we can show
+function readPeer(p) {
+  const x = p.presence || {};
+  const hh = Array.isArray(x.h) ? x.h.slice(0, ROUNDS).map((v) => Math.max(0, Math.min(60, Math.round(+v) || 0))) : [];
+  return { n: clean(x.n, 14) || 'لاعب', m: Math.max(1, Math.min(999, Math.round(+x.m) || 1)), rd: x.rd === true, g: Array.isArray(x.g) && x.g.length === 6 && x.g.every(Number.isFinite) ? x.g : null, c: Array.isArray(x.c) ? x.c.slice(-5) : [], h: hh, a: x.a === 1 };
+}
+function players() {
+  return D.nr.peers().filter((p) => p.kind === 'viewer' && (p.sameTab || !p.isMe))
+    .sort((a, b) => ((+a.presence.t || 1e15) - (+b.presence.t || 1e15)) || (a.peer < b.peer ? -1 : 1));
+}
+function pushPresence() {
+  if (!D.nr) return;
+  if (performance.now() < sendUntil) D.lastG = pose();
+  D.nr.presence({ n: clean(D.nick, 14), m: D.m, rd: D.rd, h: D.h, t: D.t, c: chat.mine, g: performance.now() < sendUntil ? pose() : D.lastG, a: S.assist ? 1 : 0 }).catch(() => {});
+}
+function oppH() { return D.opp && D.opp.m === D.m ? D.opp.h : []; }
+
+function feed(msg) {
+  D.feedMsg = msg; D.feedUntil = performance.now() + 3200;
+  renderDuelHud(); setTimeout(renderDuelHud, 3300);
+}
+function pips(sel, arr) {
+  const el = $(sel); el.textContent = '';
+  for (let i = 0; i < ROUNDS; i++) el.append(h('i', { class: 'pip' + (i < arr.length ? (arr[i] > 0 ? ' w' : ' l') : '') }));
+}
+const myTurn = () => D.phase === 'play' && performance.now() > (D.turnAt || 0) &&
+  (D.first ? D.h.length <= oppH().length : D.h.length < oppH().length);
+// أثناء دور الخصم نعرض قارورته مكان قارورتي
+function watchView() {
+  const g = D.on && D.opp && D.opp.g;
+  if (!g || S.mode !== 'ready' || myTurn() || (D.phase !== 'play' && D.phase !== 'done')) return null;
+  return { x: START_X + g[0] * (tableRight - START_X), y: floorY + g[1], th: g[2], sw: g[3], swv: 1, mat: g[4], skin: SKINS[g[5]] || SKINS[0] };
+}
+let sendUntil = 0;
+setInterval(() => {
+  if (!D.on || !D.nr) return;
+  if (myTurn()) sendUntil = performance.now() + 1200;
+  if (performance.now() < sendUntil) pushPresence();
+}, 70);
+function pose() {
+  const b = S.b, r = (n) => Math.round(n * 1000) / 1000;
+  return [r((b.x - START_X) / (tableRight - START_X)), r(b.y - floorY), r(b.th), r(b.sw || 0), r((S.matCx - START_X) / (tableRight - START_X)), wallet.use];
+}
+function statusText() {
+  if (D.phase === 'play' && !myTurn()) return 'دور ' + (D.opp ? D.opp.n : 'صديقك') + ' 👀';
+  if (D.phase === 'play') return 'دورك! المرحلة ' + (D.h.length + 1) + ' من ' + ROUNDS + (hintOff() ? ' · بدون شكل القارورة 🔥' : '');
+  if (D.phase === 'done') return 'خلّصت رمياتك. بانتظار ' + (D.opp ? D.opp.n : 'صديقك') + ' (' + oppH().length + '/' + ROUNDS + ')';
+  return '';
+}
+function renderDuelHud() {
+  $('#duelhud').hidden = !D.on; $('#stats').hidden = D.on;
+  if (!D.on) return;
+  const o = D.opp, oh = oppH();
+  $('#d-me-s').textContent = sum(D.h);
+  $('#d-opp-s').textContent = sum(oh);
+  $('#d-opp-n').textContent = o ? o.n + (o.a ? ' · بتلميح' : '') : 'بانتظار صديق';
+  pips('#d-me-p', D.h); pips('#d-opp-p', oh);
+  $('#feed').textContent = performance.now() < D.feedUntil ? D.feedMsg : statusText();
+}
+
+function evaluate() {
+  if (!D.on || !D.nr) return;
+  const ps = players(), idx = ps.findIndex((p) => p.sameTab);
+  if (idx > 1) { leaveDuel(); D.menu = true; D.full = true; renderPanel(); return; }
+  const oppP = ps.find((p, i) => !p.sameTab && i < 2) || null;
+  const id = oppP ? oppP.peer : null;
+  if (id !== D.oppId) {
+    const had = D.oppId !== null;
+    D.oppId = id; D.oppSeen = 0;
+    if (had || (id === null && (D.h.length || D.rd))) { D.m = 1; D.rd = false; D.h = []; pushPresence(); }
+  }
+  const o = oppP ? readPeer(oppP) : null; D.opp = o;
+  chatBox.hidden = !o;
+  if (o) for (const m of o.c) {
+    if (!Array.isArray(m) || !(+m[0] > (chat.seen[id] || 0))) continue;
+    chat.seen[id] = +m[0]; chatAdd(o.n, clean(m[1], 80));
+  }
+  D.first = idx === 0;
+  if (o && o.m > D.m) { D.m = o.m; D.rd = false; D.h = []; D.oppSeen = 0; pushPresence(); }
+  if (o && o.m === D.m) {
+    while (D.oppSeen < o.h.length) { D.turnAt = performance.now() + 1500; setTimeout(renderDuelHud, 1600); const v = o.h[D.oppSeen++]; feed(o.n + (v > 0 ? ' ثبّتها +' + v : ' أخطأ')); }
+  }
+  let ph;
+  if (!o) ph = 'lobby';
+  else if (o.m < D.m) ph = 'waitnew';
+  else if (!D.rd) ph = 'ready';
+  else if (!o.rd) ph = 'waitready';
+  else if (D.h.length < ROUNDS) ph = 'play';
+  else if (o.h.length < ROUNDS) ph = 'done';
+  else ph = 'final';
+  if (ph !== D.phase) { const prev = D.phase; D.phase = ph; onPhase(ph, prev); }
+  renderDuelHud(); renderPanel();
+}
+function onPhase(ph, prev) {
+  if (ph === 'play' && prev !== 'play') {
+    S.streak = 0; toast('ابدأ!', ROUNDS + ' رميات لكل لاعب', true);
+    if (S.mode === 'ready') newRound(true);
+  }
+  if (ph === 'final' && prev !== 'final') {
+    D.finalAt = performance.now();
+    const a = sum(D.h), b = sum(oppH());
+    if (a > b) { sfx.win(); confetti(S.b.x, S.b.y - 30); } else if (a < b) sfx.fail();
+    setTimeout(() => { if (D.on && D.phase === 'final') renderPanel(); }, 1600);
+  }
+  syncButtons();
+}
+
+async function startDuel(code) {
+  if (!D.room) return;
+  if (net.q && !net.found) { net.q = 0; lobbySend(); }
+  D.nick = clean(D.nick, 14);
+  try { localStorage.setItem('bf-nick', D.nick); } catch (e) {}
+  D.busy = true; D.err = ''; renderPanel();
+  let nr;
+  try { nr = await D.room.join('d-' + code); }
+  catch (e) {
+    D.busy = false;
+    D.err = e && e.code === 'not_permitted' ? 'التحدي غير متاح لحسابك. اطلب من صاحب الصفحة أن يدعوك من زر المشاركة.' : 'تعذّر الدخول إلى التحدي. جرّب مرة ثانية.';
+    renderPanel(); return;
+  }
+  D.busy = false; D.nr = nr; D.code = code; D.on = true; D.menu = false; D.full = false;
+  D.m = 1; D.rd = false; D.h = []; D.t = Date.now(); D.oppId = null; D.opp = null; D.oppSeen = 0; D.phase = 'off';
+  D.unsub = nr.onPeers(() => evaluate(), () => {
+    if (!D.on) return;
+    leaveDuel(); D.menu = true; D.err = 'انقطع الاتصال بالتحدي.'; renderPanel();
+  });
+  pushPresence(); evaluate(); syncButtons();
+}
+function leaveDuel() {
+  if (D.unsub) { D.unsub(); D.unsub = null; }
+  if (D.nr) { const nr = D.nr; D.nr = null; nr.leave().catch(() => {}); }
+  chatReset(); D.lastG = null; D.turnAt = 0; sendUntil = 0; D.on = false; D.menu = false; D.full = false; D.busy = false; D.phase = 'off'; D.code = '';
+  D.m = 1; D.rd = false; D.h = []; D.opp = null; D.oppId = null; D.oppSeen = 0; D.leaveArm = 0;
+  S.streak = 0; setHUD(false); renderDuelHud(); renderPanel(); syncButtons();
+}
+function joinFromInput() {
+  const c = clean(D.draftCode, 8).toLowerCase().replace(/[^a-z0-9]/g, '');
+  if (c.length < 4) { D.err = 'اكتب كود صديقك (4 خانات).'; renderPanel(); return; }
+  D.err = ''; startDuel(c);
+}
+function setReady() { D.rd = true; pushPresence(); evaluate(); }
+function rematch() {
+  D.m = Math.max(D.m, D.opp ? D.opp.m : 0) + 1; D.rd = true; D.h = []; D.oppSeen = 0;
+  pushPresence(); evaluate();
+}
+async function copyInvite(btn) {
+  const txt = 'تعال تحداني في تقليب القارورة! ' + location.origin + location.pathname + '?room=' + D.code;
+  let ok = true;
+  try { await navigator.clipboard.writeText(txt); } catch (e) { ok = false; }
+  btn.textContent = ok ? 'تم النسخ' : 'ما انسخ، أرسل الكود';
+  setTimeout(() => { btn.textContent = 'نسخ الدعوة'; }, 1800);
+}
+
+const btn = (label, click, cls, extra) => h('button', Object.assign({ class: 'btn' + (cls ? ' ' + cls : ''), type: 'button', on: { click } }, extra || {}), label);
+
+function viewInvite(title, body) {
+  title.textContent = 'صديقك يتحداك!';
+  const go = () => { if (!clean(D.nick, 14)) return; D.invite = false; joinFromInput(); };
+  body.append(
+    h('label', { for: 'nick' }, 'اكتب اسمك'),
+    h('input', { id: 'nick', type: 'text', maxlength: '14', autocomplete: 'off', value: D.nick, on: { input: (e) => { D.nick = e.target.value; }, keydown: (e) => { e.stopPropagation(); if (e.key === 'Enter') go(); } } }),
+    btn('دخول التحدي', go, 'primary wide'),
+    h('div', { class: 'acts' }, btn('إغلاق', () => { D.invite = false; D.menu = false; renderPanel(); })));
+}
+function viewMenu(title, body) {
+  if (D.invite) return viewInvite(title, body);
+  if (!D.kind) return viewChoose(title, body);
+  title.textContent = 'تحدّي صديق';
+  const ok = !!D.room;
+  const note = D.room === undefined ? 'جارٍ تجهيز التحدي…' : D.room === null ? 'تعذّر تحميل خدمة التحدي. تأكد من الإنترنت وحدّث الصفحة.' : '';
+  body.append(
+    h('p', { class: 'lead' }, 'تلعبون بالأدوار: لكل واحد ' + ROUNDS + ' مراحل، آخر مرحلتين بدون شكل القارورة، والأعلى نقاطاً يفوز.'),
+    h('label', { for: 'nick' }, 'اسمك'),
+    h('input', { id: 'nick', type: 'text', maxlength: '14', autocomplete: 'off', placeholder: 'مثلاً: سلطان', value: D.nick, on: { input: (e) => { D.nick = e.target.value; } } }),
+    btn(D.busy ? 'جارٍ الدخول…' : 'إنشاء تحدٍّ جديد', () => startDuel(genCode()), 'primary wide', { disabled: !ok || D.busy }),
+    h('p', { class: 'sep' }, 'أو انضم بكود صديقك'),
+    h('div', { class: 'row' },
+      h('input', { id: 'code', type: 'text', maxlength: '8', dir: 'ltr', autocomplete: 'off', autocapitalize: 'characters', placeholder: 'ABCD', 'aria-label': 'كود الصديق', value: D.draftCode, on: { input: (e) => { D.draftCode = e.target.value; } } }),
+      btn('انضمام', joinFromInput, '', { disabled: !ok || D.busy })),
+    D.err ? h('p', { class: 'err', role: 'alert' }, D.err) : null,
+    note ? h('p', { class: 'note' }, note) : null,
+    h('div', { class: 'acts' }, btn('إغلاق', () => { D.menu = false; renderPanel(); })));
+}
+function viewLobby(title, body) {
+  title.textContent = 'بانتظار صديقك';
+  const copy = btn('نسخ الدعوة', () => copyInvite(copy), 'primary');
+  body.append(
+    h('p', { class: 'lead' }, 'اضغط «نسخ الدعوة» وأرسل الرابط لصديقك، وبيدخل على طول.'),
+    h('div', { class: 'code' }, D.code.toUpperCase()),
+    h('div', { class: 'acts' }, copy, btn('إلغاء', () => leaveDuel())));
+}
+function viewReady(title, body) {
+  const name = D.opp ? D.opp.n : 'صديقك';
+  title.textContent = D.m > 1 ? 'جولة جديدة مع ' + name : name + ' دخل التحدي!';
+  const wait = D.phase === 'waitready' ? 'بانتظار ' + name + '…' : D.phase === 'waitnew' ? 'بانتظار ' + name + ' للجولة الجديدة…' : '';
+  body.append(
+    h('p', { class: 'lead' }, 'كل واحد عنده ' + ROUNDS + ' رميات. تلعبون بالأدوار، وكل واحد يشوف رمية الثاني.'),
+    h('div', { class: 'acts' },
+      btn(wait || 'جاهز!', setReady, 'primary', { disabled: !!wait }),
+      btn('خروج', () => leaveDuel())));
+}
+function viewFinal(title, body) {
+  const name = D.opp ? D.opp.n : 'صديقك', a = sum(D.h), b = sum(oppH());
+  title.textContent = a > b ? 'فزت!' : a < b ? 'فاز ' + name : 'تعادل!';
+  body.append(
+    h('div', { class: 'res' + (a > b ? ' win' : '') }, h('span', { class: 'nm' }, 'أنت'), h('b', null, a)),
+    h('div', { class: 'res' + (b > a ? ' win' : '') }, h('span', { class: 'nm' }, name), h('b', null, b)),
+    h('div', { class: 'acts' }, btn('جولة جديدة', rematch, 'primary'), btn('خروج', () => leaveDuel())));
+}
+function viewFull(title, body) {
+  title.textContent = 'الغرفة ممتلئة';
+  body.append(
+    h('p', { class: 'lead' }, 'هذا الكود فيه لاعبان بالفعل. اطلب من صديقك كوداً جديداً.'),
+    h('div', { class: 'acts' }, btn('رجوع', () => { D.full = false; renderPanel(); })));
+}
+function renderPanel() {
+  const pn = $('#panel'), body = $('#pn-body'), title = $('#pn-title');
+  let view = null;
+  if (D.on) {
+    const ph = D.phase;
+    if (ph === 'lobby') view = 'lobby';
+    else if (ph === 'ready' || ph === 'waitready' || ph === 'waitnew') view = 'ready';
+    else if (ph === 'final' && performance.now() - D.finalAt > 1500) view = 'final';
+  } else if (D.menu) view = D.full ? 'full' : 'menu';
+  if (!view) { pn.hidden = true; D.panelKey = ''; D.lastView = ''; return; }
+  const key = [view, D.phase, D.busy, D.err, D.room === undefined ? 'p' : D.room ? 'y' : 'n',
+    D.opp ? D.opp.n : '', sum(D.h), sum(oppH()), D.rd, D.code, D.m].join('|');
+  if (key === D.panelKey && !pn.hidden) return;
+  D.panelKey = key; pn.hidden = false; body.textContent = '';
+  ({ menu: viewMenu, lobby: viewLobby, ready: viewReady, final: viewFinal, full: viewFull })[view](title, body);
+  if (view !== D.lastView) {
+    D.lastView = view;
+    const first = body.querySelector('input, button');
+    if (first && first.focus) setTimeout(() => first.focus(), 0);
+  }
+}
+
+/* ---------- chat ---------- */
+const chat = { mine: [], seen: {}, unread: 0 };
+const chatLog = h('div', { class: 'chat-log', 'aria-live': 'polite' });
+const chatInput = h('input', { type: 'text', maxlength: '80', placeholder: 'اكتب رسالة…', 'aria-label': 'رسالة' });
+const chatWin = h('div', { class: 'chat-win' }, chatLog,
+  h('div', { class: 'chat-row' }, chatInput, h('button', { type: 'button', class: 'btn', on: { click: chatSend } }, 'إرسال')));
+const chatBtn = h('button', { type: 'button', class: 'btn', on: { click: () => { chatWin.hidden = !chatWin.hidden; chat.unread = 0; chatLabel(); } } });
+const chatBox = h('div', { class: 'chat', dir: 'rtl' }, chatWin, chatBtn);
+chatWin.hidden = true; chatBox.hidden = true; document.body.append(chatBox);
+function chatLabel() { chatBtn.textContent = '💬' + (chat.unread ? ' ' + chat.unread : ''); }
+function chatAdd(name, text) {
+  if (!text) return;
+  chatLog.append(h('p', null, h('b', null, name + ': '), text));
+  chatLog.scrollTop = chatLog.scrollHeight;
+  if (chatWin.hidden && name !== 'أنت') chat.unread++;
+  chatLabel();
+}
+function chatSend() {
+  const t = clean(chatInput.value, 80);
+  if (!t || !D.on) return;
+  chat.mine = chat.mine.concat([[Date.now(), t]]).slice(-5);
+  chatInput.value = ''; chatAdd('أنت', t); pushPresence();
+}
+function chatReset() {
+  chat.mine = []; chat.seen = {}; chat.unread = 0; chatLog.textContent = '';
+  chatWin.hidden = true; chatBox.hidden = true; chatLabel();
+}
+chatInput.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') chatSend(); });
+chatLabel();
+
+/* ---------- shop ---------- */
+const shop = h('div', { class: 'shop', dir: 'rtl' });
+shop.hidden = true; document.body.append(shop);
+function renderShop() {
+  shop.textContent = '';
+  const card = h('div', { class: 'shop-card' }, h('h2', null, 'المتجر 🛒'), h('p', null, 'رصيدك: ' + wallet.coins + ' 🪙'));
+  SKINS.forEach((k, i) => {
+    const own = wallet.own.includes(i);
+    const b = btn(wallet.use === i ? 'مستخدمة ✓' : own ? 'استخدم' : k[1] + ' 🪙', () => {
+      if (!own) { if (wallet.coins < k[1]) return; wallet.coins -= k[1]; wallet.own.push(i); }
+      wallet.use = i; skin = k; saveWallet(); renderShop();
+    }, '', { disabled: wallet.use === i || (!own && wallet.coins < k[1]) });
+    card.append(h('div', { class: 'shop-item' }, h('i', { style: 'background:' + k[2] + ';border-top:7px solid ' + k[4] }), h('span', null, k[0]), b));
+  });
+  card.append(btn('إغلاق', () => { shop.hidden = true; }));
+  shop.append(card);
+}
+$('#b-sound').after(btn('المتجر 🛒', () => { renderShop(); shop.hidden = false; }));
+
+/* ---------- online & random match ---------- */
+const badge = h('div', { class: 'online', dir: 'rtl' }, h('i'), h('span', null, 'جارٍ الاتصال…'));
+document.body.append(badge);
+const net = { room: null, q: 0, w: '', last: 0 };
+const setBadge = (t) => { badge.lastChild.textContent = t; };
+const lobbySend = () => { if (net.room) net.room.presence({ q: net.q, w: net.w }); };
+const reopen = () => { setBadge('جارٍ الاتصال…'); setTimeout(openLobby, 1000 + Math.random() * 3000); };
+function openLobby() {
+  if (!D.room) return setBadge('غير متصل');
+  joinRoom('lobby-v1').then((room) => {
+    net.room = room; net.last = Date.now();
+    room.onPeers(() => { net.last = Date.now(); match(); }, () => { net.room = null; reopen(); });
+    lobbySend();
+  }, reopen);
+}
+function match() {
+  if (!net.room) return;
+  const list = net.room.peers();
+  setBadge('المتواجدين الآن: ' + list.length);
+  if (!net.q || net.found) return;
+  const queue = list.filter((p) => p.presence.q > 0).sort((a, b) => a.presence.q - b.presence.q || (a.peer < b.peer ? -1 : 1));
+  const i = queue.findIndex((p) => p.isMe), first = queue[i - (i % 2)];
+  if (i < 0 || !queue[i - (i % 2) + 1]) return;
+  const code = clean(first.presence.w, 8);
+  net.found = true;
+  // صاحب الدور الأول ينشئ الجلسة، والثاني يدخل بعده بلحظة
+  setTimeout(() => { if (net.q) startDuel(code); net.found = false; stopSeek(); }, i % 2 ? 2000 : 0);
+}
+function stopSeek() { net.q = 0; lobbySend(); D.panelKey = ''; renderPanel(); }
+function seek() {
+  if (!clean(D.nick, 14)) { D.err = 'اكتب اسمك أول.'; renderPanel(); return; }
+  if (!net.room) { D.err = 'لسا نتصل بالسيرفر، جرّب بعد ثواني.'; renderPanel(); return; }
+  D.err = ''; net.q = Date.now(); net.w = 'r' + genCode() + genCode().slice(0, 3); lobbySend(); D.panelKey = ''; renderPanel(); match();
+}
+function viewChoose(title, body) {
+  title.textContent = 'العب مع أحد';
+  if (net.q) {
+    body.append(h('p', { class: 'lead' }, 'ندوّر لك على خصم… 🔎'), h('div', { class: 'acts' }, btn('إلغاء البحث', stopSeek)));
+    return;
+  }
+  body.append(
+    h('label', { for: 'nick' }, 'اسمك'),
+    h('input', { id: 'nick', type: 'text', maxlength: '14', autocomplete: 'off', value: D.nick, on: { input: (e) => { D.nick = e.target.value; }, keydown: (e) => e.stopPropagation() } }),
+    btn('🎲 شخص عشوائي', seek, 'primary wide'),
+    btn('🔒 جلسة خاصة', () => { D.kind = 'private'; D.err = ''; D.panelKey = ''; renderPanel(); }, 'wide'),
+    D.err ? h('p', { class: 'err', role: 'alert' }, D.err) : null,
+    h('div', { class: 'acts' }, btn('إغلاق', () => { D.menu = false; renderPanel(); })));
+}
+setInterval(() => { if (net.room && Date.now() - net.last > 12000) { net.room.leave(); net.room = null; reopen(); } }, 4000);
+openLobby();
+
+/* ---------- boot ---------- */
+layout();
+newRound(false);
+setHUD(false); syncButtons();
+const invite = (new URLSearchParams(location.search).get('room') || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 8);
+if (invite) {
+  D.draftCode = invite; if (D.nick) joinFromInput(); else { D.invite = true; D.menu = true; renderPanel(); }
+}
+if ('ResizeObserver' in window) new ResizeObserver(layout).observe(stage); else window.addEventListener('resize', layout);
+requestAnimationFrame(frame);
+})();
+</script>
+
+</body></html>

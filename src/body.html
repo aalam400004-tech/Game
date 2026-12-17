@@ -1,0 +1,51 @@
+<div id="app" dir="rtl" lang="ar">
+  <section id="hub" aria-label="اختيار اللعبة">
+    <div class="hub-in">
+      <header class="hub-head">
+        <div>
+          <h1>ساحة الألعاب</h1>
+          <p>اختر لعبتك وتحدّى أصحابك</p>
+        </div>
+        <div class="lvl" id="lvl"><b id="lvl-n">المستوى 1</b><span id="lvl-t">0 / 20</span><div class="bar0"><i id="lvl-b"></i></div></div>
+      </header>
+      <div class="grid" id="grid"></div>
+      <div class="hub-foot"><div class="online" id="badge"><i></i><span>جارٍ الاتصال…</span></div></div>
+    </div>
+  </section>
+
+  <section id="play" hidden>
+    <div id="stage"><canvas id="c" role="img" aria-label="منطقة اللعب: اسحب للخلف ثم أفلت"></canvas></div>
+    <header class="hud">
+      <div class="brand">
+        <button class="back" id="b-back" type="button">→ الرئيسية</button>
+        <h1 id="g-title"></h1>
+      </div>
+      <div class="stats" id="stats">
+        <div class="stat main" id="st-score"><b id="score">0</b><span>النقاط</span></div>
+        <div class="stat" id="st-streak"><b id="streak">0</b><span>متتالية</span></div>
+        <div class="stat"><b id="best">0</b><span>الأفضل</span></div>
+        <div class="stat coin"><b id="coins">0</b><span>عملاتك</span></div>
+      </div>
+      <div class="duelhud" id="duelhud" hidden>
+        <div class="row">
+          <div class="pl me"><span class="nm">أنت</span><b id="d-me-s">0</b><span class="pips" id="d-me-p"></span></div>
+          <div class="pl"><span class="nm" id="d-opp-n">بانتظار صديق</span><b id="d-opp-s">0</b><span class="pips" id="d-opp-p"></span></div>
+        </div>
+        <div class="feed" id="feed" aria-live="polite"></div>
+      </div>
+    </header>
+    <div id="toast" role="status" aria-live="polite"></div>
+    <p class="hint" id="hint"></p>
+    <div class="bar">
+      <button class="btn primary" id="b-duel" type="button">تحدّي صديق</button>
+      <button class="btn" id="b-assist" type="button" aria-pressed="true">التلميح: يعمل</button>
+      <button class="btn" id="b-sound" type="button" aria-pressed="true">الصوت: يعمل</button>
+      <button class="btn" id="b-shop" type="button">المتجر</button>
+    </div>
+  </section>
+
+  <section class="panel" id="panel" hidden role="dialog" aria-modal="true" aria-labelledby="pn-title">
+    <div class="card"><h2 id="pn-title"></h2><div id="pn-body"></div></div>
+  </section>
+  <section class="shop" id="shop" hidden role="dialog" aria-modal="true" aria-label="المتجر"></section>
+</div>
