@@ -157,6 +157,15 @@ GAMES.push((() => {
       const sk = SK[Math.round(p[0])] || SK[0];
       return { pucks: g.unpack(p, false), skin: sk, oppSkin: g.skin() };
     },
+    // playing the computer: the board is local, so flip whose pucks are whose for the computer's throw
+    botSkin: OPP,
+    botSide(on) {
+      for (const p of g.board) p.own = 1 - p.own;
+      g.oppSkin = on ? (SK[wal('puck').use] || SK[0]) : OPP;
+      if (g.st) { g.st.pucks = g.board.slice(); g.st.p = mkPuck(-999, -999, 1); g.st.p.off = true; }
+    },
+    botSnap() { return { board: g.board.map((p) => Object.assign({}, p)), shots: g.shots }; },
+    botRestore(s) { g.board = s.board.map((p) => Object.assign({}, p)); g.shots = s.shots; },
     turnStart(opp, info) {
       if ((info && info.n === 0 && info.first) || !opp) { g.clear(); return; }
       g.board = g.unpack(opp, true); g.oppSkin = SK[Math.round(opp[0])] || OPP;

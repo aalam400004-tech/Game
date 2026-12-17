@@ -9,12 +9,12 @@ const UI = { sheet: null, err: '', cloud: null };
 const D = {
   room: NET, nr: null, on: false, menu: false, full: false, busy: false, err: '', code: '', kind: '', invite: false,
   m: 1, rd: false, h: [], t: 0, nick: PREF.nick, draftCode: '', oppId: null, opp: null, oppSeen: 0, first: false, turnAt: 0,
-  phase: 'off', finalAt: 0, panelKey: '', lastView: '', leaveArm: 0, unsub: null, feedMsg: '', feedUntil: 0, lastG: null
+  phase: 'off', bot: null, finalAt: 0, panelKey: '', lastView: '', leaveArm: 0, unsub: null, feedMsg: '', feedUntil: 0, lastG: null
 };
-const hintOff = () => D.on && D.phase === 'play' && D.h.length >= 3;
+const hintOff = () => D.on && (S.bot ? BOT.h.length >= 3 : D.phase === 'play' && D.h.length >= 3);
 host.hintOff = hintOff;
-host.skin = () => (GAME ? GAME.skins[wal(GAME.id).use] || null : null);
-host.streak = () => S.streak;
+host.skin = () => (GAME ? (S.bot ? botSkin() : GAME.skins[wal(GAME.id).use] || null) : null);
+host.streak = () => (S.bot ? BOT.streak : S.streak);
 host.solo = () => !D.on;
 
 /* ---------- hub ---------- */
@@ -99,6 +99,7 @@ function toast(big, sub, good) {
 
 /* ---------- round flow ---------- */
 function finish(res) {
+  if (S.bot) return botFinish(res);
   S.mode = 'result'; S.resultT = 2.1;
   const duel = D.on && D.phase === 'play', w = wal(GAME.id);
   if (res.ok) {
@@ -148,24 +149,25 @@ function frame(now) {
 }
 function tick(dt, now) {
   const mt = D.on && D.phase === 'play' && myTurn();
-  if (mt && !S.wasTurn) { GAME.turnStart(D.opp && D.opp.g, { first: D.first, n: D.h.length }); if (S.mode === 'ready') GAME.reset(); }
+  if (mt && !S.wasTurn) { if (!D.bot) GAME.turnStart(D.opp && D.opp.g, { first: D.first, n: D.h.length }); if (S.mode === 'ready') GAME.reset(); }
   S.wasTurn = mt;
-  const res = GAME.update(dt, S.mode);
+  if (!S.bot && S.mode === 'ready' && botTurn() && performance.now() > (S.botWait || 0)) botBegin();
+  const res = S.bot ? botStep(dt) : GAME.update(dt, S.mode);
   if (res && S.mode === 'flying') finish(res);
-  if (S.mode === 'result') { S.resultT -= dt; if (S.resultT <= 0) { S.mode = 'ready'; GAME.reset(); } }
+  if (S.mode === 'result') { S.resultT -= dt; if (S.resultT <= 0) { S.mode = 'ready'; if (S.bot) { botEnd(); S.botWait = performance.now() + 400; } GAME.reset(); } }
   FX.update(dt);
   const wv = watching();
   if (wv) smoothWatch(dt); else W.cur = null;
   let st = GAME.st;
   if (wv && W.cur) { try { st = GAME.watchState(W.cur); } catch (e) { st = GAME.st; } }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  GAME.draw(ctx, st, now, { aiming: S.mode === 'aiming' && !wv, hintOff: hintOff(), watch: !!wv });
+  GAME.draw(ctx, st, now, { aiming: (S.mode === 'aiming' && !wv) || !!(S.bot && S.bot.phase === 'aim'), hintOff: hintOff(), watch: !!wv });
   View.world(ctx); FX.draw(ctx);
   View.screen(ctx); drawDrag(now);
 }
 function drawDrag(now) {
-  const d = S.drag, c = ctx;
-  if (S.mode === 'aiming' && d) {
+  const bd = botDrag(), d = bd || S.drag, c = ctx;
+  if ((S.mode === 'aiming' || bd) && d) {
     c.save(); c.setLineDash([2, 7]); c.lineCap = 'round'; c.lineWidth = 3; c.strokeStyle = 'rgba(18,40,60,.5)';
     c.beginPath(); c.moveTo(d.sx, d.sy); c.lineTo(d.cx, d.cy); c.stroke(); c.setLineDash([]);
     c.fillStyle = 'rgba(255,255,255,.8)'; c.strokeStyle = C.ink; c.lineWidth = 2;
@@ -286,6 +288,7 @@ function pips(sel, arr) {
 }
 function statusText() {
   const on = D.opp ? D.opp.n : 'صديقك';
+  if (S.bot && S.bot.phase === 'think') return '🤖 الكمبيوتر يفكّر…';
   if (D.phase === 'play' && !myTurn()) return 'دور ' + on + ' 👀';
   if (D.phase === 'play') return 'دورك! المرحلة ' + (D.h.length + 1) + ' من ' + ROUNDS + (hintOff() ? ' · بدون تلميح 🔥' : '');
   if (D.phase === 'done') return 'خلّصت رمياتك. بانتظار ' + on + ' (' + oppH().length + '/' + ROUNDS + ')';
@@ -323,7 +326,7 @@ function evaluate() {
       chat.seen.add(k); if (!chat.muted) chatAdd(o.n, clean(m[1], 80));
     }
   }
-  D.opp = o; chatBox.hidden = !o;
+  D.opp = o; chatBox.hidden = !o || !!D.bot;
   if (o && o.m > D.m) { D.m = o.m; D.rd = false; D.h = []; D.oppSeen = 0; pushPresence(); }
   if (o && o.m === D.m) {
     while (D.oppSeen < o.h.length) {
@@ -351,7 +354,7 @@ function onPhase(ph, prev) {
   if (ph === 'final' && prev !== 'final') {
     D.finalAt = performance.now();
     const a = sum(D.h), b = sum(oppH());
-    if (a > b) { sfx.win(); FX.confetti(View.LW / 2, View.LH * 0.4); { const bonus = WIN_BONUS * Cloud.mult(); wal(GAME.id).coins += bonus; Cloud.earn(GAME.id, bonus); } saveWallets(); setHUD(false); }
+    if (a > b) { sfx.win(); FX.confetti(View.LW / 2, View.LH * 0.4); { const bonus = (D.bot ? BOT_LV[D.bot].bonus : WIN_BONUS) * Cloud.mult(); wal(GAME.id).coins += bonus; Cloud.earn(GAME.id, bonus); } saveWallets(); setHUD(false); }
     else if (a < b) sfx.fail();
     setTimeout(() => { if (D.on && D.phase === 'final') { D.panelKey = ''; renderPanel(); } }, 1600);
   }
@@ -366,6 +369,9 @@ async function startDuel(code) {
   try { nr = await D.room.join('d-' + GAME.id + '-' + code); }
   catch (e) { D.busy = false; D.err = 'تعذّر الدخول إلى التحدي. تأكد من الإنترنت وجرّب مرة ثانية.'; renderPanel(); return; }
   if (!GAME) { nr.leave(); return; }
+  enterDuel(nr, code);
+}
+function enterDuel(nr, code) {
   D.busy = false; D.nr = nr; D.code = code; D.on = true; D.menu = false; D.full = false; D.invite = false;
   D.m = 1; D.rd = false; D.h = []; D.t = Date.now(); D.oppId = null; D.opp = null; D.oppSeen = 0; D.phase = 'off';
   D.unsub = nr.onPeers(() => evaluate(), () => {
@@ -375,6 +381,8 @@ async function startDuel(code) {
   pushPresence(); evaluate(); syncButtons();
 }
 function leaveDuel() {
+  if (S.bot) { botEnd(); S.mode = 'ready'; }
+  D.bot = null; BOT.room = null;
   if (D.unsub) { D.unsub(); D.unsub = null; }
   if (D.nr) { const nr = D.nr; D.nr = null; nr.leave().catch(() => {}); }
   chatReset(); D.lastG = null; D.turnAt = 0; sendUntil = 0; D.on = false; D.menu = false; D.full = false; D.busy = false; D.phase = 'off'; D.code = '';
@@ -428,13 +436,32 @@ function viewInvite(title, body) {
     note ? el('p', { class: 'err', role: 'alert' }, note) : null,
     el('div', { class: 'acts' }, btn('إغلاق', () => { D.invite = false; D.menu = false; renderPanel(); })));
 }
+const botLevels = () => el('div', { class: 'row lvl' },
+  btn('🙂 سهل', () => startBot('easy')), btn('😐 وسط', () => startBot('mid')), btn('😈 صعب', () => startBot('hard')));
 function viewChoose(title, body) {
   title.textContent = 'العب مع أحد';
-  if (net.q) { body.append(el('p', { class: 'lead' }, 'ندوّر لك على خصم في ' + GAME.name + '… 🔎'), el('div', { class: 'acts' }, btn('إلغاء البحث', stopSeek))); return; }
+  if (net.q) {
+    body.append(el('p', { class: 'lead' }, 'ندوّر لك على خصم في ' + GAME.name + '… 🔎 أول ما يدخل أحد يبدأ التحدي على طول.'),
+      el('p', { class: 'sep' }, 'ما تبي تنتظر؟ العب مع الكمبيوتر'), botLevels(),
+      el('div', { class: 'acts' }, btn('إلغاء البحث', stopSeek)));
+    return;
+  }
   const note = netNote();
+  if (D.kind === 'random') {
+    title.textContent = 'شخص عشوائي';
+    body.append(
+      el('p', { class: 'lead' }, 'الموقع جديد، فممكن ما تلقى أحد على طول. اختر:'),
+      el('label', { for: 'nick' }, 'اسمك'), nickInput(seek),
+      btn('👥 انتظر لين يدخل لاعب', seek, 'primary wide', { disabled: !D.room }),
+      el('p', { class: 'sep' }, 'أو العب مع الكمبيوتر، واختر الصعوبة'), botLevels(),
+      D.err ? el('p', { class: 'err', role: 'alert' }, D.err) : null,
+      note ? el('p', { class: 'err', role: 'alert' }, note) : null,
+      el('div', { class: 'acts' }, btn('رجوع', () => { D.kind = ''; D.err = ''; renderPanel(); }), btn('إغلاق', () => { D.menu = false; renderPanel(); })));
+    return;
+  }
   body.append(
     el('label', { for: 'nick' }, 'اسمك'), nickInput(null),
-    btn('🎲 شخص عشوائي', seek, 'primary wide', { disabled: !D.room }),
+    btn('🎲 شخص عشوائي', () => { D.kind = 'random'; D.err = ''; D.panelKey = ''; renderPanel(); }, 'primary wide'),
     btn('🔒 جلسة خاصة مع صديق', () => { D.kind = 'private'; D.err = ''; D.panelKey = ''; renderPanel(); }, 'wide', { disabled: !D.room }),
     D.err ? el('p', { class: 'err', role: 'alert' }, D.err) : null,
     note ? el('p', { class: 'err', role: 'alert' }, note) : null,
@@ -442,7 +469,7 @@ function viewChoose(title, body) {
 }
 function viewMenu(title, body) {
   if (D.invite) return viewInvite(title, body);
-  if (!D.kind) return viewChoose(title, body);
+  if (!D.kind || D.kind === 'random') return viewChoose(title, body);
   title.textContent = 'تحدّي صديق';
   const ok = !!D.room, note = netNote();
   body.append(
@@ -480,7 +507,7 @@ function viewFinal(title, body) {
   body.append(
     el('div', { class: 'res' + (a > b ? ' win' : '') }, el('span', { class: 'nm' }, 'أنت'), el('b', null, a)),
     el('div', { class: 'res' + (b > a ? ' win' : '') }, el('span', { class: 'nm' }, name), el('b', null, b)),
-    a > b ? el('p', { class: 'note' }, 'بونص الفوز: +' + WIN_BONUS + ' 🪙') : null,
+    a > b ? el('p', { class: 'note' }, 'بونص الفوز: +' + (D.bot ? BOT_LV[D.bot].bonus : WIN_BONUS) + ' 🪙') : null,
     el('div', { class: 'acts' }, btn('جولة جديدة', rematch, 'primary'), btn('خروج', () => leaveDuel())));
 }
 function viewFull(title, body) {
