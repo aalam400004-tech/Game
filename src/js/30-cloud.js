@@ -36,7 +36,7 @@ const Cloud = {
       const dp = Math.min(p.dp, 50);
       if (Date.now() - this.lastAt < dp * 1000 + 800) return;   // rules: at most one throw per second
       const earn = Math.min(p.earn, (dp * 60 + 20) * this.mult()), w = wal(gid), F = this.F();
-      p.dp -= dp; p.earn = 0; this.savePend();
+      p.dp -= dp; p.earn -= earn; this.savePend();   // over the rules' cap (e.g. a win bonus): carried to the next write
       const b = F.writeBatch(this.db);
       b.update(F.doc(this.db, 'wallets', this.uid, 'games', gid), { plays: F.increment(dp), coins: F.increment(earn), best: Math.min(100000, w.best), op: 'play', ref: '', at: F.serverTimestamp() });
       b.update(F.doc(this.db, 'players', this.uid), { plays: F.increment(dp), ['b_' + gid]: Math.min(100000, w.best), seen: F.serverTimestamp() });

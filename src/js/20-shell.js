@@ -1,5 +1,12 @@
 /* ================= shell: hub, loop, input, duel, chat, shop, matchmaking ================= */
-const ROUNDS = 5, WIN_BONUS = 20;
+const ROUNDS = 5, WIN_BONUS = 100, TIE_MAX = 20;
+// a tie after the 5 rounds goes to sudden death: one more throw each until someone leads (both sides compute the same)
+function need(a, b) {
+  let n = ROUNDS;
+  while (n < ROUNDS + TIE_MAX && a.length >= n && b.length >= n && sum(a.slice(0, n)) === sum(b.slice(0, n))) n++;
+  return n;
+}
+const roundTag = (k) => k > ROUNDS ? 'ترجيح ' + (k - ROUNDS) : k + '/' + ROUNDS;
 const stage = $('#stage'), hubEl = $('#hub'), playEl = $('#play');
 let GAME = null;
 const S = { view: 'hub', mode: 'ready', score: 0, streak: 0, throws: 0, drag: null, resultT: 0, wasTurn: false, lkey: '' };
@@ -9,12 +16,12 @@ const UI = { sheet: null, err: '', cloud: null };
 const D = {
   room: NET, nr: null, on: false, menu: false, full: false, busy: false, err: '', code: '', kind: '', invite: false,
   m: 1, rd: false, h: [], t: 0, nick: PREF.nick, draftCode: '', oppId: null, opp: null, oppSeen: 0, first: false, turnAt: 0,
-  phase: 'off', finalAt: 0, panelKey: '', lastView: '', leaveArm: 0, unsub: null, feedMsg: '', feedUntil: 0, lastG: null
+  phase: 'off', bot: null, finalAt: 0, panelKey: '', lastView: '', leaveArm: 0, unsub: null, feedMsg: '', feedUntil: 0, lastG: null
 };
-const hintOff = () => D.on && D.phase === 'play' && D.h.length >= 3;
+const hintOff = () => D.on && (S.bot ? BOT.h.length >= 3 : D.phase === 'play' && D.h.length >= 3);
 host.hintOff = hintOff;
-host.skin = () => (GAME ? GAME.skins[wal(GAME.id).use] || null : null);
-host.streak = () => S.streak;
+host.skin = () => (GAME ? (S.bot ? botSkin() : GAME.skins[wal(GAME.id).use] || null) : null);
+host.streak = () => (S.bot ? BOT.streak : S.streak);
 host.solo = () => !D.on;
 
 /* ---------- hub ---------- */
@@ -99,6 +106,7 @@ function toast(big, sub, good) {
 
 /* ---------- round flow ---------- */
 function finish(res) {
+  if (S.bot) return botFinish(res);
   S.mode = 'result'; S.resultT = 2.1;
   const duel = D.on && D.phase === 'play', w = wal(GAME.id);
   if (res.ok) {
@@ -107,13 +115,13 @@ function finish(res) {
     S.streak++; w.coins += pts * cm; Cloud.earn(GAME.id, pts * cm);
     if (duel) D.h = D.h.concat([pts]);
     else { S.score += pts; if (S.score > w.best) w.best = S.score; }
-    const tail = duel ? '  ·  ' + D.h.length + '/' + ROUNDS : (S.streak > 1 ? '  ·  ' + S.streak + ' متتالية' : '');
+    const tail = duel ? '  ·  ' + roundTag(D.h.length) : (S.streak > 1 ? '  ·  ' + S.streak + ' متتالية' : '');
     toast(res.title, '+' + pts + (mult > 1 ? '  ×' + mult : '') + (cm > 1 ? '  🪙×' + cm : '') + (res.sub ? '  ·  ' + res.sub : '') + tail, true);
     FX.confetti(res.x, res.y); sfx.win();
   } else {
     S.streak = 0; sfx.fail();
     if (duel) D.h = D.h.concat([0]);
-    toast(res.title, (res.sub || '') + (duel ? '  ·  ' + D.h.length + '/' + ROUNDS : ''), false);
+    toast(res.title, (res.sub || '') + (duel ? '  ·  ' + roundTag(D.h.length) : ''), false);
   }
   saveWallets(); setHUD(res.ok && !duel);
   if (duel) { pushPresence(); evaluate(); }
@@ -148,24 +156,25 @@ function frame(now) {
 }
 function tick(dt, now) {
   const mt = D.on && D.phase === 'play' && myTurn();
-  if (mt && !S.wasTurn) { GAME.turnStart(D.opp && D.opp.g, { first: D.first, n: D.h.length }); if (S.mode === 'ready') GAME.reset(); }
+  if (mt && !S.wasTurn) { if (!D.bot) GAME.turnStart(D.opp && D.opp.g, { first: D.first, n: D.h.length }); if (S.mode === 'ready') GAME.reset(); }
   S.wasTurn = mt;
-  const res = GAME.update(dt, S.mode);
+  if (!S.bot && S.mode === 'ready' && botTurn() && performance.now() > (S.botWait || 0)) botBegin();
+  const res = S.bot ? botStep(dt) : GAME.update(dt, S.mode);
   if (res && S.mode === 'flying') finish(res);
-  if (S.mode === 'result') { S.resultT -= dt; if (S.resultT <= 0) { S.mode = 'ready'; GAME.reset(); } }
+  if (S.mode === 'result') { S.resultT -= dt; if (S.resultT <= 0) { S.mode = 'ready'; if (S.bot) { botEnd(); S.botWait = performance.now() + 400; } GAME.reset(); } }
   FX.update(dt);
   const wv = watching();
   if (wv) smoothWatch(dt); else W.cur = null;
   let st = GAME.st;
   if (wv && W.cur) { try { st = GAME.watchState(W.cur); } catch (e) { st = GAME.st; } }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  GAME.draw(ctx, st, now, { aiming: S.mode === 'aiming' && !wv, hintOff: hintOff(), watch: !!wv });
+  GAME.draw(ctx, st, now, { aiming: (S.mode === 'aiming' && !wv) || !!(S.bot && S.bot.phase === 'aim'), hintOff: hintOff(), watch: !!wv });
   View.world(ctx); FX.draw(ctx);
   View.screen(ctx); drawDrag(now);
 }
 function drawDrag(now) {
-  const d = S.drag, c = ctx;
-  if (S.mode === 'aiming' && d) {
+  const bd = botDrag(), d = bd || S.drag, c = ctx;
+  if ((S.mode === 'aiming' || bd) && d) {
     c.save(); c.setLineDash([2, 7]); c.lineCap = 'round'; c.lineWidth = 3; c.strokeStyle = 'rgba(18,40,60,.5)';
     c.beginPath(); c.moveTo(d.sx, d.sy); c.lineTo(d.cx, d.cy); c.stroke(); c.setLineDash([]);
     c.fillStyle = 'rgba(255,255,255,.8)'; c.strokeStyle = C.ink; c.lineWidth = 2;
@@ -255,7 +264,7 @@ function genCode() {
 // what another player's page says about them is untrusted: keep only what we can show
 function readPeer(p) {
   const x = p.presence || {};
-  const hh = Array.isArray(x.h) ? x.h.slice(0, ROUNDS).map((v) => clamp(Math.round(+v) || 0, 0, 60)) : [];
+  const hh = Array.isArray(x.h) ? x.h.slice(0, ROUNDS + TIE_MAX).map((v) => clamp(Math.round(+v) || 0, 0, 60)) : [];
   const g = Array.isArray(x.g) && x.g.length <= 64 && x.g.every(Number.isFinite) ? x.g : null;
   return { n: clean(x.n, 14) || 'لاعب', m: clamp(Math.round(+x.m) || 1, 1, 999), rd: x.rd === true, g, c: Array.isArray(x.c) ? x.c.slice(-5) : [], h: hh, a: x.a === 1 };
 }
@@ -282,13 +291,17 @@ const myTurn = () => D.phase === 'play' && performance.now() > (D.turnAt || 0) &
 function feed(msg) { D.feedMsg = msg; D.feedUntil = performance.now() + 3200; renderDuelHud(); setTimeout(renderDuelHud, 3300); }
 function pips(sel, arr) {
   const e = $(sel); e.textContent = '';
-  for (let i = 0; i < ROUNDS; i++) e.append(el('i', { class: 'pip' + (i < arr.length ? (arr[i] > 0 ? ' w' : ' l') : '') }));
+  const n = D.on ? Math.max(ROUNDS, need(D.h, oppH())) : ROUNDS;
+  e.classList.toggle('tie', n > ROUNDS);
+  for (let i = 0; i < n; i++) e.append(el('i', { class: 'pip' + (i < arr.length ? (arr[i] > 0 ? ' w' : ' l') : '') }));
 }
 function statusText() {
   const on = D.opp ? D.opp.n : 'صديقك';
+  if (S.bot && S.bot.phase === 'think') return '🤖 الكمبيوتر يفكّر…';
   if (D.phase === 'play' && !myTurn()) return 'دور ' + on + ' 👀';
+  if (D.phase === 'play' && D.h.length >= ROUNDS) return 'دورك! ضربة ترجيح ' + (D.h.length - ROUNDS + 1) + ' ⚡ اللي يتقدّم يفوز';
   if (D.phase === 'play') return 'دورك! المرحلة ' + (D.h.length + 1) + ' من ' + ROUNDS + (hintOff() ? ' · بدون تلميح 🔥' : '');
-  if (D.phase === 'done') return 'خلّصت رمياتك. بانتظار ' + on + ' (' + oppH().length + '/' + ROUNDS + ')';
+  if (D.phase === 'done') return 'خلّصت رمياتك. بانتظار ' + on + ' (' + roundTag(oppH().length) + ')';
   return '';
 }
 function renderDuelHud() {
@@ -323,7 +336,7 @@ function evaluate() {
       chat.seen.add(k); if (!chat.muted) chatAdd(o.n, clean(m[1], 80));
     }
   }
-  D.opp = o; chatBox.hidden = !o;
+  D.opp = o; chatBox.hidden = !o || !!D.bot;
   if (o && o.m > D.m) { D.m = o.m; D.rd = false; D.h = []; D.oppSeen = 0; pushPresence(); }
   if (o && o.m === D.m) {
     while (D.oppSeen < o.h.length) {
@@ -336,14 +349,21 @@ function evaluate() {
   else if (o.m < D.m) ph = 'waitnew';
   else if (!D.rd) ph = 'ready';
   else if (!o.rd) ph = 'waitready';
-  else if (D.h.length < ROUNDS) ph = 'play';
-  else if (o.h.length < ROUNDS) ph = 'done';
+  else if (D.h.length < need(D.h, o.h)) ph = 'play';
+  else if (o.h.length < need(D.h, o.h)) ph = 'done';
   else ph = 'final';
+  const nd = o && o.m === D.m ? need(D.h, o.h) : ROUNDS;
+  if (nd > ROUNDS && nd > (D.tieSeen || ROUNDS) && ph !== 'final') {
+    D.tieSeen = nd;
+    if (nd === ROUNDS + 1) setTimeout(() => { if (D.on) { toast('تعادل! ⚡', 'ضربة ترجيح: كل واحد يرمي لين يتقدّم واحد', true); sfx.win(); } }, 1300);
+  }
+  if (nd === ROUNDS) D.tieSeen = 0;
   if (ph !== D.phase) { const prev = D.phase; D.phase = ph; onPhase(ph, prev); }
   renderDuelHud(); renderPanel();
 }
 function onPhase(ph, prev) {
-  if (ph === 'play' && prev !== 'play') {
+  if (ph === 'play' && prev === 'done') { /* sudden death after a tie: keep the board, streak and turn order */ }
+  else if (ph === 'play' && prev !== 'play') {
     S.streak = 0; S.wasTurn = false; if (GAME.clear) GAME.clear();
     toast('ابدأ!', ROUNDS + ' رميات لكل لاعب', true);
     if (S.mode === 'ready') GAME.reset();
@@ -351,7 +371,7 @@ function onPhase(ph, prev) {
   if (ph === 'final' && prev !== 'final') {
     D.finalAt = performance.now();
     const a = sum(D.h), b = sum(oppH());
-    if (a > b) { sfx.win(); FX.confetti(View.LW / 2, View.LH * 0.4); { const bonus = WIN_BONUS * Cloud.mult(); wal(GAME.id).coins += bonus; Cloud.earn(GAME.id, bonus); } saveWallets(); setHUD(false); }
+    if (a > b) { sfx.win(); FX.confetti(View.LW / 2, View.LH * 0.4); { const bonus = (D.bot ? BOT_LV[D.bot].bonus : WIN_BONUS) * Cloud.mult(); wal(GAME.id).coins += bonus; Cloud.earn(GAME.id, bonus); } saveWallets(); setHUD(false); }
     else if (a < b) sfx.fail();
     setTimeout(() => { if (D.on && D.phase === 'final') { D.panelKey = ''; renderPanel(); } }, 1600);
   }
@@ -366,6 +386,9 @@ async function startDuel(code) {
   try { nr = await D.room.join('d-' + GAME.id + '-' + code); }
   catch (e) { D.busy = false; D.err = 'تعذّر الدخول إلى التحدي. تأكد من الإنترنت وجرّب مرة ثانية.'; renderPanel(); return; }
   if (!GAME) { nr.leave(); return; }
+  enterDuel(nr, code);
+}
+function enterDuel(nr, code) {
   D.busy = false; D.nr = nr; D.code = code; D.on = true; D.menu = false; D.full = false; D.invite = false;
   D.m = 1; D.rd = false; D.h = []; D.t = Date.now(); D.oppId = null; D.opp = null; D.oppSeen = 0; D.phase = 'off';
   D.unsub = nr.onPeers(() => evaluate(), () => {
@@ -375,6 +398,8 @@ async function startDuel(code) {
   pushPresence(); evaluate(); syncButtons();
 }
 function leaveDuel() {
+  if (S.bot) { botEnd(); S.mode = 'ready'; }
+  D.bot = null; BOT.room = null;
   if (D.unsub) { D.unsub(); D.unsub = null; }
   if (D.nr) { const nr = D.nr; D.nr = null; nr.leave().catch(() => {}); }
   chatReset(); D.lastG = null; D.turnAt = 0; sendUntil = 0; D.on = false; D.menu = false; D.full = false; D.busy = false; D.phase = 'off'; D.code = '';
@@ -428,13 +453,32 @@ function viewInvite(title, body) {
     note ? el('p', { class: 'err', role: 'alert' }, note) : null,
     el('div', { class: 'acts' }, btn('إغلاق', () => { D.invite = false; D.menu = false; renderPanel(); })));
 }
+const botLevels = () => el('div', { class: 'row lvl' },
+  btn('🙂 سهل', () => startBot('easy')), btn('😐 وسط', () => startBot('mid')), btn('😈 صعب', () => startBot('hard')));
 function viewChoose(title, body) {
   title.textContent = 'العب مع أحد';
-  if (net.q) { body.append(el('p', { class: 'lead' }, 'ندوّر لك على خصم في ' + GAME.name + '… 🔎'), el('div', { class: 'acts' }, btn('إلغاء البحث', stopSeek))); return; }
+  if (net.q) {
+    body.append(el('p', { class: 'lead' }, 'ندوّر لك على خصم في ' + GAME.name + '… 🔎 أول ما يدخل أحد يبدأ التحدي على طول.'),
+      el('p', { class: 'sep' }, 'ما تبي تنتظر؟ العب مع الكمبيوتر'), botLevels(),
+      el('div', { class: 'acts' }, btn('إلغاء البحث', stopSeek)));
+    return;
+  }
   const note = netNote();
+  if (D.kind === 'random') {
+    title.textContent = 'شخص عشوائي';
+    body.append(
+      el('p', { class: 'lead' }, 'الموقع جديد، فممكن ما تلقى أحد على طول. اختر:'),
+      el('label', { for: 'nick' }, 'اسمك'), nickInput(seek),
+      btn('👥 انتظر لين يدخل لاعب', seek, 'primary wide', { disabled: !D.room }),
+      el('p', { class: 'sep' }, 'أو العب مع الكمبيوتر، واختر الصعوبة'), botLevels(),
+      D.err ? el('p', { class: 'err', role: 'alert' }, D.err) : null,
+      note ? el('p', { class: 'err', role: 'alert' }, note) : null,
+      el('div', { class: 'acts' }, btn('رجوع', () => { D.kind = ''; D.err = ''; renderPanel(); }), btn('إغلاق', () => { D.menu = false; renderPanel(); })));
+    return;
+  }
   body.append(
     el('label', { for: 'nick' }, 'اسمك'), nickInput(null),
-    btn('🎲 شخص عشوائي', seek, 'primary wide', { disabled: !D.room }),
+    btn('🎲 شخص عشوائي', () => { D.kind = 'random'; D.err = ''; D.panelKey = ''; renderPanel(); }, 'primary wide'),
     btn('🔒 جلسة خاصة مع صديق', () => { D.kind = 'private'; D.err = ''; D.panelKey = ''; renderPanel(); }, 'wide', { disabled: !D.room }),
     D.err ? el('p', { class: 'err', role: 'alert' }, D.err) : null,
     note ? el('p', { class: 'err', role: 'alert' }, note) : null,
@@ -442,11 +486,11 @@ function viewChoose(title, body) {
 }
 function viewMenu(title, body) {
   if (D.invite) return viewInvite(title, body);
-  if (!D.kind) return viewChoose(title, body);
+  if (!D.kind || D.kind === 'random') return viewChoose(title, body);
   title.textContent = 'تحدّي صديق';
   const ok = !!D.room, note = netNote();
   body.append(
-    el('p', { class: 'lead' }, 'تلعبون بالأدوار: لكل واحد ' + ROUNDS + ' مراحل، آخر مرحلتين بدون تلميح، والأعلى نقاطاً يفوز.'),
+    el('p', { class: 'lead' }, 'تلعبون بالأدوار: لكل واحد ' + ROUNDS + ' مراحل، آخر مرحلتين بدون تلميح، والأعلى نقاطاً يفوز. وإذا تعادلتوا تكملون ضربة ضربة لين يفوز واحد.'),
     el('label', { for: 'nick' }, 'اسمك'), nickInput(null),
     btn(D.busy ? 'جارٍ الدخول…' : 'إنشاء تحدٍّ جديد', () => startDuel(genCode()), 'primary wide', { disabled: !ok || D.busy }),
     el('p', { class: 'sep' }, 'أو انضم بكود صديقك'),
@@ -471,7 +515,7 @@ function viewReady(title, body) {
   title.textContent = D.m > 1 ? 'جولة جديدة مع ' + name : name + ' دخل التحدي!';
   const wait = D.phase === 'waitready' ? 'بانتظار ' + name + '…' : D.phase === 'waitnew' ? 'بانتظار ' + name + ' للجولة الجديدة…' : '';
   body.append(
-    el('p', { class: 'lead' }, 'لعبة ' + GAME.name + '. كل واحد عنده ' + ROUNDS + ' رميات. تلعبون بالأدوار، وكل واحد يشوف رمية الثاني.'),
+    el('p', { class: 'lead' }, 'لعبة ' + GAME.name + '. كل واحد عنده ' + ROUNDS + ' رميات. تلعبون بالأدوار، وكل واحد يشوف رمية الثاني. التعادل يكمّل بضربات ترجيح، والفايز ياخذ ' + WIN_BONUS + ' 🪙.'),
     el('div', { class: 'acts' }, btn(wait || 'جاهز!', setReady, 'primary', { disabled: !!wait }), btn('خروج', () => leaveDuel())));
 }
 function viewFinal(title, body) {
@@ -480,7 +524,7 @@ function viewFinal(title, body) {
   body.append(
     el('div', { class: 'res' + (a > b ? ' win' : '') }, el('span', { class: 'nm' }, 'أنت'), el('b', null, a)),
     el('div', { class: 'res' + (b > a ? ' win' : '') }, el('span', { class: 'nm' }, name), el('b', null, b)),
-    a > b ? el('p', { class: 'note' }, 'بونص الفوز: +' + WIN_BONUS + ' 🪙') : null,
+    a > b ? el('p', { class: 'note' }, 'بونص الفوز: +' + (D.bot ? BOT_LV[D.bot].bonus : WIN_BONUS) + ' 🪙') : null,
     el('div', { class: 'acts' }, btn('جولة جديدة', rematch, 'primary'), btn('خروج', () => leaveDuel())));
 }
 function viewFull(title, body) {
