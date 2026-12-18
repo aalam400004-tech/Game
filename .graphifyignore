@@ -1,0 +1,8 @@
+# Build outputs (src/build.py inlines src/ into these)
+/index.html
+/admin.html
+# Minified third-party libraries
+src/vendor/
+# Snapshot of a past live page, kept for reference
+reference/
+handoff.zip
