@@ -37,6 +37,16 @@ const root = path.resolve(__dirname, "..");
   assert.strictEqual(c.shown(1.5), 3);
   assert.strictEqual(c.shown(3.0), 0); // stopped -> back to 0
   assert.strictEqual(c.hit(3.1), 1);
+  // only real face moves count (bug: Demo / loop playback pushed it to x49)
+  assert.strictEqual(M.countsForCombo("face"), true);
+  assert.strictEqual(M.countsForCombo("demo"), false);
+  assert.strictEqual(M.countsForCombo("loop"), false);
+  const src = fs.readFileSync(path.join(root, "Assets/Scripts/FaceBand.ts"), "utf8");
+  assert.strictEqual((src.match(/this\.combo\.hit\(/g) || []).length, 1, "combo.hit only in live()");
+  assert(/if \(countsForCombo\(src\)\) \{\s*const c = this\.combo\.hit/.test(src), "combo.hit guarded by countsForCombo");
+  assert(/this\.live\(pattern\[[^\]]+\], "demo"\)/.test(src), "demo hits are tagged demo");
+  const replay = src.slice(src.indexOf("private replay("), src.indexOf("private take("));
+  assert(!/combo|live\(/.test(replay), "loop playback must not touch the combo");
   console.log("combo ok");
 }
 
@@ -117,12 +127,47 @@ const root = path.resolve(__dirname, "..");
     for (let y = 0; y <= L.SAFE_TOP; y += 0.01) for (let x = 0; x <= 1; x += 0.02) assert(!L.hitButton(x, y, a));
     // bursts (default face) stay on screen
     const P = L.defaultFacePoints(a, 1);
-    for (const k of ["brow", "mouth", "lips", "cheekL", "cheekR"]) assert(P[k].x > 0 && P[k].x < 1 && P[k].y > 0 && P[k].y < 1, k);
+    for (const k of ["forehead", "mouth", "lips", "cheekL", "cheekR"]) assert(P[k].x > 0 && P[k].x < 1 && P[k].y > 0 && P[k].y < 1, k);
+  }
+  // kick burst: its biggest ring (0.6 face widths) starts fully above the eye line, then flies up
+  for (const a of Object.values(aspects)) {
+    const P = L.defaultFacePoints(a, 1);
+    assert(P.forehead.y + 0.3 * P.faceW * a < L.FACE_DEFAULT.y - 0.02, "kick ring overlaps the eyes");
   }
   // anchors math: full-width spot spans -1..1
   const f = L.anchorsFor(0.5, 0.5, 1, 1, 9 / 16);
   assert(Math.abs(f.l + 1) < 1e-9 && Math.abs(f.r - 1) < 1e-9 && Math.abs(f.t - 9 / 16) < 1e-9);
   console.log("safe zone ok");
+}
+
+// ---------- bursts: big and clear, but never over the eyes; everything fades out ----------
+{
+  const F = require(path.join(dir, "Fx.js"));
+  for (const a of [9 / 16, 9 / 19.5, 3 / 4]) {
+    const P = L.defaultFacePoints(a, 1);
+    const eye = { x: L.FACE_DEFAULT.x, y: L.FACE_DEFAULT.y, hw: P.faceW * 0.3, hh: P.faceW * 0.1 * a }; // both eyes + nose bridge
+    let worst = 0;
+    for (let inst = 0; inst < M.INST_COUNT; inst++) {
+      for (const k of [1, 0.6]) for (const left of [true, false]) {
+        const parts = F.burstParticles(inst, P, k, 1, a, left);
+        assert(parts.length >= 2 && parts.length <= 10, "particle count " + parts.length);
+        for (const q of parts) {
+          assert(q.s1 <= P.faceW * 0.62 && q.s0 <= P.faceW * 0.62, "particle too big: covers the face");
+          assert.strictEqual(F.particleAt(q, q.dur + 0.01, a), null, "never ends");
+          for (let dt = 0; dt < q.dur; dt += 0.02) {
+            const f = F.particleAt(q, dt, a);
+            if (f.alpha < 0.25) continue; // almost gone
+            const r = f.size / 2;
+            const inX = Math.abs(f.x - eye.x) < eye.hw + r * 0.5;
+            const inY = Math.abs(f.y - eye.y) < eye.hh + r * 0.5 * a;
+            assert(!(inX && inY), `inst ${inst} ${q.tex} over the eyes at ${dt.toFixed(2)}s`);
+            worst = Math.max(worst, f.size);
+          }
+        }
+      }
+    }
+  }
+  console.log("bursts ok (none over the eyes)");
 }
 
 // ---------- every asset the script loads exists, and the lens stays small ----------

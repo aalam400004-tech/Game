@@ -87,25 +87,18 @@ function combo(n) {
   return s;
 }
 
+const F = require(path.join(dir, "Fx.js"));
 const P = L.defaultFacePoints(A, 1);
-const w = P.faceW;
-const col = M.INST_COLOR;
+/** Same particles and motion as the lens (Fx.ts), frozen `dt` seconds after each hit. */
+function burst(inst, k, dt, left = false) {
+  return F.burstParticles(inst, P, k, 1, A, left).map((q) => {
+    const f = F.particleAt(q, dt, A);
+    return f ? tinted(q.tex, M.INST_COLOR[inst], f.alpha, f.x, f.y, f.size, f.size, `transform:rotate(${f.angle}rad)`) : "";
+  }).join("");
+}
 function bursts(k) {
-  let s = "";
-  // kick: cyan ring above the brows
-  s += tinted("ring", col[0], 0.85, P.brow.x, P.brow.y - 0.03, w * 1.0 * k) + tinted("glow", col[0], 0.5, P.brow.x, P.brow.y - 0.03, w * 0.6 * k);
-  // crash: yellow stars from the mouth
-  s += tinted("ring", col[1], 0.6, P.mouth.x, P.mouth.y, w * 0.8 * k);
-  for (let i = 0; i < 7; i++) {
-    const a = (i / 7) * Math.PI * 2 + 0.3;
-    s += tinted("star", col[1], 0.95, P.mouth.x + Math.cos(a) * 0.17 * k, P.mouth.y + Math.sin(a) * 0.17 * k * A * 1.6, w * 0.16, w * 0.16, `transform:rotate(${i * 40}deg)`);
-  }
-  // bell: pink star rising from the cheek
-  s += tinted("star", col[2], 0.95, P.cheekR.x, P.cheekR.y - 0.06, w * 0.28) + tinted("ring", col[2], 0.6, P.cheekR.x, P.cheekR.y, w * 0.45);
-  // snare: lime ring + dots on the left
-  s += tinted("ring", col[3], 0.75, P.cheekL.x - 0.08, P.cheekL.y, w * 0.6 * k);
-  for (let i = -1; i <= 1; i++) s += tinted("glow", col[3], 0.9, P.cheekL.x - 0.15 - Math.abs(i) * 0.02, P.cheekL.y + i * 0.035, w * 0.12);
-  return s;
+  if (k < 1) return burst(M.Inst.Kick, k, 0.18) + burst(M.Inst.Clap, k, 0.15);
+  return burst(M.Inst.Kick, 1, 0.2) + burst(M.Inst.Crash, 1, 0.16) + burst(M.Inst.Bell, 1, 0.3, false) + burst(M.Inst.Snare, 1, 0.14);
 }
 
 const flip = `<div style="position:absolute;inset:0;background:${rgb([0.07, 0.09, 0.23], 0.6)}"></div>` + img("flip", L.HINT.x, L.HINT.y, L.HINT.size);

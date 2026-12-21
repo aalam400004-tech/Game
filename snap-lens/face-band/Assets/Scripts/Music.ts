@@ -46,6 +46,12 @@ export class Combo {
   }
 }
 
+/** Where a hit came from. Only a real face move grows the combo (not Demo, not the loop playing back). */
+export type HitSource = "face" | "demo" | "loop";
+export function countsForCombo(src: HitSource): boolean {
+  return src === "face";
+}
+
 /** Head turn -> "L" / "R" once per turn (hysteresis so one turn = one hit). */
 export class TurnDetector {
   static ON = 0.3; // |yaw ratio| to fire

@@ -102,7 +102,8 @@ export function beatsY(aspect: number): number {
 }
 
 export interface Pt { x: number; y: number; }
-export interface FacePoints { brow: Pt; mouth: Pt; lips: Pt; cheekL: Pt; cheekR: Pt; faceW: number; }
+/** forehead = above the brows (kick bursts start here and fly UP, so they never sit on the eyes). */
+export interface FacePoints { forehead: Pt; mouth: Pt; lips: Pt; cheekL: Pt; cheekR: Pt; faceW: number; }
 
 /** Burst positions when there is no Head Binding (or no face yet): a face assumed at FACE_DEFAULT. */
 export function defaultFacePoints(aspect: number, spread: number): FacePoints {
@@ -110,7 +111,7 @@ export function defaultFacePoints(aspect: number, spread: number): FacePoints {
   const h = aspect; // width units -> screen-y fraction
   return {
     faceW: f.width,
-    brow: { x: f.x, y: f.y - f.width * 0.45 * h * spread },
+    forehead: { x: f.x, y: f.y - f.width * 0.62 * h * spread },
     mouth: { x: f.x, y: f.y + f.width * 0.42 * h * spread },
     lips: { x: f.x, y: f.y + f.width * 0.36 * h },
     cheekL: { x: f.x - f.width * 0.62 * spread, y: f.y + f.width * 0.1 * h },

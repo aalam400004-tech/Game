@@ -21,7 +21,8 @@ import {
   BEAT_DOT, BEAT_SPACING, BUTTON, COMBO, COMBO_DIGIT_W, FacePoints, HINT, LEGEND_SIZE, LEGEND_STEP,
   LEGEND_X, LEGEND_Y0, RING_DOT, RING_DOTS, anchorsFor, beatsY, defaultFacePoints, hitButton, ringDot,
 } from "./Layout";
-import { BELL_NOTES, Combo, INST_COLOR, Inst, Looper, Note, TurnDetector, nextNote } from "./Music";
+import { Particle, burstParticles, particleAt } from "./Fx";
+import { BELL_NOTES, Combo, HitSource, INST_COLOR, Inst, Looper, Note, TurnDetector, countsForCombo, nextNote } from "./Music";
 
 // ---------------- assets (loaded by path, no Inspector slots) ----------------
 
@@ -92,9 +93,7 @@ const VOICES = [2, 2, 1, 2, 2, 3]; // overlapping copies per instrument (bells: 
 
 interface Sprite {
   obj: SceneObject; st: ScreenTransform; img: Image;
-  busy: boolean; t0: number; dur: number;
-  x: number; y: number; vx: number; vy: number; // screen fractions, per second
-  s0: number; s1: number; spin: number;
+  busy: boolean; t0: number; q: Particle; // q = the burst particle this sprite is showing (Fx.ts)
   rgb: number[];
 }
 
@@ -104,9 +103,7 @@ const NAVY = [0.07, 0.09, 0.23];
 const REC_RED = [1.0, 0.23, 0.36];
 const CYAN = INST_COLOR[Inst.Kick];
 const COOLDOWN = 0.14;
-const FX_POOL = 28;
-
-function easeOut(p: number): number { return 1 - (1 - p) * (1 - p); }
+const FX_POOL = 44;
 
 @component
 export class FaceBand extends BaseScriptComponent {
@@ -206,7 +203,7 @@ export class FaceBand extends BaseScriptComponent {
 
   private expression(inst: Inst) {
     this.faceVisible = true;
-    this.live(inst);
+    this.live(inst, "face");
   }
 
   private face(name: string, cb: () => void) {
@@ -259,7 +256,7 @@ export class FaceBand extends BaseScriptComponent {
     if (tex) img.mainPass.baseTex = tex;
     try { img.setRenderOrder(this.template.getRenderOrder() + this.order++); } catch (e) { /* hierarchy order */ }
     obj.enabled = on;
-    return { obj, st, img, busy: false, t0: 0, dur: 1, x: 0, y: 0, vx: 0, vy: 0, s0: 0, s1: 0, spin: 0, rgb: [1, 1, 1] };
+    return { obj, st, img, busy: false, t0: 0, q: null, rgb: [1, 1, 1] };
   }
 
   /** Centre (screen fractions) + size (width units, square unless h given). */
@@ -313,8 +310,8 @@ export class FaceBand extends BaseScriptComponent {
 
   // ---------------- playing ----------------
 
-  /** A face move happened (or demo). */
-  private live(inst: Inst) {
+  /** A face move happened (src "face"), or Demo played one (src "demo"). */
+  private live(inst: Inst, src: HitSource) {
     if (!this.frontCamera) return;
     const t = getTime();
     if (t - this.lastHit[inst] < COOLDOWN) return;
@@ -328,8 +325,10 @@ export class FaceBand extends BaseScriptComponent {
     this.sound(n, 1);
     this.burst(inst, t, 1);
     this.looper.add(n, t);
-    const c = this.combo.hit(t);
-    if (c >= 2) this.comboPop = t;
+    if (countsForCombo(src)) {
+      const c = this.combo.hit(t);
+      if (c >= 2) this.comboPop = t;
+    }
   }
 
   /** Loop playback of a recorded note: same sound, smaller burst, no combo. */
@@ -345,81 +344,33 @@ export class FaceBand extends BaseScriptComponent {
     return old;
   }
 
-  private emit(tex: Texture, rgb: number[], t: number, x: number, y: number, vx: number, vy: number, s0: number, s1: number, dur: number, spin = 0) {
+  private emit(q: Particle, rgb: number[], t: number) {
     const s = this.take();
     s.busy = true;
-    s.img.mainPass.baseTex = tex;
-    s.t0 = t; s.dur = dur; s.x = x; s.y = y; s.vx = vx; s.vy = vy; s.s0 = s0; s.s1 = s1; s.spin = spin; s.rgb = rgb;
+    s.img.mainPass.baseTex = TEX[q.tex];
+    s.q = q; s.t0 = t; s.rgb = rgb;
     s.obj.enabled = true;
     this.drawFx(s, t);
   }
 
+
   private burst(inst: Inst, t: number, k: number) {
     this.legendFlash[LEGEND_OF[inst]] = t;
     const col = INST_COLOR[inst];
-    const P = this.pts;
-    const w = P.faceW * k;
-    const spread = this.fxSpread > 0 ? this.fxSpread : 1;
-    switch (inst) {
-      case Inst.Kick: {
-        const p = P.brow;
-        this.emit(TEX.ring, col, t, p.x, p.y - 0.02 * spread, 0, -0.03, w * 0.3, w * 1.3, 0.55);
-        this.emit(TEX.glow, col, t, p.x, p.y - 0.02 * spread, 0, -0.02, w * 0.5, w * 0.9, 0.3);
-        break;
-      }
-      case Inst.Crash: {
-        const p = P.mouth;
-        this.emit(TEX.ring, col, t, p.x, p.y, 0, 0, w * 0.2, w * 1.0, 0.5);
-        const n = k < 1 ? 4 : 7;
-        for (let i = 0; i < n; i++) {
-          const a = (i / n) * Math.PI * 2 + t;
-          this.emit(TEX.star, col, t, p.x, p.y, Math.cos(a) * 0.35 * k * spread, Math.sin(a) * 0.35 * k * spread, w * 0.22, w * 0.08, 0.7, 4);
-        }
-        break;
-      }
-      case Inst.Bell: {
-        const side = this.bellNote % 2 === 0 ? P.cheekL : P.cheekR;
-        this.emit(TEX.star, col, t, side.x, side.y, 0, -0.22 * k, w * 0.32, w * 0.18, 0.9, 1.5);
-        this.emit(TEX.ring, col, t, side.x, side.y, 0, 0, w * 0.15, w * 0.6, 0.45);
-        break;
-      }
-      case Inst.Snare:
-      case Inst.Clap: {
-        const left = inst === Inst.Snare;
-        const p = left ? P.cheekL : P.cheekR;
-        const dir = left ? -1 : 1;
-        const x = p.x + dir * 0.06 * spread;
-        this.emit(TEX.ring, col, t, x, p.y, dir * 0.05, 0, w * 0.2, w * 0.85, 0.45);
-        for (let i = -1; i <= 1; i++) {
-          this.emit(TEX.glow, col, t, x, p.y, dir * 0.4 * k, i * 0.18 * k, w * 0.16, w * 0.05, 0.5);
-        }
-        break;
-      }
-      case Inst.Hat: {
-        const p = P.lips;
-        for (let i = 0; i < 3; i++) {
-          const a = -Math.PI / 2 + (i - 1) * 0.6;
-          this.emit(TEX.glow, col, t, p.x, p.y, Math.cos(a) * 0.18 * k, Math.sin(a) * 0.18 * k, w * 0.12, w * 0.04, 0.4);
-        }
-        this.emit(TEX.ring, col, t, p.x, p.y, 0, 0, w * 0.1, w * 0.4, 0.3);
-        break;
-      }
-    }
+    const parts = burstParticles(inst, this.pts, k, this.fxSpread, this.aspect, this.bellNote % 2 === 0);
+    for (const q of parts) this.emit(q, col, t);
   }
 
   private drawFx(s: Sprite, t: number) {
-    const p = Math.min(1, (t - s.t0) / s.dur);
-    if (p >= 1) {
+    const f = particleAt(s.q, t - s.t0, this.aspect);
+    if (!f) {
       s.busy = false;
       s.obj.enabled = false;
       return;
     }
-    const e = easeOut(p);
-    const dt = t - s.t0;
-    const size = s.s0 + (s.s1 - s.s0) * e;
-    this.place(s, s.x + s.vx * dt * (1 - p * 0.5), s.y + s.vy * dt * (1 - p * 0.5), size);
-    if (s.spin) s.st.rotation = quat.fromEulerAngles(0, 0, s.spin * dt);
-    this.tint(s, s.rgb, 1 - p * p);
+    this.place(s, f.x, f.y, f.size);
+    s.st.rotation = quat.fromEulerAngles(0, 0, f.angle);
+    this.tint(s, s.rgb, f.alpha);
   }
 
   // ---------------- face tracking ----------------
@@ -448,7 +399,7 @@ export class FaceBand extends BaseScriptComponent {
     const half = Math.max(0.02, Math.sqrt(dx * dx + dy * dy)); // 8 cm in width units
     P.faceW = half * 2;
     this.yaw = (n.x - c.x) / (half * 1.25); // ~sin(yaw)
-    P.brow = S(0, 7 * spread, 6);
+    P.forehead = S(0, 11 * spread, 6); // ~3 cm above the brows
     P.mouth = S(0, -8 * spread, 7);
     P.lips = S(0, -6.5, 8);
     const a = S(-9 * spread, -1, 4), b = S(9 * spread, -1, 4);
@@ -466,7 +417,7 @@ export class FaceBand extends BaseScriptComponent {
     this.updateFace();
     if (this.frontCamera && this.faceVisible) {
       const turn = this.turn.update(this.yaw);
-      if (turn) this.live(turn === "L" ? Inst.Snare : Inst.Clap);
+      if (turn) this.live(turn === "L" ? Inst.Snare : Inst.Clap, "face");
     }
     if (this.demo && t >= this.demoNext) this.demoTick(t);
 
@@ -485,7 +436,7 @@ export class FaceBand extends BaseScriptComponent {
     const pattern = [Inst.Kick, Inst.Hat, Inst.Snare, Inst.Bell, Inst.Kick, Inst.Bell, Inst.Clap, Inst.Crash];
     this.demoNext = t + 0.5;
     this.lastHit[pattern[this.demoStep % pattern.length]] = -9;
-    this.live(pattern[this.demoStep++ % pattern.length]);
+    this.live(pattern[this.demoStep++ % pattern.length], "demo");
   }
 
   private drawLoopUi(t: number) {
