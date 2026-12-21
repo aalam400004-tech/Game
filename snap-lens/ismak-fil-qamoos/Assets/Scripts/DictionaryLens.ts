@@ -1,5 +1,5 @@
 // DictionaryLens.ts — السكربت الرئيسي لفلتر "اسمك في القاموس".
-// المرحلة 1: البطاقة + الاسم + المحتوى + إعادة البحث بفتح الفم.
+// المرحلة 1: البطاقة + الاسم (يكتبه المستخدم) + المحتوى + زر "تغيير الاسم".
 // (الحركات والأصوات والكونفيتي تجي في المرحلة 2 و 3)
 //
 // يتركّب على أي SceneObject، وتعطيه في الـ Inspector:
@@ -81,18 +81,18 @@ export class DictionaryLens extends BaseScriptComponent {
   cardWidth: number = 0.62;
 
   @input
-  @hint("للتجربة في Preview: اكتب اسم هنا عشان يتجاهل اسم سناب")
+  @hint("للتجربة في Preview بس: اسم يطلع مباشرة بدل ما تكتبه. امسحه قبل النشر")
   previewName: string = "";
 
   private texts: { [key: string]: Text } = {};
-  private hint: Text;
+  private button: Text; // "تغيير الاسم" under the card
+  private buttonST: ScreenTransform;
   private cardST: ScreenTransform;
   private aspect = 9 / 16;
   private displayName = "";
   private typedName = "";
   private keyboardOpen = false;
   private recent: { [k: string]: boolean } = {};
-  private lastReroll = -10;
   private current: Card;
 
   onAwake() {
@@ -107,56 +107,44 @@ export class DictionaryLens extends BaseScriptComponent {
     this.createEvent("UpdateEvent").bind(() => this.layoutCard());
     this.createEvent("TapEvent").bind((e) => this.onTap(e));
 
-    const mouth = this.createEvent("MouthOpenedEvent");
-    (mouth as any).faceIndex = 0;
-    mouth.bind(() => this.reroll());
-    const brows = this.createEvent("BrowsRaisedEvent");
-    (brows as any).faceIndex = 0;
-    brows.bind(() => this.reroll());
-
-    this.loadName();
+    const preset = cleanDisplayName(this.previewName);
+    if (preset) this.useName(preset);
+    else this.askForName();
   }
 
   // ---------- name ----------
 
-  private loadName() {
-    const override = cleanDisplayName(this.previewName);
-    if (override) {
-      this.useName(override);
+  /**
+   * A new name gets its own fixed first card (seeded by the name).
+   * Typing the same name again counts as "search again": a fresh random card.
+   */
+  private useName(name: string) {
+    if (this.displayName && name === this.displayName) {
+      this.searchAgain();
       return;
     }
-    try {
-      global.userContextSystem.requestDisplayName((name: string) => {
-        const clean = cleanDisplayName(name);
-        if (clean) this.useName(clean);
-        else this.askForName();
-      });
-    } catch (e) {
-      print("requestDisplayName failed: " + e);
-      this.askForName();
-    }
-  }
-
-  private useName(name: string) {
     this.displayName = name;
     this.recent = {};
-    this.current = makeCard(name, true); // seeded: same name -> same first card
+    this.current = makeCard(name, true);
     this.render(this.current);
-    this.setHint(UI.hintReroll);
+    this.setButton(UI.changeNameButton);
   }
 
+  /** Start screen: empty card asking for a name. */
   private askForName() {
+    for (const k in this.texts) this.setText(this.texts[k], "", k);
+    this.setText(this.texts["title"], UI.title, "title");
     this.setText(this.texts["name"], "؟", "name");
     this.setText(this.texts["m1"], UI.askName, "m1");
-    this.setHint(UI.hintTypeName);
+    this.setButton(UI.typeNameButton);
   }
 
   private onTap(e: TapEvent) {
     if (this.keyboardOpen) return;
     const p = e.getTapPosition();
-    if (!this.displayName || (this.cardST && this.cardST.containsScreenPoint(p))) {
-      this.openKeyboard();
-    }
+    const onButton = this.buttonST && this.buttonST.containsScreenPoint(p);
+    const onEmptyCard = !this.displayName && this.cardST && this.cardST.containsScreenPoint(p);
+    if (onButton || onEmptyCard) this.openKeyboard();
   }
 
   private openKeyboard() {
@@ -178,6 +166,7 @@ export class DictionaryLens extends BaseScriptComponent {
         const n = cleanDisplayName(this.typedName);
         if (n) this.useName(n);
         else if (this.displayName) this.render(this.current);
+        else this.askForName();
       }
     };
     this.keyboardOpen = true;
@@ -186,10 +175,7 @@ export class DictionaryLens extends BaseScriptComponent {
 
   // ---------- results ----------
 
-  private reroll() {
-    const now = getTime();
-    if (!this.displayName || this.keyboardOpen || now - this.lastReroll < 1.5) return;
-    this.lastReroll = now;
+  private searchAgain() {
     if (Object.keys(this.recent).length > 40) this.recent = {};
     this.current = makeCard(this.displayName, false, Math.random, this.recent);
     this.render(this.current);
@@ -225,11 +211,14 @@ export class DictionaryLens extends BaseScriptComponent {
       if (s.key.indexOf("syn") === 0 && s.key !== "synLabel") this.setBackground(t, hex(PILL));
       this.texts[s.key] = t;
     }
-    // hint at the bottom of the screen, outside the card
+    // "تغيير الاسم" button, just under the card (positioned in layoutCard)
     const parent = this.card.getParent();
     if (parent && parent.getComponent("Component.ScreenTransform")) {
-      this.hint = this.makeText(parent, "txt_hint", Rect.create(-0.9, 0.9, -0.9, -0.78), 34 * scale, "#FFFFFF", "center");
-      this.setBackground(this.hint, hex("#4A2A86", 0.85));
+      this.button = this.makeText(parent, "btn_changeName", Rect.create(-0.5, 0.5, -0.1, 0), 40 * scale, "#FFFFFF", "center");
+      this.buttonST = this.button.getSceneObject().getComponent("Component.ScreenTransform");
+      this.setBackground(this.button, hex(STRIPE));
+    } else {
+      print("⚠️ Card لازم يكون تحت Orthographic Camera عشان يطلع زر تغيير الاسم");
     }
   }
 
@@ -280,8 +269,8 @@ export class DictionaryLens extends BaseScriptComponent {
     t.text = s;
   }
 
-  private setHint(s: string) {
-    if (this.hint) this.setText(this.hint, s, "hint");
+  private setButton(s: string) {
+    if (this.button) this.setText(this.button, s, "button");
   }
 
   /** Keeps the card at a 2:3 shape near the top of the screen, whatever the screen size. */
@@ -295,6 +284,12 @@ export class DictionaryLens extends BaseScriptComponent {
     const cy = 1 - halfH - 0.12; // just under the top edge
     this.cardST.anchors = Rect.create(-halfW, halfW, cy - halfH, cy + halfH);
     this.cardST.offsets = Rect.create(0, 0, 0, 0);
+    if (this.buttonST) {
+      // the button's tap area is this whole strip, a little wider than its pill
+      const top = cy - halfH - 0.03;
+      this.buttonST.anchors = Rect.create(-halfW * 0.8, halfW * 0.8, top - 0.09, top);
+      this.buttonST.offsets = Rect.create(0, 0, 0, 0);
+    }
   }
 
   private camCache: Camera = null;

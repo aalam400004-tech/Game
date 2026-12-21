@@ -41,9 +41,9 @@ export const UI = {
   rarityLabel: "الندرة:",
   footer: "منشن شخص لازم يتعلم هالكلمة 📖",
   searching: "جاري البحث في القاموس...",
-  hintReroll: "افتح فمك عشان تعيد البحث 😮",
-  hintTypeName: "اضغط على البطاقة عشان تكتب اسمك ✍️",
-  askName: "وش اسمك؟ اضغط هنا واكتبه ✍️",
+  typeNameButton: "✍️ اكتب اسمك",
+  changeNameButton: "✏️ تغيير الاسم",
+  askName: "وش اسمك؟ اضغط على الزر تحت واكتبه 👇",
   defaultName: "صديقي",
 };
 
