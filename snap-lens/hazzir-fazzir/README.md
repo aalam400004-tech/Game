@@ -186,3 +186,11 @@ node tools/test.cjs $OUT                        # الألغاز، الجولا�
 python3 tools/check_font.py                     # كل حرف بالألغاز موجود في الخط (fonttools)
 node tools/preview.cjs $OUT preview [--fallback]  # preview/screens.png و safe-zones.png
 ```
+
+---
+
+## النشر
+- **الاسم:** حزّر فزّر
+- **الأيقونة:** `preview/icon.png` (320×320، بدون كلام). تتولد بـ `node tools/make_icon.cjs`.
+- **فيديو المعاينة:** `preview/preview.mp4` (720×1280، 9.5 ثانية). مسجّل من Preview في Lens Studio على فيديو الوجه الجاهز.
+- **التاقات (8):** riddles, quiz, arabic, puzzle, brain, trivia, saudi, challenge
