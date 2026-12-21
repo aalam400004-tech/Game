@@ -32,18 +32,24 @@ export interface SpecialName {
   rarityText?: string; // بدل وصف الندرة العادي
 }
 
+// نصوص الواجهة. اللي عليها (صورة) مرسومة داخل ملفات PNG، ولو غيرتها لازم تعيد توليد
+// الصور بـ tools/make_assets.cjs (قل لي وأسويها لك).
 export const UI = {
-  title: "📖 كلمة اليوم",
-  partOfSpeech: "اسم",
-  exampleLabel: "مثال:",
-  synonymsLabel: "مرادفات:",
-  popularityLabel: "الشعبية:",
-  rarityLabel: "الندرة:",
-  footer: "منشن شخص لازم يتعلم هالكلمة 📖",
-  searching: "جاري البحث في القاموس...",
-  typeNameButton: "✍️ اكتب اسمك",
-  changeNameButton: "✏️ تغيير الاسم",
-  askName: "وش اسمك؟ اضغط على الزر تحت واكتبه 👇",
+  appTitle: "اسمك في القاموس", // (صورة)
+  subtitle: "اكتب اسمك وشوف وش معناه الرسمي", // (صورة)
+  searchButton: "ابحث في القاموس 🔍", // (صورة)
+  placeholder: "اكتب اسمك...",
+  searching: "جاري البحث في القاموس...", // (صورة)
+  title: "📖 كلمة اليوم", // (صورة)
+  partOfSpeech: "اسم", // (صورة)
+  exampleLabel: "مثال", // (صورة)
+  synonymsLabel: "مرادفات", // (صورة)
+  popularityLabel: "الشعبية", // (صورة)
+  rarityLabel: "الندرة", // (صورة)
+  footer: "منشن شخص لازم يتعلم هالكلمة 📖", // (صورة)
+  shareHint: "صوّرها وارسلها لربعك ✨", // (صورة)
+  againButton: "جرّب اسم ثاني 🔄", // (صورة)
+  space: "مسافة", // (صورة)
   defaultName: "صديقي",
 };
 

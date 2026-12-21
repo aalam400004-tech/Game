@@ -47,7 +47,7 @@ for (const [name, key, g] of cases) {
   assert(sp && sp.keys[0] === key, "special " + name);
   assert.strictEqual(G.guessGender(name), g, "gender " + name);
   const c = G.makeCard(name, true);
-  assert(c.special && c.popularity.startsWith("99"), name);
+  assert(c.special && /^99\d%$/.test(c.popularity) && c.note.length > 0, name + " " + c.popularity);
 }
 for (const [n, g] of [["العنود", "f"], ["حمزة", "m"], ["منيرة", "f"], ["تركي", "m"], ["Lama", "f"], ["لطيفة", "f"]]) {
   assert.strictEqual(G.guessGender(n), g, "gender " + n);

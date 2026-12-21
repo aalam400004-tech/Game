@@ -7,18 +7,21 @@ declare function print(s: any): void;
 declare function getTime(): number;
 declare class vec2 { x: number; y: number; }
 declare class vec4 { constructor(r: number, g: number, b: number, a: number); }
+declare class vec3 { constructor(x: number, y: number, z: number); }
+declare class Texture {}
+declare class Material { clone(): Material; mainPass: any; }
 declare class Rect { static create(l: number, r: number, b: number, t: number): Rect; }
 declare class Font {}
 declare class SceneEvent { bind(cb: (e: any) => void): void; }
 declare class TapEvent extends SceneEvent { getTapPosition(): vec2; }
 declare class Component { getSceneObject(): SceneObject; }
 declare class SceneObject {
-  layer: any; setParent(p: SceneObject): void; getParent(): SceneObject;
+  layer: any; enabled: boolean; setParent(p: SceneObject): void; getParent(): SceneObject;
   getComponent(t: string): any; createComponent(t: string): any;
 }
-declare class ScreenTransform extends Component { anchors: Rect; offsets: Rect; containsScreenPoint(p: vec2): boolean; }
+declare class ScreenTransform extends Component { anchors: Rect; offsets: Rect; scale: vec3; containsScreenPoint(p: vec2): boolean; }
 declare class Camera extends Component { aspect: number; }
-declare class Image extends Component { getRenderOrder(): number; }
+declare class Image extends Component { getRenderOrder(): number; setRenderOrder(n: number): void; mainMaterial: Material; mainPass: any; }
 declare class Text extends Component {
   text: string; font: Font; size: number; textFill: { color: vec4 }; backgroundSettings: any;
   horizontalAlignment: any; verticalAlignment: any; horizontalOverflow: any; verticalOverflow: any;

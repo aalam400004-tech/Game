@@ -4,5 +4,5 @@
     "experimentalDecorators": true, "lib": ["ES2019"], "rootDir": "..",
     "skipLibCheck": true, "noEmitOnError": true
   },
-  "files": ["lens-stubs.d.ts", "../Assets/Scripts/DictionaryLens.ts"]
+  "files": ["lens-stubs.d.ts", "../Assets/Scripts/DictionaryLens.ts", "../Assets/Scripts/Layout.ts"]
 }

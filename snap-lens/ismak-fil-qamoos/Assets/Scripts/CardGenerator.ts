@@ -9,9 +9,9 @@ export interface Card {
   meanings: string[]; // 2
   example: string;
   synonyms: string[]; // 3
-  popularity: string; // "93%" or a special line
+  popularity: string; // "93%" or "999%" — goes in the big box
   rarity: Rarity;
-  rarityText: string; // flavor line
+  note: string; // small line under the boxes: special-name joke or rarity flavor
   special: boolean;
 }
 
@@ -170,6 +170,12 @@ export function makeCard(
     popularity = sp.popularity;
     rarity = first ? RARITIES.filter((x) => x.id === sp.rarity)[0] || RARITIES[0] : pickRarity(r);
     rarityText = first && sp.rarityText ? sp.rarityText : pick(rarity.flavors, r);
+    // "999% – نص الفصل اسمه محمد": the number goes in the box, the joke under it
+    const dash = popularity.indexOf("–");
+    if (dash > 0) {
+      rarityText = popularity.slice(dash + 1).trim();
+      popularity = popularity.slice(0, dash).trim();
+    }
   } else {
     meanings = pickDistinct(MEANINGS, 2, r, avoid);
     example = pick(EXAMPLES, r, avoid);
@@ -189,7 +195,7 @@ export function makeCard(
     synonyms: synonyms.map(f),
     popularity,
     rarity,
-    rarityText,
+    note: rarityText,
     special: !!sp,
   };
 }

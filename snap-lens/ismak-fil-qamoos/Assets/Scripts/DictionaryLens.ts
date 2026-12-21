@@ -1,51 +1,32 @@
 // DictionaryLens.ts — السكربت الرئيسي لفلتر "اسمك في القاموس".
-// المرحلة 1: البطاقة + الاسم (يكتبه المستخدم) + المحتوى + زر "تغيير الاسم".
-// (الحركات والأصوات والكونفيتي تجي في المرحلة 2 و 3)
+//
+// الشاشات:
+//   1) البداية: كتاب + عنوان + خانة الاسم + زر "ابحث" + كيبورد داخل الفلتر (عربي/إنجليزي)
+//   2) البحث: كتاب ينط + "جاري البحث في القاموس..." (ثانيتين)
+//   3) النتيجة: البطاقة تطلع بحركة نطّة + زر "جرّب اسم ثاني"
 //
 // يتركّب على أي SceneObject، وتعطيه في الـ Inspector:
-//   Card  : الـ Screen Image اللي فيها صورة البطاقة card.png
-//   Font  : QamoosTajawal-ExtraBold.ttf
-// والباقي اختياري.
+//   Background : Screen Image فيها bg.png (نستخدمها قالب لباقي الصور)
+//   Font       : QamoosTajawal-ExtraBold.ttf
+//   والصور: start, kb_ar, kb_en, press, book, loading, result
 
 import { Card, cleanDisplayName, makeCard } from "./CardGenerator";
 import { UI } from "./DictionaryData";
 import { toVisual } from "./ArabicText";
+import {
+  Box, KB, KEYS_AR, KEYS_EN, KeyRect, LOADING, RESULT, START, STAGE_H, STAGE_W, keyRects,
+} from "./Layout";
 
-// One text slot on the card. Anchors are in the card's own space: -1..1 both ways.
-interface Slot {
-  key: string;
-  l: number; r: number; b: number; t: number;
-  size: number;
-  color: string;
-  align?: "right" | "center" | "left";
-  lineChars: number; // only for Arabic Fallback wrapping
-}
-
-const INK = "#2B1B4D"; // dark purple-black
-const BODY = "#3C3450";
+const INK = "#2B1B4D";
+const PURPLE = "#4B32C8";
 const MUTED = "#8C84A0";
-const STRIPE = "#4A2A86";
-const PILL = "#FFE993";
+const PILL_INK = "#5A4300";
+const MAX_NAME = 18;
+const PX_TO_SIZE = 0.8; // design pixels -> Lens text size (fine-tune with Text Scale)
 
-// Content runs from x = -0.84 (left) to x = 0.80 (right; the stripe sits after it).
-const L = -0.84;
-const R = 0.80;
+type Screen = "start" | "loading" | "result";
 
-const SLOTS: Slot[] = [
-  { key: "title", l: -0.62, r: R, b: 0.82, t: 0.93, size: 30, color: STRIPE, lineChars: 30 },
-  { key: "name", l: L, r: R, b: 0.58, t: 0.82, size: 96, color: INK, lineChars: 14 },
-  { key: "pos", l: L, r: R, b: 0.49, t: 0.58, size: 30, color: MUTED, lineChars: 30 },
-  { key: "m1", l: L, r: R, b: 0.25, t: 0.45, size: 34, color: BODY, lineChars: 30 },
-  { key: "m2", l: L, r: R, b: 0.04, t: 0.24, size: 34, color: BODY, lineChars: 30 },
-  { key: "example", l: L, r: R, b: -0.20, t: 0.00, size: 30, color: BODY, lineChars: 34 },
-  { key: "synLabel", l: L, r: R, b: -0.30, t: -0.22, size: 28, color: STRIPE, lineChars: 30 },
-  { key: "syn0", l: 0.27, r: R, b: -0.43, t: -0.31, size: 26, color: INK, align: "center", lineChars: 9 },
-  { key: "syn1", l: -0.29, r: 0.25, b: -0.43, t: -0.31, size: 26, color: INK, align: "center", lineChars: 9 },
-  { key: "syn2", l: L, r: -0.31, b: -0.43, t: -0.31, size: 26, color: INK, align: "center", lineChars: 9 },
-  { key: "popularity", l: L, r: R, b: -0.535, t: -0.445, size: 30, color: INK, lineChars: 34 },
-  { key: "rarity", l: L, r: R, b: -0.70, t: -0.545, size: 30, color: INK, lineChars: 34 },
-  { key: "footer", l: L, r: R, b: -0.92, t: -0.75, size: 28, color: STRIPE, align: "center", lineChars: 32 },
-];
+interface Anim { t0: number; dur: number; step: (p: number) => void; done?: () => void; }
 
 function hex(c: string, alpha = 1): vec4 {
   const n = parseInt(c.replace("#", ""), 16);
@@ -54,15 +35,32 @@ function hex(c: string, alpha = 1): vec4 {
 
 const EMOJI = /(?:[\uD83C-\uD83E][\uDC00-\uDFFF]|[\u2600-\u27BF\u2B50\u2B55]|\uFE0F|\u200D)/g;
 
+function inside(b: Box, x: number, y: number): boolean {
+  return x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
+}
+
+function easeOutBack(p: number): number {
+  const c1 = 1.70158, c3 = c1 + 1;
+  return 1 + c3 * Math.pow(p - 1, 3) + c1 * Math.pow(p - 1, 2);
+}
+
 @component
 export class DictionaryLens extends BaseScriptComponent {
   @input
-  @hint("الـ Screen Image حق البطاقة (فيها card.png)")
-  card: SceneObject;
+  @hint("Screen Image فيها bg.png")
+  background: SceneObject;
 
   @input
-  @hint("خط عربي عريض: QamoosTajawal-ExtraBold")
+  @hint("الخط العربي: QamoosTajawal-ExtraBold")
   font: Font;
+
+  @input startTex: Texture;
+  @input kbArTex: Texture;
+  @input kbEnTex: Texture;
+  @input pressTex: Texture;
+  @input bookTex: Texture;
+  @input loadingTex: Texture;
+  @input resultTex: Texture;
 
   @input
   @hint("لو الحروف العربية طلعت مقطعة أو بالمقلوب، فعّل هذا")
@@ -73,234 +71,353 @@ export class DictionaryLens extends BaseScriptComponent {
   showEmoji: boolean = true;
 
   @input
-  @hint("تكبير/تصغير كل النصوص")
+  @hint("تكبير/تصغير النصوص المتغيرة (الاسم، المعاني...)")
   textScale: number = 1.0;
 
   @input
-  @hint("عرض البطاقة: نسبة من عرض الشاشة (0.3 إلى 0.95)")
-  cardWidth: number = 0.62;
+  @hint("مدة شاشة البحث بالثواني")
+  searchSeconds: number = 2.0;
 
   @input
-  @hint("للتجربة في Preview بس: اسم يطلع مباشرة بدل ما تكتبه. امسحه قبل النشر")
+  @hint("للتجربة في Preview بس: يبحث عن هالاسم على طول. امسحه قبل النشر")
   previewName: string = "";
 
-  private texts: { [key: string]: Text } = {};
-  private button: Text; // "تغيير الاسم" under the card
-  private buttonST: ScreenTransform;
-  private cardST: ScreenTransform;
-  private aspect = 9 / 16;
-  private displayName = "";
-  private typedName = "";
-  private keyboardOpen = false;
+  private template: Image;
+  private order = 1;
+  private cam: Camera = null;
+  private stage: SceneObject;
+  private stageST: ScreenTransform;
+  private stageRect = { cx: 0, cy: 0, hw: 1, hh: 1 };
+
+  private groups: { [k: string]: SceneObject } = {};
+  private kbImage: Image;
+  private press: SceneObject;
+  private pressUntil = 0;
+  private fieldText: Text;
+  private book: ScreenTransform;
+  private texts: { [k: string]: Text } = {};
+
+  private screen: Screen = "start";
+  private lang: "ar" | "en" = "ar";
+  private typed = "";
+  private lastName = "";
   private recent: { [k: string]: boolean } = {};
-  private current: Card;
+  private anims: Anim[] = [];
+  private searchEnds = 0;
 
   onAwake() {
-    if (!this.card || !this.font) {
-      print("❌ DictionaryLens: لازم تحط Card و Font في الـ Inspector");
+    if (!this.background || !this.font) {
+      print("❌ DictionaryLens: لازم تحط Background و Font في الـ Inspector");
       return;
     }
-    this.cardST = this.card.getComponent("Component.ScreenTransform");
-    this.buildTexts();
-    this.layoutCard();
+    const missing = ["startTex", "kbArTex", "kbEnTex", "pressTex", "bookTex", "loadingTex", "resultTex"]
+      .filter((k) => !(this as any)[k]);
+    if (missing.length) print("⚠️ DictionaryLens: صور ناقصة في الـ Inspector: " + missing.join(", "));
 
-    this.createEvent("UpdateEvent").bind(() => this.layoutCard());
+    this.template = this.background.getComponent("Component.Image") as Image;
+    if (!this.template) {
+      print("❌ Background لازم يكون Screen Image");
+      return;
+    }
+    try { this.order = this.template.getRenderOrder() + 1; } catch (e) { /* keep default */ }
+    const bgST = this.background.getComponent("Component.ScreenTransform") as ScreenTransform;
+    bgST.anchors = Rect.create(-1, 1, -1, 1);
+    bgST.offsets = Rect.create(0, 0, 0, 0);
+
+    this.build();
+    this.layoutStage();
+    this.show("start");
+
+    this.createEvent("UpdateEvent").bind(() => this.update());
     this.createEvent("TapEvent").bind((e) => this.onTap(e));
 
     const preset = cleanDisplayName(this.previewName);
-    if (preset) this.useName(preset);
-    else this.askForName();
-  }
-
-  // ---------- name ----------
-
-  /**
-   * A new name gets its own fixed first card (seeded by the name).
-   * Typing the same name again counts as "search again": a fresh random card.
-   */
-  private useName(name: string) {
-    if (this.displayName && name === this.displayName) {
-      this.searchAgain();
-      return;
+    if (preset) {
+      this.typed = preset;
+      this.search();
     }
-    this.displayName = name;
-    this.recent = {};
-    this.current = makeCard(name, true);
-    this.render(this.current);
-    this.setButton(UI.changeNameButton);
   }
 
-  /** Start screen: empty card asking for a name. */
-  private askForName() {
-    for (const k in this.texts) this.setText(this.texts[k], "", k);
-    this.setText(this.texts["title"], UI.title, "title");
-    this.setText(this.texts["name"], "؟", "name");
-    this.setText(this.texts["m1"], UI.askName, "m1");
-    this.setButton(UI.typeNameButton);
-  }
+  // ---------------- building ----------------
 
-  private onTap(e: TapEvent) {
-    if (this.keyboardOpen) return;
-    const p = e.getTapPosition();
-    const onButton = this.buttonST && this.buttonST.containsScreenPoint(p);
-    const onEmptyCard = !this.displayName && this.cardST && this.cardST.containsScreenPoint(p);
-    if (onButton || onEmptyCard) this.openKeyboard();
-  }
+  private build() {
+    const parent = this.background.getParent();
+    this.stage = this.makeObject(parent, "Stage");
+    this.stageST = this.stage.getComponent("Component.ScreenTransform") as ScreenTransform;
 
-  private openKeyboard() {
-    const tis: any = (global as any).textInputSystem;
-    if (!tis) return;
-    const opts: any = new (TextInputSystem as any).KeyboardOptions();
-    opts.enablePreview = true;
-    opts.keyboardType = (TextInputSystem as any).KeyboardType.Text;
-    opts.returnKeyType = (TextInputSystem as any).ReturnKeyType.Done;
-    this.typedName = "";
-    opts.onTextChanged = (text: string) => {
-      this.typedName = text;
-      this.setText(this.texts["name"], cleanDisplayName(text) || "؟", "name");
-    };
-    opts.onReturnKeyPressed = () => tis.dismissKeyboard();
-    opts.onKeyboardStateChanged = (isOpen: boolean) => {
-      this.keyboardOpen = isOpen;
-      if (!isOpen) {
-        const n = cleanDisplayName(this.typedName);
-        if (n) this.useName(n);
-        else if (this.displayName) this.render(this.current);
-        else this.askForName();
-      }
-    };
-    this.keyboardOpen = true;
-    tis.requestKeyboard(opts);
-  }
+    for (const g of ["start", "loading", "result"]) {
+      const o = this.makeObject(this.stage, "Screen_" + g);
+      const st = o.getComponent("Component.ScreenTransform") as ScreenTransform;
+      st.anchors = Rect.create(-1, 1, -1, 1);
+      this.groups[g] = o;
+    }
 
-  // ---------- results ----------
+    // start
+    const s = this.groups["start"];
+    this.makeImage(s, "StartImage", START.image, this.startTex);
+    this.kbImage = this.makeImage(s, "Keyboard", KB.image, this.kbArTex);
+    this.press = this.makeImage(s, "KeyPress", { x: 0, y: 0, w: 82, h: 110 }, this.pressTex).getSceneObject();
+    this.press.enabled = false;
+    this.fieldText = this.makeText(s, "NameField", START.fieldText, 60, INK, "center");
 
-  private searchAgain() {
-    if (Object.keys(this.recent).length > 40) this.recent = {};
-    this.current = makeCard(this.displayName, false, Math.random, this.recent);
-    this.render(this.current);
-  }
+    // loading
+    const l = this.groups["loading"];
+    this.book = this.makeImage(l, "Book", LOADING.book, this.bookTex).getSceneObject()
+      .getComponent("Component.ScreenTransform") as ScreenTransform;
+    this.makeImage(l, "Searching", LOADING.text, this.loadingTex);
 
-  private render(c: Card) {
+    // result
+    const r = this.groups["result"];
+    this.makeImage(r, "Card", RESULT.image, this.resultTex);
     const t = this.texts;
-    this.setText(t["title"], UI.title, "title");
-    this.setText(t["name"], c.name, "name");
-    this.setText(t["pos"], UI.partOfSpeech, "pos");
-    this.setText(t["m1"], "1. " + c.meanings[0], "m1");
-    this.setText(t["m2"], "2. " + c.meanings[1], "m2");
-    this.setText(t["example"], UI.exampleLabel + " «" + c.example + "»", "example");
-    this.setText(t["synLabel"], UI.synonymsLabel, "synLabel");
-    for (let i = 0; i < 3; i++) this.setText(t["syn" + i], c.synonyms[i], "syn" + i);
-    this.setText(t["popularity"], UI.popularityLabel + " " + c.popularity, "popularity");
-    this.setText(
-      t["rarity"],
-      UI.rarityLabel + " " + c.rarity.label + " " + c.rarity.emoji + " – " + c.rarityText,
-      "rarity",
-    );
-    t["rarity"].textFill.color = hex(c.rarity.color);
-    this.setBackground(t["rarity"], hex(c.rarity.color, 0.14));
-    this.setText(t["footer"], UI.footer, "footer");
+    t["name"] = this.makeText(r, "Name", RESULT.name, 130, INK, "right");
+    t["m1"] = this.makeText(r, "Meaning1", RESULT.meaning1, 42, INK, "right");
+    t["m2"] = this.makeText(r, "Meaning2", RESULT.meaning2, 42, INK, "right");
+    t["example"] = this.makeText(r, "Example", RESULT.exampleText, 40, INK, "right");
+    RESULT.synonyms.forEach((b, i) => (t["syn" + i] = this.makeText(r, "Synonym" + i, b, 38, PILL_INK, "center")));
+    t["pop"] = this.makeText(r, "Popularity", RESULT.popularityValue, 92, PURPLE, "center");
+    t["rarity"] = this.makeText(r, "Rarity", RESULT.rarityValue, 70, PURPLE, "center");
+    t["note"] = this.makeText(r, "Note", RESULT.note, 36, MUTED, "center");
   }
 
-  // ---------- building the UI ----------
-
-  private buildTexts() {
-    const scale = this.textScale > 0 ? this.textScale : 1;
-    for (const s of SLOTS) {
-      const t = this.makeText(this.card, "txt_" + s.key, Rect.create(s.l, s.r, s.b, s.t), s.size * scale, s.color, s.align);
-      if (s.key.indexOf("syn") === 0 && s.key !== "synLabel") this.setBackground(t, hex(PILL));
-      this.texts[s.key] = t;
-    }
-    // "تغيير الاسم" button, just under the card (positioned in layoutCard)
-    const parent = this.card.getParent();
-    if (parent && parent.getComponent("Component.ScreenTransform")) {
-      this.button = this.makeText(parent, "btn_changeName", Rect.create(-0.5, 0.5, -0.1, 0), 40 * scale, "#FFFFFF", "center");
-      this.buttonST = this.button.getSceneObject().getComponent("Component.ScreenTransform");
-      this.setBackground(this.button, hex(STRIPE));
-    } else {
-      print("⚠️ Card لازم يكون تحت Orthographic Camera عشان يطلع زر تغيير الاسم");
-    }
-  }
-
-  private makeText(parent: SceneObject, name: string, anchors: Rect, size: number, color: string, align?: string): Text {
-    const obj = global.scene.createSceneObject(name);
-    obj.setParent(parent);
-    obj.layer = parent.layer;
-    const st = obj.createComponent("Component.ScreenTransform") as ScreenTransform;
-    st.anchors = anchors;
+  private makeObject(parent: SceneObject, name: string): SceneObject {
+    const o = global.scene.createSceneObject(name);
+    o.setParent(parent);
+    o.layer = parent.layer;
+    const st = o.createComponent("Component.ScreenTransform") as ScreenTransform;
     st.offsets = Rect.create(0, 0, 0, 0);
-    const t = obj.createComponent("Component.Text") as Text;
+    return o;
+  }
+
+  /** Box in stage design pixels -> anchors inside a full-stage group. */
+  private anchors(b: Box, dy = 0): Rect {
+    const l = (b.x / STAGE_W) * 2 - 1;
+    const r = ((b.x + b.w) / STAGE_W) * 2 - 1;
+    const t = 1 - ((b.y + dy) / STAGE_H) * 2;
+    const bot = 1 - ((b.y + dy + b.h) / STAGE_H) * 2;
+    return Rect.create(l, r, bot, t);
+  }
+
+  private place(o: SceneObject, b: Box, dy = 0) {
+    const st = o.getComponent("Component.ScreenTransform") as ScreenTransform;
+    st.anchors = this.anchors(b, dy);
+    st.offsets = Rect.create(0, 0, 0, 0);
+  }
+
+  private makeImage(parent: SceneObject, name: string, b: Box, tex: Texture): Image {
+    const o = this.makeObject(parent, name);
+    this.place(o, b);
+    const img = o.createComponent("Component.Image") as Image;
+    img.mainMaterial = this.template.mainMaterial.clone();
+    if (tex) img.mainPass.baseTex = tex;
+    try { img.setRenderOrder(this.order++); } catch (e) { /* hierarchy order */ }
+    return img;
+  }
+
+  private makeText(parent: SceneObject, name: string, b: Box, px: number, color: string, align: string): Text {
+    const o = this.makeObject(parent, name);
+    this.place(o, b);
+    const t = o.createComponent("Component.Text") as Text;
     t.font = this.font;
-    t.size = size;
+    t.size = px * PX_TO_SIZE * (this.textScale > 0 ? this.textScale : 1);
     t.textFill.color = hex(color);
     t.horizontalAlignment =
       align === "center" ? HorizontalAlignment.Center : align === "left" ? HorizontalAlignment.Left : HorizontalAlignment.Right;
     t.verticalAlignment = VerticalAlignment.Center;
     t.horizontalOverflow = HorizontalOverflow.Wrap;
     t.verticalOverflow = VerticalOverflow.Shrink;
-    try {
-      const img = this.card.getComponent("Component.Image") as Image;
-      if (img) t.setRenderOrder(img.getRenderOrder() + 1);
-    } catch (e) { /* render order not supported: hierarchy order is used */ }
+    try { t.setRenderOrder(this.order++); } catch (e) { /* hierarchy order */ }
     t.text = "";
     return t;
   }
 
-  private setBackground(t: Text, color: vec4) {
-    try {
-      const bg: any = t.backgroundSettings;
-      bg.enabled = true;
-      bg.fill.color = color;
-      bg.margins = Rect.create(1.2, 1.2, 0.5, 0.5);
-      if ("cornerRadius" in bg) bg.cornerRadius = 1.5;
-    } catch (e) {
-      print("text background not available: " + e);
+  // ---------------- layout & frame loop ----------------
+
+  /** Fits the 1080x1920 stage inside the screen (full width on tall phones). */
+  private layoutStage() {
+    if (!this.cam) {
+      let o = this.background;
+      while (o && !this.cam) {
+        this.cam = o.getComponent("Component.Camera") as Camera;
+        o = o.getParent();
+      }
+    }
+    const aspect = this.cam ? this.cam.aspect : 9 / 16; // width / height
+    const want = STAGE_W / STAGE_H;
+    let hw = 1, hh = 1;
+    if (aspect < want) hh = aspect / want; // taller screen: full width, empty bands top & bottom
+    else hw = want / aspect; // wider screen: full height
+    this.stageRect = { cx: 0, cy: 0, hw, hh };
+    this.stageST.anchors = Rect.create(-hw, hw, -hh, hh);
+  }
+
+  private update() {
+    if (!this.stageST) return;
+    this.layoutStage();
+    const now = getTime();
+
+    // animations
+    const left: Anim[] = [];
+    for (const a of this.anims) {
+      const p = Math.min(1, (now - a.t0) / a.dur);
+      a.step(p);
+      if (p < 1) left.push(a);
+      else if (a.done) a.done();
+    }
+    this.anims = left;
+
+    if (this.press && this.press.enabled && now > this.pressUntil) this.press.enabled = false;
+
+    if (this.screen === "start") this.drawField(now);
+    if (this.screen === "loading") {
+      const bounce = Math.abs(Math.sin(now * 6)) * -40; // up and down, in design px
+      this.place(this.book.getSceneObject(), LOADING.book, bounce);
+      if (now >= this.searchEnds) this.showResult();
     }
   }
 
-  private setText(t: Text, value: string, key: string) {
+  private drawField(now: number) {
+    const cursor = Math.floor(now * 2) % 2 === 0 ? "|" : " ";
+    if (this.typed.length === 0) {
+      this.fieldText.textFill.color = hex(MUTED);
+      this.setText(this.fieldText, UI.placeholder, 0);
+    } else {
+      this.fieldText.textFill.color = hex(INK);
+      this.setText(this.fieldText, this.typed + cursor, 0);
+    }
+  }
+
+  // ---------------- input ----------------
+
+  private onTap(e: TapEvent) {
+    // tap position: 0..1 from the top-left of the screen -> stage design pixels
+    const p = e.getTapPosition();
+    const sx = p.x * 2 - 1;
+    const sy = 1 - p.y * 2;
+    const r = this.stageRect;
+    const lx = (sx - r.cx) / r.hw; // -1..1 inside the stage
+    const ly = (sy - r.cy) / r.hh;
+    const x = ((lx + 1) / 2) * STAGE_W;
+    const y = ((1 - ly) / 2) * STAGE_H;
+
+    if (this.screen === "start") this.tapStart(x, y);
+    else if (this.screen === "result" && inside(RESULT.again, x, y)) {
+      this.typed = "";
+      this.show("start");
+    }
+  }
+
+  private tapStart(x: number, y: number) {
+    if (inside(START.button, x, y)) {
+      this.search();
+      return;
+    }
+    const keys: KeyRect[] = keyRects(this.lang === "ar" ? KEYS_AR : KEYS_EN);
+    for (const k of keys) {
+      if (inside(k, x, y)) {
+        this.flash(k);
+        this.type(this.lang === "en" && this.typed.length === 0 ? k.key.toUpperCase() : k.key);
+        return;
+      }
+    }
+    if (inside(KB.space, x, y)) {
+      this.flash(KB.space);
+      if (this.typed.length > 0 && this.typed[this.typed.length - 1] !== " ") this.type(" ");
+    } else if (inside(KB.backspace, x, y)) {
+      this.flash(KB.backspace);
+      const chars = Array.from(this.typed);
+      chars.pop();
+      this.typed = chars.join("");
+    } else if (inside(KB.toggle, x, y)) {
+      this.flash(KB.toggle);
+      this.lang = this.lang === "ar" ? "en" : "ar";
+      const tex = this.lang === "ar" ? this.kbArTex : this.kbEnTex;
+      if (tex) this.kbImage.mainPass.baseTex = tex;
+    }
+  }
+
+  private type(ch: string) {
+    if (Array.from(this.typed).length >= MAX_NAME) return;
+    // capitalise English words after a space too
+    if (this.lang === "en" && this.typed.length > 0 && this.typed[this.typed.length - 1] === " ") ch = ch.toUpperCase();
+    this.typed += ch;
+  }
+
+  private flash(b: Box) {
+    if (!this.press) return;
+    this.place(this.press, b);
+    this.press.enabled = true;
+    this.pressUntil = getTime() + 0.12;
+  }
+
+  // ---------------- screens ----------------
+
+  private show(s: Screen) {
+    this.screen = s;
+    for (const k in this.groups) this.groups[k].enabled = k === s;
+  }
+
+  private search() {
+    const name = cleanDisplayName(this.typed);
+    if (!name) {
+      // nothing typed: give the field a little shake
+      const t0 = getTime();
+      this.anims.push({
+        t0, dur: 0.35,
+        step: (p) => this.place(this.fieldText.getSceneObject(), { ...START.fieldText, x: START.fieldText.x + Math.sin(p * 25) * 18 * (1 - p) }),
+      });
+      return;
+    }
+    this.typed = name;
+    this.searchEnds = getTime() + Math.max(0.5, this.searchSeconds);
+    this.show("loading");
+  }
+
+  private showResult() {
+    const name = this.typed;
+    let card: Card;
+    if (name === this.lastName) {
+      // same name again = search again: a fresh random card
+      if (Object.keys(this.recent).length > 40) this.recent = {};
+      card = makeCard(name, false, Math.random, this.recent);
+    } else {
+      this.recent = {};
+      card = makeCard(name, true); // same name -> same first card
+    }
+    this.lastName = name;
+    this.render(card);
+    this.show("result");
+
+    // pop in: small -> slightly too big -> settle
+    const st = this.groups["result"].getComponent("Component.ScreenTransform") as ScreenTransform;
+    this.anims.push({
+      t0: getTime(), dur: 0.5,
+      step: (p) => {
+        const s = 0.55 + 0.45 * easeOutBack(p);
+        try { st.scale = new vec3(s, s, 1); } catch (e) { /* no scale: just appear */ }
+      },
+    });
+  }
+
+  private render(c: Card) {
+    const t = this.texts;
+    this.setText(t["name"], c.name, 12);
+    this.setText(t["m1"], c.meanings[0], 34);
+    this.setText(t["m2"], c.meanings[1], 34);
+    this.setText(t["example"], "«" + c.example + "»", 38);
+    for (let i = 0; i < 3; i++) this.setText(t["syn" + i], c.synonyms[i], 10);
+    this.setText(t["pop"], c.popularity, 0);
+    this.setText(t["rarity"], c.rarity.label + " " + c.rarity.emoji, 12);
+    t["rarity"].textFill.color = hex(c.rarity.color);
+    this.setText(t["note"], c.note, 40);
+  }
+
+  /** lineChars: where to wrap in Arabic Fallback mode (0 = never). */
+  private setText(t: Text, value: string, lineChars: number) {
     if (!t) return;
     let s = value;
     if (!this.showEmoji) s = s.replace(EMOJI, "").replace(/\s+/g, " ").trim();
-    if (this.arabicFallback) {
-      const slot = SLOTS.filter((x) => x.key === key)[0];
-      s = toVisual(s, slot ? slot.lineChars : 0);
-    }
+    if (this.arabicFallback) s = toVisual(s, lineChars);
     t.text = s;
-  }
-
-  private setButton(s: string) {
-    if (this.button) this.setText(this.button, s, "button");
-  }
-
-  /** Keeps the card at a 2:3 shape near the top of the screen, whatever the screen size. */
-  private layoutCard() {
-    if (!this.cardST) return;
-    const cam = this.findCamera();
-    if (cam) this.aspect = cam.aspect; // width / height
-    // screen space is -1..1, so a half-width of 0.62 is 62% of the screen width
-    const halfW = Math.min(0.95, Math.max(0.3, this.cardWidth));
-    const halfH = halfW * 1.5 * this.aspect; // keep 2:3 in pixels
-    const cy = 1 - halfH - 0.12; // just under the top edge
-    this.cardST.anchors = Rect.create(-halfW, halfW, cy - halfH, cy + halfH);
-    this.cardST.offsets = Rect.create(0, 0, 0, 0);
-    if (this.buttonST) {
-      // the button's tap area is this whole strip, a little wider than its pill
-      const top = cy - halfH - 0.03;
-      this.buttonST.anchors = Rect.create(-halfW * 0.8, halfW * 0.8, top - 0.09, top);
-      this.buttonST.offsets = Rect.create(0, 0, 0, 0);
-    }
-  }
-
-  private camCache: Camera = null;
-  private findCamera(): Camera {
-    if (this.camCache) return this.camCache;
-    let o = this.card;
-    while (o) {
-      const c = o.getComponent("Component.Camera") as Camera;
-      if (c) return (this.camCache = c);
-      o = o.getParent();
-    }
-    return null;
   }
 }
