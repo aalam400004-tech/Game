@@ -1,0 +1,8 @@
+{
+  "compilerOptions": {
+    "target": "ES2019", "module": "commonjs", "strict": false, "noImplicitAny": true,
+    "experimentalDecorators": true, "lib": ["ES2019"], "rootDir": "..",
+    "skipLibCheck": true, "noEmitOnError": true, "noUnusedLocals": true
+  },
+  "files": ["lens-stubs.d.ts", "../Assets/Scripts/NoseDraw.ts", "../Assets/Scripts/Layout.ts", "../Assets/Scripts/Game.ts"]
+}

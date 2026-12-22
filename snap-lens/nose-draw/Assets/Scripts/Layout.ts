@@ -93,3 +93,21 @@ export function shapePoints(id: ShapeId, count: number = 96): Pt[] {
 export function inside(b: Box, x: number, y: number): boolean {
   return x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
 }
+
+/** Everything the player can tap (a bit bigger than the picture, still above SAFE_BOTTOM). */
+export function tapBoxes(): Box[] {
+  const r = RESULT.replay;
+  return [box(r.x - 40, r.y - 15, r.w + 80, r.h + 15)];
+}
+
+/** Boxes for "73%" or "3" made of digit pictures, centred in b. Glyph pictures are 120x160, "%" is 170x160. */
+export function digitBoxes(b: Box, text: string, h: number): Box[] {
+  const k = h / 160, gap = 16 * k; // the pictures have empty sides, so they overlap a little
+  const w = text.split("").map((c) => (c === "%" ? 170 : 120) * k);
+  let x = b.x + b.w / 2 - (w.reduce((a, v) => a + v, 0) - gap * (w.length - 1)) / 2;
+  return w.map((v) => {
+    const o = box(x, b.y + (b.h - h) / 2, v, h);
+    x += v - gap;
+    return o;
+  });
+}
