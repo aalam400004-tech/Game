@@ -25,3 +25,7 @@
 ## الخطوط (SIL OFL 1.1)
 المسارات مستخرجة من وسط حروف: Lateef، Mirza، Mr De Haviland، Pinyon Script، Waterfall.
 المصدر: https://github.com/google/fonts (مجلد `ofl`). ملفات الخطوط نفسها ليست داخل الفلتر.
+
+## الأصوات والأيقونة
+- `Assets/Audio/pen.wav` مكرر أثناء الكتابة (1.6 ثانية بدون فاصل)، و`tap.wav` للأزرار، و`done.wav` عند ظهور النتيجة. من `tools/make_audio.py`.
+- `preview/icon.png` مقاس 320x320 بدون كلمات، من `tools/make_icon.cjs`.
