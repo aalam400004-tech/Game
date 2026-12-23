@@ -16,7 +16,11 @@ export const FLOWER = { w: 190, h: 470 };
 /** Where all stems meet (under the bow): while typing, on the bow screen, and on the final screen. */
 export const PIVOT = { typing: { x: 540, y: 775 }, bow: { x: 540, y: 930 }, final: { x: 540, y: 1210 } };
 /** Stem angle in degrees for flower i (0 = straight up); fills centre then left and right. */
-export const ANGLES = [0, -14, 14, -26, 26, -7, 7, -20, 20, 0];
+export const ANGLES = [0, -13, 13, -22, 22, -7, 7, -17, 17, 3];
+/** Stem length of flower i (scale about the pivot). Draw longest first, so shorter ones overlap in front. */
+export const LENGTHS = [1, 0.86, 0.9, 0.72, 0.76, 0.66, 0.7, 0.58, 0.6, 0.5];
+/** filler.png (greenery behind all flowers): 600 x 500, its point (300, 480) sits on the pivot. */
+export const FILLER = { w: 600, h: 500, px: 300, py: 480 };
 
 /** While typing, flowers and bow are drawn smaller so the bow stays above the keyboard. */
 export const TYPING_SCALE = 0.75;
