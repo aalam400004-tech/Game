@@ -72,7 +72,7 @@ const icon = svg(320, 320, R(0, 0, 320, 320, 72, C.ink) + head(108, C.green) + h
     at("kb", K.image) + at(two ? "btn_sign" : "btn_next", K.action);
   const result = (stamp) => at("names", G.names) + mid(G.names, 60, "فهد  ×  سعد", C.paper) + at("paper", G.paper) +
     mid(G.percent, 76, "نسبة الخوّة ٨٧٪", C.red) +
-    ["الحساب دايم على: فهد", "يوصل متأخر: سعد", "يرد على الرسايل بعد ٣ أيام: فهد"].map((t, i) => mid(G.clauses[i], 46, t)).join("") +
+    ["الحساب دايم على: فهد", "التأخير من نصيب: سعد", "الرد بعد ٣ أيام من: فهد"].map((t, i) => mid(G.clauses[i], 46, t)).join("") +
     (stamp ? at("stamp_1", G.stamp) + at("btn_again", G.again) : "");
   const face = `<rect width="1080" height="1920" fill="#7d8894"/><ellipse cx="540" cy="620" rx="190" ry="250" fill="#c9a389"/><circle cx="470" cy="560" r="22" fill="#4a352b"/><circle cx="610" cy="560" r="22" fill="#4a352b"/><path d="M475 710Q540 750 605 710" stroke="#8d5050" stroke-width="14" fill="none"/>`;
   const safe = [230, 1440].map((y) => `<path d="M0 ${y}H1080" stroke="red" stroke-width="4" stroke-dasharray="20 14"/>`).join("");
