@@ -37,18 +37,26 @@ const finger = (x, y) => G(`translate(${x} ${y}) scale(2.2)`, P("M-10 6V-34q0 -1
 const pieces = {}; // name -> [x, y, w, h, body, scale, type]
 const add = (n, x, y, w, h, body, k = 0.5, type = "png") => (pieces[n] = [x, y, w, h, body, k, type]);
 const hole = (id, cx, cy, rx, ry, b) => `<mask id="${id}" maskUnits="userSpaceOnUse" x="-2000" y="-2000" width="5000" height="5000"><rect x="-2000" y="-2000" width="5000" height="5000" fill="#fff"/>${E(cx, cy, rx, ry, "#000")}</mask><g mask="url(#${id})">${b}</g>`;
-const tall = (fillTop, fillBot, b) => R(0, -300, 1080, 302, 0, fillTop) + R(0, 1918, 1080, 302, 0, fillBot) + b;
-add("majlis", 0, -300, 1080, 2520, hole("m", 540, 632, 162, 180, tall("#5A1F2E", "#5E1530", majlis())), 0.5);
-add("sky", 0, -300, 1080, 2520, tall("#1B1750", "#FFC46B", R(0, 0, 1080, 1920, 0, "url(#dusk)") + Array.from({ length: 40 }, (_, i) => C((i * 263) % 1080, (i * 97) % 600, 3 + (i % 3), "#fff", 'opacity=".8"')).join("") + C(860, 1050, 150, "#FFE08A", 'opacity=".95"')), 0.4, "jpeg");
+// backgrounds go 300 past the stage for tall phones and 260 past its sides for tablets; `sides` paints the flat parts there
+const BG = [-260, -300, 1600, 2520];
+const tall = (fillTop, fillBot, sides, b) => R(-260, -300, 1600, 302, 0, fillTop) + R(-260, 1918, 1600, 302, 0, fillBot) + sides + b;
+// the whole head is a photo in an oval with a white ring, as in the approved pictures
+const OV = [187, 233], SIT = [540, 603, 1.17]; // Layout.OVAL, Layout.SIT.head + its scale
+const majlisAll = tall("#5A1F2E", "#5E1530", R(-260, 0, 1600, 1920, 0, "url(#mwall)") + R(-260, 760, 1600, 40, 0, "#E9B949") + Array.from({ length: 20 }, (_, i) => P(`M${i * 80 - 260 + 20} 800l40 46l40 -46Z`, "#C98A2E")).join("") +
+  R(-280, 940, 1640, 240, 60, "url(#cush)") + [-160, 1100].map((x) => R(x, 900, 160, 200, 50, "url(#cush)", 'stroke="#E9B949" stroke-width="8"')).join("") + R(-260, 1150, 1600, 770, 0, "url(#rug)"), majlis());
+add("majlis", ...BG, hole("m", SIT[0], SIT[1], OV[0] * SIT[2], OV[1] * SIT[2], majlisAll), 0.45);
+add("majlis_patch", 300, 310, 480, 590, majlisAll, 0.45); // behind the hole when nobody is in it
+add("sky", ...BG, tall("#1B1750", "#FFC46B", R(-260, 0, 1600, 1920, 0, "url(#dusk)"), "" + Array.from({ length: 40 }, (_, i) => C(((i * 617) % 1580) - 250, (i * i * 37 + i * 61) % 640, 3 + (i % 3), "#fff", 'opacity=".8"')).join("") + C(860, 1050, 150, "#FFE08A", 'opacity=".95"')), 0.4, "jpeg");
 // tiles that repeat sideways every 1080 px
-add("city", 0, 1000, 1080, 700, Array.from({ length: 8 }, (_, i) => { const x = i * 135 + 5, h = 130 + ((i * 71) % 150); return R(x, 1520 - h, 125, h + 500, 6, "#4A2A66") + R(x - 5, 1504 - h, 135, 22, 6, "#4A2A66") + [0, 1].map((j) => R(x + 20 + j * 52, 1554 - h, 28, 42, 13, "#FFD98A", 'opacity=".85"')).join(""); }).join(""), 0.5);
-add("ground", 0, 1360, 1080, 600, palm(190, 1800, 1.15, "#14332C") + palm(850, 1830, 0.9, "#14332C") + R(0, 1700, 1080, 260, 0, "url(#sand)") + camel(520, 1800, 1.2), 0.5);
-add("land", 0, -300, 1080, 2520, tall("#2B4C8C", "#A8602F", R(0, 0, 1080, 1920, 0, "url(#eve)") + C(850, 620, 120, "#FFE9A8") + roofs(1040, "#7A4A7E", "#FFE6B0", 30) + palm(130, 1330, 1.35) + P("M0 1080Q270 990 560 1090T1080 1050V1920H0Z", "url(#sand)") + camel(900, 1150, 0.95) + P("M120 1190Q330 1000 560 1085Q800 1010 960 1200Q700 1290 540 1250Q300 1300 120 1190Z", "#C9783A")), 0.5, "jpeg");
+add("city", 0, 1200, 1080, 1040, Array.from({ length: 8 }, (_, i) => { const x = i * 135 + 5, h = 130 + ((i * 71) % 150); return R(x, 1520 - h, 125, h + 760, 6, "#4A2A66") + R(x - 5, 1504 - h, 135, 22, 6, "#4A2A66") + [0, 1].map((j) => R(x + 20 + j * 52, 1554 - h, 28, 42, 13, "#FFD98A", 'opacity=".85"')).join(""); }).join(""), 0.5);
+add("ground", 0, 1180, 1080, 1060, palm(290, 1790, 1.1, "#14332C") + palm(850, 1810, 0.9, "#14332C") + R(-10, 1700, 1100, 560, 0, "url(#sand)") + camel(540, 1800, 1.1), 0.5);
+add("land", ...BG, tall("#2B4C8C", "#A8602F", R(-260, 0, 1600, 1920, 0, "url(#eve)") + R(-260, 900, 1600, 300, 0, "#7A4A7E") + R(-260, 1085, 1600, 835, 0, "url(#sand)"), R(0, 0, 1080, 1920, 0, "url(#eve)") + C(850, 620, 120, "#FFE9A8") + `<clipPath id="far"><rect x="-260" y="700" width="1600" height="386"/></clipPath><g clip-path="url(#far)">${roofs(1040, "#7A4A7E", "#FFE6B0", 30)}</g>` + palm(130, 1330, 1.35) + P("M0 1080Q270 990 560 1090T1080 1050V1920H0Z", "url(#sand)") + camel(900, 1150, 0.95) + P("M120 1190Q330 1000 560 1085Q800 1010 960 1200Q700 1290 540 1250Q300 1300 120 1190Z", "#C9783A")), 0.5, "jpeg");
 add("sand_front", 220, 1080, 640, 220, P("M250 1170Q400 1100 540 1190Q700 1100 840 1175Q700 1270 540 1245Q360 1270 250 1170Z", "url(#sand)"), 0.75);
-// head frame and fallback face, in head-local coordinates (hole centre = 0,28)
-add("head", -210, -240, 420, 500, hole("h", 0, 28, 142, 158, hero(0, 0, "calm")) + E(0, 28, 148, 164, "none", 'stroke="#fff" stroke-width="10" opacity=".9"'), 0.75);
-add("face_default", -154, -142, 308, 340, hero(0, 0, "calm"), 0.75);
-add("body_sit", -380, -40, 760, 560, body(0, 0, 1, "sit"), 0.6);
+// around the oval centre
+add("ring", -210, -256, 420, 512, E(0, 0, OV[0] + 2, OV[1] + 2, "none", 'stroke="#fff" stroke-width="13"'), 0.75);
+add("head_default", -210, -256, 420, 512, `<clipPath id="ov"><ellipse rx="${OV[0]}" ry="${OV[1]}"/></clipPath><g clip-path="url(#ov)">${hero(0, 0, "calm")}</g>`, 0.75);
+// the sitting body leaves the oval free: his chin is there
+add("body_sit", -380, -40, 760, 560, hole("b", 0, (SIT[1] - 760) / 1.05, (OV[0] * SIT[2]) / 1.05, (OV[1] * SIT[2]) / 1.05, body(0, 0, 1, "sit")), 0.6);
 add("body_fly", -430, -180, 860, 720, body(0, 0, 1, "fly"), 0.6);
 add("pillow", -200, -140, 400, 280, pillow(0, 0, 1), 0.7);
 add("feather", -50, -20, 100, 40, feather(0, 0, 0), 1);
@@ -72,12 +80,10 @@ const icon = R(0, 0, 320, 320, 72, "url(#dusk)") + G("translate(150 135) rotate(
     await p.screenshot(type === "jpeg" ? { path: file, type, quality: 85 } : { path: file, omitBackground: true });
   };
   const dir = path.join(root, "Assets/Textures");
+  fs.rmSync(dir, { recursive: true, force: true });
+  fs.mkdirSync(dir, { recursive: true });
   for (const [n, [x, y, w, h, body_, k, type]] of Object.entries(pieces))
     await shot(Math.round(w * k), Math.round(h * k), `${x} ${y} ${w} ${h}`, body_, path.join(dir, n + (type === "jpeg" ? ".jpg" : ".png")), type);
   await shot(320, 320, "0 0 320 320", icon, path.join(root, "preview/icon.png"));
-  const cells = fs.readdirSync(dir).sort().map((f) => `<figure style="margin:4px;width:150px;height:175px;text-align:center;font:12px sans-serif;color:#fff"><img style="max-width:150px;max-height:150px" src="data:image/${f.endsWith("jpg") ? "jpeg" : "png"};base64,${fs.readFileSync(path.join(dir, f)).toString("base64")}"><br>${f}</figure>`).join("");
-  await p.setViewportSize({ width: 1270, height: 400 });
-  await p.setContent(`<body style="margin:0;background:#667;display:flex;flex-wrap:wrap">${cells}</body>`);
-  await p.screenshot({ path: "/tmp/yeet/sheet.png", fullPage: true });
   await b.close();
 })();
