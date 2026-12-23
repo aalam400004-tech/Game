@@ -10,13 +10,18 @@ const txtless = {}; // name -> [viewBox box, svg body, scale, type]
 const add = (n, bx, body, k = 0.5, type = "png") => (txtless[n] = [bx, body, k, type]);
 const B = Y.ART, box = Y.box;
 // one full-screen background, with extra painting above and below for tall phones
-add("bg", box(0, -300, 1080, 2520), R(0, -300, 1080, 302, 0, "#10233F") + room() + floor(0) + R(0, 1918, 1080, 302, 0, "#2B1055"), 0.5, "jpeg");
-add("party", box(0, 1000, 1080, 920), P("M120 1000L0 1800L470 1800Z", "url(#beamP)", 'opacity=".7"') + P("M960 1000L610 1800L1080 1800Z", "url(#beamC)", 'opacity=".7"') + confetti(46, 1090, 1900, 61), 0.4);
-["read", "sus", "angry"].forEach((m) => add("boss_" + m, B.boss, boss(m, 772, 700)));
-// the worker: hair, ears, neck and suit, with a clear oval where the player's face shows through
+// it has the worker's hole too (a little bigger, his head hides the edge): the square camera crop is behind both
 const H = Y.FACE_HOLE;
-add("worker", B.worker, `<mask id="hole" maskUnits="userSpaceOnUse" x="0" y="0" width="1080" height="1920"><rect width="1080" height="1920" fill="#fff"/>${E(H.cx, H.cy, H.rx, H.ry, "#000")}</mask><g mask="url(#hole)">${torso(410) + hero(410, 590, "calm", 0.95)}</g>`);
-add("worker_face", box(H.cx - H.rx - 12, H.cy - H.ry - 12, H.rx * 2 + 24, H.ry * 2 + 24), hero(410, 590, "calm", 0.95));
+// and 260 more on both sides for tablets
+const SIDES = R(-260, 0, 1600, 1100, 0, "url(#wall)") + R(-260, 1000, 1600, 920, 0, "url(#under)") + L("M-260 1620H1340M-260 1760H1340", "#7B4DE0", 4, 'opacity=".55"');
+add("bg", B.bg, `<mask id="bghole" maskUnits="userSpaceOnUse" x="-260" y="-300" width="1600" height="2520"><rect x="-260" y="-300" width="1600" height="2520" fill="#fff"/>${E(H.cx, H.cy, H.rx + 9, H.ry + 9, "#000")}</mask><g mask="url(#bghole)">` + R(-260, -300, 1600, 302, 0, "#10233F") + SIDES + room() + floor(0) + R(-260, 1918, 1600, 302, 0, "#2B1055") + "</g>", 0.5);
+add("party", box(0, 1000, 1080, 920), P("M120 1000L0 1800L470 1800Z", "url(#beamP)", 'opacity=".7"') + P("M960 1000L610 1800L1080 1800Z", "url(#beamC)", 'opacity=".7"') + confetti(46, 1090, 1900, 61), 0.4);
+const atTable = (s) => `<clipPath id="desk"><rect x="0" y="-300" width="1080" height="1300"/></clipPath><g clip-path="url(#desk)">${s}</g>`; // when the table flies away nobody reaches below the floor line
+["read", "sus", "angry"].forEach((m) => add("boss_" + m, B.boss, atTable(boss(m, 772, 700))));
+// the worker: hair, ears, neck and suit, with a clear oval where the player's face shows through
+add("worker", B.worker, atTable(`<mask id="hole" maskUnits="userSpaceOnUse" x="0" y="0" width="1080" height="1920"><rect width="1080" height="1920" fill="#fff"/>${E(H.cx, H.cy, H.rx - 5, H.ry - 5, "#000", 'filter="url(#soft)"')}</mask><g mask="url(#hole)">${torso(410) + hero(410, 590, "calm", 0.95)}</g>`));
+// no empty corners beside the jaw: the real camera would show there
+add("worker_face", box(H.cx - H.rx - 12, H.cy - H.ry - 12, H.rx * 2 + 24, H.ry * 2 + 24), room() + torso(410) + hero(410, 590, "calm", 0.95));
 add("sweat", box(0, 0, 60, 90), P("M30 8q30 42 0 66q-30 -24 0 -66Z", "#8EDCFF", 'stroke="#fff" stroke-width="5"'), 1);
 add("table", box(-40, 970, 1160, 130), G("translate(0 0)", R(-30, 990, 1140, 88, 22, "url(#wood)") + R(-30, 990, 1140, 16, 8, "#F0B477", 'opacity=".8"') + L("M60 1034q200 -12 380 4M620 1050q200 -16 420 2", "#6E3B1C", 5, 'opacity=".5"')));
 add("paper", box(140, 935, 210, 80), R(150, 944, 190, 58, 8, "#F4F1EA") + L("M172 964h140M172 982h100", "#9AA4B5", 7));
@@ -25,7 +30,7 @@ add("cup", box(740, 850, 140, 160), R(760, 920, 74, 80, 14, "#E5484D") + L("M834
 const seg = (x, y0, y1, w, c) => R(x - w / 2, y0 - w / 2, w, y1 - y0 + w, w / 2, c); // rects: gradients do not paint on straight strokes
 add("thigh", box(0, 0, 220, 540), seg(110, 100, 420, 178, "#141B30") + seg(110, 100, 420, 160, "url(#pant)") + seg(110, 375, 420, 188, "#8194BD") + seg(110, 388, 408, 188, "#56688F"));
 add("shin", box(0, 0, 220, 470), seg(110, 100, 370, 122, "#6E3F2A") + seg(110, 100, 370, 106, "url(#legskin)") + seg(110, 251, 370, 118, "#3A2200") + seg(110, 251, 370, 106, "url(#sock)") +
-  [0.14, 0.4, 0.66].map((t) => `<path d="M110 ${251 + 119 * t}v10" stroke="#7B2FF7" stroke-width="107"/>`).join(""));
+  seg(110, 268, 340, 106, "#7B2FF7")); // purple sock with a gold rim, as in the approved pictures
 const shoe = P("M-66 -18C-70 40 -66 84 -40 92L170 92C224 90 226 30 172 18C110 6 82 -6 62 -34C30 -10 -30 -4 -66 -18Z", "url(#shoe)", 'stroke="#3A0710" stroke-width="9"') + R(-62, 82, 270, 28, 14, "#F7F2E8", 'stroke="#3A0710" stroke-width="7"') + L("M54 -6l44 20M38 12l44 22", "#fff", 10) + E(150, 44, 34, 13, "#fff", 'opacity=".55"');
 add("shoeR", box(0, 0, 340, 210), G("translate(90 80)", shoe));
 add("shoeL", box(0, 0, 340, 210), G("translate(250 80) scale(-1 1)", shoe));
@@ -36,7 +41,16 @@ for (const [n, c] of [["l", PINK], ["r", CYAN]]) {
   add("pad_" + n, box(0, 0, 210, 210), pad(0), 0.75);
   add("pad_" + n + "_hit", box(0, 0, 210, 210), pad(1), 0.75);
 }
-add("note_pair", box(0, 0, 150, 150), foot(75, 75, 70, "#FFB300", 1), 0.8);
+add("note_pair_l", box(0, 0, 150, 150), foot(75, 75, 70, "#FFB300", -1), 0.8);
+add("note_pair_r", box(0, 0, 150, 150), foot(75, 75, 70, "#FFB300", 1), 0.8);
+add("pair_line", box(0, 0, 670, 10), L("M5 5L665 5.01", "#FFD23F", 7, 'stroke-dasharray="4 26" opacity=".8"'), 0.6);
+add("bar_back", box(0, 0, 600, 30), R(2, 2, 596, 26, 13, "#000", 'opacity=".5" stroke="#fff" stroke-width="4"'), 0.75);
+// digits as pictures: no font slot needed in Lens Studio
+for (const d of "0123456789%") { const w = d === "%" ? 170 : 120; add("d" + (d === "%" ? "p" : d), box(0, 0, w, 160), `<text x="${w / 2}" y="${d === "%" ? 132 : 137}" font-family="Liberation Sans, Arial, sans-serif" font-weight="700" font-size="${d === "%" ? 150 : 165}" text-anchor="middle" fill="#fff">${d}</text>`, 0.6); }
+// what a good press adds, as in the approved 2_dance.png
+add("star", box(-50, -50, 100, 100), star(0, 0, 48, "#fff"), 0.8); // tinted
+add("swoosh", box(0, 0, 50, 140), L("M34 12Q-6 66 38 128", "#FFD23F", 13), 0.8);
+add("lane_glow", box(0, 0, 170, 735), '<linearGradient id="lit" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".25" stop-color="#fff" stop-opacity=".3"/><stop offset="1" stop-color="#fff" stop-opacity=".45"/></linearGradient>' + P("M3 0H167V650A82 82 0 0 1 3 650Z", "url(#lit)"), 0.4); // tinted
 add("eye_off", box(0, 0, 76, 76), eye(38, 38, false), 1);
 add("eye_on", box(0, 0, 76, 76), eye(38, 38, true), 1);
 add("bar", box(0, 0, 600, 30), R(0, 0, 600, 30, 15, "#fff"), 0.5);
@@ -67,11 +81,5 @@ const icon = R(0, 0, 320, 320, 72, "url(#under)") +
   for (const [n, [bx, body, k, type]] of Object.entries(txtless))
     await shot(Math.round(bx.w * k), Math.round(bx.h * k), `${bx.x} ${bx.y} ${bx.w} ${bx.h}`, body, path.join(root, "Assets/Textures", n + (type === "jpeg" ? ".jpg" : ".png")), type);
   await shot(320, 320, "0 0 320 320", icon, path.join(root, "preview/icon.png"));
-  // contact sheet of the pieces, for checking
-  const dir = path.join(root, "Assets/Textures");
-  const cells = fs.readdirSync(dir).sort().map((f) => `<figure style="margin:4px;width:150px;height:175px;text-align:center;font:12px sans-serif;color:#fff"><img style="max-width:150px;max-height:150px" src="data:image/${f.endsWith("jpg") ? "jpeg" : "png"};base64,${fs.readFileSync(path.join(dir, f)).toString("base64")}"><br>${f}</figure>`).join("");
-  await p.setViewportSize({ width: 1270, height: 400 });
-  await p.setContent(`<body style="margin:0;background:#667;display:flex;flex-wrap:wrap">${cells}</body>`);
-  await p.screenshot({ path: "/tmp/desk/sheet.png", fullPage: true });
   await b.close();
 })();

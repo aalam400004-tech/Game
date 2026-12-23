@@ -15,7 +15,7 @@ const DEFS = "<defs>" +
   lg("shoe", [[0, "#FF7A7E"], [0.5, "#D7263D"], [1, "#7A0F22"]]) + lg("legskin", [[0, "#C98A62"], [0.45, "#F2C29C"], [1, "#A9684A"]], 1, 0) +
   lg("beamP", [[0, "#FF3DCB", 0.75], [1, "#FF3DCB", 0]]) + lg("beamC", [[0, "#22E3FF", 0.75], [1, "#22E3FF", 0]]) +
   rg("glow", [[0, "#FFE9A8", 0.9], [1, "#FFE9A8", 0]]) + rg("red", [[0.45, "#FF1F3D", 0], [1, "#FF1F3D", 0.75]], 0.5, 0.5, 0.72) + rg("gold", [[0, "#FFF3B0"], [0.5, "#FFC93C", 0.55], [1, "#FFC93C", 0]]) +
-  `<filter id="blur"><feGaussianBlur stdDeviation="14"/></filter><filter id="drop" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="16" stdDeviation="14" flood-color="#000" flood-opacity=".45"/></filter></defs>`;
+  `<filter id="blur"><feGaussianBlur stdDeviation="14"/></filter><filter id="drop" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="16" stdDeviation="14" flood-color="#000" flood-opacity=".45"/></filter><filter id="soft"><feGaussianBlur stdDeviation="5"/></filter></defs>`;
 
 // ---------- the player (stands in for the camera face) ----------
 function hero(x, y, mood, s = 1) {
