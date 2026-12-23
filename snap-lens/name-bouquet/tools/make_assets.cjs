@@ -90,7 +90,11 @@ P.label = [L.FLOWER_LABEL.w, L.FLOWER_LABEL.h, R(0, 0, L.FLOWER_LABEL.w, L.FLOWE
 P.white = [8, 8, R(0, 0, 8, 8, 0, "#fff")]; // tinted by the script for the backgrounds
 P.again = [130, 130, `<circle cx="65" cy="65" r="60" fill="#2B2733" opacity=".8"/><path d="M93 65A28 28 0 1 1 79 41" fill="none" stroke="#fff" stroke-width="11" stroke-linecap="round"/><path d="M71 20L101 43L68 55Z" fill="#fff"/>`];
 
-const icon = svg(320, 320, R(0, 0, 320, 320, 72, "#E9DBF3") + [[3, -22], [0, 22], [1, 0], [6, -11], [4, 11]].map(([i, a]) => `<g transform="translate(160 262) rotate(${a}) scale(.52) translate(-95 -460)">${flower(i)}</g>`).join("") + `<g transform="translate(95 205) scale(.52)">${bow(BOWC[4])}</g>`);
+// icon: a bouquet growing out of a keyboard, no words
+const iconKeys = [[0, 5], [1, 4]].map(([r, n]) => Array.from({ length: n }, (_, i) => R(40 + r * 24 + i * 49, 206 + r * 48, 42, 40, 9, "#FFF9F1")).join("")).join("") + R(92, 302 - 0, 136, 0, 0, "none");
+const icon = svg(320, 320, R(0, 0, 320, 320, 72, "#E9DBF3") +
+  [[3, -38, 0.46], [0, 38, 0.46], [6, -19, 0.52], [4, 19, 0.52], [1, 0, 0.55]].map(([i, a, k]) => `<g transform="translate(160 248) rotate(${a}) scale(${k}) translate(-95 -460)">${flower(i)}</g>`).join("") +
+  R(24, 190, 272, 112, 24, "#2B2733") + iconKeys);
 
 (async () => {
   const br = await chromium.launch(), page = await br.newPage();
