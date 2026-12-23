@@ -52,6 +52,8 @@ export const CONTRACT = {
   names: box(90, 240, 900, 130), // names.png + live "فهد  ×  سعد"
   paper: box(90, 700, 900, 590), // paper.png (header baked in)
   percent: box(150, 815, 780, 130), // live "نسبة الخوة ٨٧٪"
+  percentSign: box(150, 815, 172, 130), // "٪" alone, against its right edge
+  percentText: box(330, 815, 600, 130), // "نسبة الخوة ٨٧", against its left edge, so the number touches the sign
   clauses: [box(150, 955, 780, 85), box(150, 1045, 780, 85), box(150, 1135, 780, 85)], // live text
   stamp: box(80, 1210, 230, 230), // stamp_0..2.png, lands last, on the bottom-left corner, clear of the text
   again: box(430, 1310, 560, 120), // btn_again.png

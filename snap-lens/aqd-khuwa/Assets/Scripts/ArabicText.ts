@@ -4,7 +4,7 @@
 // replaced by its joined form (Unicode Presentation Forms-B), lines are wrapped
 // by hand and then reversed, so a plain left-to-right engine draws it right.
 //
-// Only used when "Arabic Fallback" is ticked on the DictionaryLens script.
+// Only used when "Arabic Fallback" is ticked on the AqdKhuwa script.
 // Needs a font with presentation forms: QamoosTajawal-ExtraBold.ttf has them.
 
 // base letter -> [isolated, final, initial, medial]; 0 = no such form
@@ -113,7 +113,8 @@ function visualLine(line: string): string {
   const words = line.split(" ");
   const groups: { ltr: boolean; words: string[] }[] = [];
   for (const w of words) {
-    const ltr = STRONG_LTR.test(w) && !hasArabic(w);
+    // Arabic-Indic numbers (١٠) are written left to right too, so they must not be flipped
+    const ltr = (STRONG_LTR.test(w) && !hasArabic(w)) || /^[\u0660-\u0669]+[.:،,!?٪]*$/.test(w);
     const last = groups[groups.length - 1];
     if (last && last.ltr && ltr) last.words.push(w);
     else groups.push({ ltr, words: [w] });
@@ -124,7 +125,7 @@ function visualLine(line: string): string {
     if (grp.ltr) {
       // "1." / "93%:" -> trailing punctuation goes to the left, as RTL layout puts it
       const run = grp.words.join(" ");
-      const m = run.match(/^(.*?)([.:،,!?]+)$/);
+      const m = run.match(/^(.*?)([.:،,!?٪]+)$/);
       parts.push(m ? m[2] + m[1] : run);
       continue;
     }
