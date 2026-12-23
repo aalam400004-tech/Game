@@ -8,18 +8,38 @@ export const SAFE_BOTTOM = 1440;
 export interface Box { x: number; y: number; w: number; h: number; }
 export const box = (x: number, y: number, w: number, h: number): Box => ({ x, y, w, h });
 
-/** Draw order, back to front: room, boss, body, floor, legs, table, lanes/notes, interface. */
+/** Uses Snap's Face in Picture: the art covers the camera, the player's face sits behind the worker's hole.
+ * Draw order, back to front: bg, boss, worker_face (only with no face) or the live face, worker,
+ * sweat, thighs, shins, shoes, table, paper, cup, lanes and notes, interface. */
 export const ART = {
-  room: box(0, 0, 1080, 1100), // room.jpg (hide it if background removal is not available)
-  floor: box(0, 1000, 1080, 920), // floor.jpg, party.png on top while dancing
-  boss: box(540, 440, 470, 660), // boss_read / boss_sus / boss_angry
-  body: box(90, 720, 640, 360), // body.png: suit under the player's face
-  faceGuide: box(210, 340, 400, 460), // face_guide.png, start screen only
-  table: box(-40, 880, 1160, 220), // table.png; flies up and tilts on a win
-  legLeft: box(0, 860, 720, 1060), // legL_<pose>.png
-  legRight: box(360, 860, 720, 1060), // legR_<pose>.png (mirror of left)
+  bg: box(0, -300, 1080, 2520), // bg.jpg, extends past the stage for tall phones
+  party: box(0, 1000, 1080, 920), // party.png, on while dancing
+  boss: box(540, 440, 470, 620), // boss_read / boss_sus / boss_angry
+  worker: box(90, 340, 640, 740), // worker.png
+  table: box(-40, 970, 1160, 130), // table.png
+  paper: box(140, 935, 210, 80),
+  cup: box(740, 850, 140, 160),
 };
-export const LEG_POSES = ["rest", "out", "up", "cross"];
+/** The oval see-through hole in worker.png, stage pixels. */
+export const FACE_HOLE = { cx: 410, cy: 617, rx: 142, ry: 156 };
+/** sweat.png positions, shown while dancing. */
+export const SWEAT = [box(522, 470, 60, 90), box(236, 500, 60, 90)];
+
+/** Leg parts. Each picture hangs straight down from its pivot; rotate and stretch it to join the points. */
+export const LEG = {
+  thigh: { w: 220, h: 540, pivotX: 110, pivotY: 100, length: 320 }, // hip -> knee
+  shin: { w: 220, h: 470, pivotX: 110, pivotY: 100, length: 270 }, // knee -> ankle
+  shoeL: { w: 340, h: 210, pivotX: 250, pivotY: 80 }, // ankle; toe points left
+  shoeR: { w: 340, h: 210, pivotX: 90, pivotY: 80 }, // ankle; toe points right
+};
+export interface LegPose { hip: number[]; knee: number[]; ankle: number[]; }
+/** LEFT leg, stage pixels. The right leg mirrors it: x -> 1080 - x. */
+export const LEG_POSES: { [name: string]: LegPose } = {
+  rest: { hip: [368, 1090], knee: [327, 1400], ankle: [343, 1650] },
+  out: { hip: [401, 1090], knee: [253, 1340], ankle: [269, 1610] },
+  up: { hip: [409, 1090], knee: [278, 1310], ankle: [253, 1080] },
+  cross: { hip: [392, 1090], knee: [425, 1390], ankle: [606, 1590] },
+};
 
 export const PLAY = {
   timer: box(240, 238, 600, 30), // bar.png, tinted
