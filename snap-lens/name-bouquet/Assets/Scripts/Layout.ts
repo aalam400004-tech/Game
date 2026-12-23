@@ -10,11 +10,21 @@ export interface Box { x: number; y: number; w: number; h: number; }
 export const box = (x: number, y: number, w: number, h: number): Box => ({ x, y, w, h });
 
 export const TITLE = box(140, 240, 800, 130); // prompt, then the live name
+export const PICK = box(140, 380, 800, 130); // "pick a bow"
 
 /** A flower picture is FLOWER.w x FLOWER.h; the bottom of its stem is the pivot. */
-export const FLOWER = { w: 190, h: 470 };
-/** Where all stems meet (under the bow): while typing, on the bow screen, and on the final screen. */
-export const PIVOT = { typing: { x: 540, y: 775 }, bow: { x: 540, y: 930 }, final: { x: 540, y: 1210 } };
+export const FLOWER = { w: 190, h: 470, stem: 462 }; // stem = height of the pivot in the picture
+// ======== easy to change: place and size of the bouquet on each screen, and the backgrounds ========
+/** x, y = where all stems meet (under the bow); scale 1 = full size, about 460 px above that point. */
+export interface Place { x: number; y: number; scale: number; }
+export const BOUQUET: { [screen: string]: Place } = {
+  type: { x: 540, y: 775, scale: 0.75 }, // smaller, so the bow stays above the keyboard
+  bow: { x: 540, y: 930, scale: 1 },
+  done: { x: 540, y: 1210, scale: 1 },
+};
+/** Every tap on the last screen goes to the next one. "" = the camera. */
+export const BACKGROUNDS = ["", "#F8EDE0", "#E2D0EC", "#C3CEE2"];
+// ====================================================================================================
 /** Stem angle in degrees for flower i (0 = straight up); fills centre then left and right. */
 export const ANGLES = [0, -13, 13, -22, 22, -7, 7, -17, 17, 3];
 /** Stem length of flower i (scale about the pivot). Draw longest first, so shorter ones overlap in front. */
@@ -22,15 +32,13 @@ export const LENGTHS = [1, 0.86, 0.9, 0.72, 0.76, 0.66, 0.7, 0.58, 0.6, 0.5];
 /** filler.png (greenery behind all flowers): 600 x 500, its point (300, 480) sits on the pivot. */
 export const FILLER = { w: 600, h: 500, px: 300, py: 480 };
 
-/** While typing, flowers and bow are drawn smaller so the bow stays above the keyboard. */
-export const TYPING_SCALE = 0.75;
 /** Name of the flower of the last typed letter, shown for 1 s. */
 export const FLOWER_LABEL = box(340, 375, 400, 70);
 export const FLOWER_NAMES_AR = ["أقحوان", "ورد", "توليب", "خزامى", "ياسمين", "قرنفل", "نرجس", "جُريس", "شقائق النعمان", "قطيفة"];
 export const FLOWER_NAMES_EN = ["Daisy", "Rose", "Tulip", "Lavender", "Jasmine", "Carnation", "Narcissus", "Bluebell", "Poppy", "Marigold"];
 // flower i has name FLOWER_NAMES_*[i % 10]
 
-export const BOW = { w: 250, h: 210 }; // centred on the pivot
+export const BOW = { w: 250, h: 210, px: 125, py: 95 }; // (px, py) sits on the pivot
 
 export const KB = {
   image: box(15, 885, 1050, 555), // kb_ar.png / kb_en.png
@@ -54,6 +62,20 @@ export const ABC_EN = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 export function flowerIndex(ch: string): number {
   const en = ABC_EN.indexOf(ch.toUpperCase());
   return en >= 0 ? en : ABC_AR.indexOf(SAME_AS[ch] || ch);
+}
+
+export const inside = (b: Box, x: number, y: number) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
+
+/** Flower number `slot` of the bouquet: the box of its picture and its angle about the middle of that box. */
+export function flowerBox(slot: number, p: Place, grow: number): { box: Box; deg: number } {
+  const k = LENGTHS[slot] * p.scale * grow, w = FLOWER.w * k, h = FLOWER.h * k;
+  const up = (FLOWER.stem - FLOWER.h / 2) * k, a = (ANGLES[slot] * Math.PI) / 180;
+  return { box: box(p.x + up * Math.sin(a) - w / 2, p.y - up * Math.cos(a) - h / 2, w, h), deg: ANGLES[slot] };
+}
+/** Greenery or bow on the pivot. */
+export function onPivot(pic: { w: number; h: number; px: number; py: number }, p: Place, grow: number): Box {
+  const k = p.scale * grow;
+  return box(p.x - pic.px * k, p.y - pic.py * k, pic.w * k, pic.h * k);
 }
 
 export interface KeyRect extends Box { key: string; }
@@ -82,3 +104,9 @@ export const FINAL = {
   hint: box(190, 240, 700, 90), // hint_bg_ar/en.png, fades after 2 s
   again: box(910, 1300, 130, 130), // again.png
 };
+
+/** The key under the finger. The small gaps between keys belong to the nearest key. */
+export function hitKey(keys: KeyRect[], x: number, y: number): KeyRect | undefined {
+  const g = KB.gap / 2, v = (KB.rowY[1] - KB.rowY[0] - KB.rowH) / 2;
+  return keys.find((k) => inside(box(k.x - g, k.y - v, k.w + 2 * g, k.h + 2 * v), x, y));
+}

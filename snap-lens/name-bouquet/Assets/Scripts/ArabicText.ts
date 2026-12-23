@@ -4,7 +4,7 @@
 // replaced by its joined form (Unicode Presentation Forms-B), lines are wrapped
 // by hand and then reversed, so a plain left-to-right engine draws it right.
 //
-// Only used when "Arabic Fallback" is ticked on the DictionaryLens script.
+// Only used when "Arabic Fallback" is ticked on the BloomName script.
 // Needs a font with presentation forms: QamoosTajawal-ExtraBold.ttf has them.
 
 // base letter -> [isolated, final, initial, medial]; 0 = no such form
