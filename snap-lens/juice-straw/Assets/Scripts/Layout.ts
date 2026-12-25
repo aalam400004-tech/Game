@@ -63,7 +63,7 @@ export const FLAVOURS = ["orange", "berry", "grape"];
 /** The straw is placed this much above the hole when it is in */
 export const STRAW_IN = 8;
 /** Splashes on the face, for splat_*_1 to 4: [x, y] from the middle of the two eyes, counted in eyes-to-mouth distances. Picture scale = that distance / FACE_UNIT. */
-export const FACE_SPLATS = [[-1.26,0.83],[1.26,0.79],[0.19,-1.19],[0.02,1.69]];
+export const FACE_SPLATS = [[-1.1,0.83],[1.1,0.79],[0.19,-1.19],[0.02,1.69]];
 export const FACE_UNIT = 116;
 /** Splashes on the screen, for splat_*_5 and 6. Skip one when it would touch the face. */
 export const SCREEN_SPLATS = [[205, 640], [880, 800]];

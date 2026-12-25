@@ -47,7 +47,7 @@ const whoosh = (x, y, k) => [0, 1, 2].map((i) => L(`M${x + k * (46 + i * 12)} ${
 const spark = (x, y, r, c = "#FFD93D") => P(`M0 ${-r}Q${r * .16} ${-r * .16} ${r} 0Q${r * .16} ${r * .16} 0 ${r}Q${-r * .16} ${r * .16} ${-r} 0Q${-r * .16} ${-r * .16} 0 ${-r}Z`, c, `transform="translate(${x} ${y})" stroke="#fff" stroke-width="5"`);
 const HX = 560, HY = 1096, UP = 1050; // the hole, and the height the straw tip moves at
 // where the juice lands on the face, measured from the middle of the face: x, y, size, shape, drips, loose dots
-const FACE_SPLATS = [[-146, 96, 48, 1, .8, [1]], [146, 92, 44, 2.4, .9, []], [22, -138, 62, 3.1, .12, [1, 2]], [2, 196, 26, 6.2, .8, []]];
+const FACE_SPLATS = [[-128, 96, 48, 1, .8, [1]], [128, 92, 44, 2.4, .9, []], [22, -138, 62, 3.1, .12, [1, 2]], [2, 196, 26, 6.2, .8, []]];
 const S = {
   "1_start": room() + person() + box("orange", HX, HY) + straw(385, UP) + whoosh(385, UP, -1) + finger(850, 1190),
   "2_miss": room() + person("dance") + box("orange", HX, HY, { turn: -3, q: .15 }) + jet("orange", HX, HY) + straw(690, HY - 6, { bent: 1, turn: 10 }) + [[380, 830, 1, -30], [450, 740, .8, -14], [700, 800, 1.1, 24], [760, 690, .7, 34], [600, 710, .9, 6]].map((a) => drop("orange", ...a)).join(""),
