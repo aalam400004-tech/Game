@@ -62,12 +62,12 @@ const starGlow = (lit) => P(STAR(1), "none", `stroke="#FFDF8E" stroke-width="22"
 const starBack = () => P(STAR(1), "#123F43", 'stroke="#123F43" stroke-width="14" filter="url(#sh)"');
 const starRim = () => P(STAR(.98), "none", 'stroke="url(#goldt)" stroke-width="9" stroke-linejoin="miter"') + P(STAR(.9), "none", 'stroke="#FFF1C4" stroke-width="2" opacity=".7"');
 const camera = (lit) => G(`translate(${LAMP[0]} ${LAMP[1]})`, (lit ? starGlow(lit) : "") + starBack() + `<clipPath id="starc"><path d="${STAR(.95)}"/></clipPath><g clip-path="url(#starc)">${selfie()}</g>` + starRim());
-const rug = (lit) => R(-260, 0, 1600, 1920, 0, "url(#floor)") + [...Array(9)].map((_, i) => L(`M-260 ${i * 240 + 30}H1340`, "#8D7A62", 3, 'opacity=".28"')).join("") + R(80, 112, 920, 1700, 6, "#000", 'opacity=".55" filter="url(#g18)" transform="translate(10 20)"') + fringe() +
+const rug = (lit) => R(-300, -40, 1680, 2000, 0, "url(#floor)") + [...Array(9)].map((_, i) => L(`M-260 ${i * 240 + 30}H1340`, "#8D7A62", 3, 'opacity=".28"')).join("") + R(80, 112, 920, 1700, 6, "#000", 'opacity=".55" filter="url(#g18)" transform="translate(10 20)"') + fringe() +
   R(80, 110, 920, 1700, 4, "url(#wool)") + frame(9, 6, "#E2BC6A") + frame(24, 14, "#123F43") + border() + frame(100, 14, "#123F43") + frame(114, 5, "#E2BC6A") +
   R(204, 234, 672, 256, 0, "#5E1522") + R(200, 488, 680, 5, 0, "#E2BC6A") + [[263, 547], [817, 547], [263, 1613], [817, 1613]].map(([x, y]) => corner(x, y)).join("") +
   P(FIELD, "url(#niche)", 'stroke="#E2BC6A" stroke-width="9"') + G("translate(540 1080) scale(.94 .966) translate(-540 -1080)", P(FIELD, "none", 'stroke="#C99A48" stroke-width="4" opacity=".75"')) + lamp(lit) +
   [[336, 640], [744, 640]].map(([x, y]) => flower(x, y, 40)).join("") + [[336, 730], [744, 730]].map(([x, y]) => star8(x, y, 15, "#E2BC6A")).join("") + [[336, 1520], [744, 1520], [540, 1512]].map(([x, y], i) => flower(x, y, i === 2 ? 62 : 42)).join("") + L("M378 1520H478M602 1520H702", "#C99A48", 5) + star8(428, 1520, 15, "#E2BC6A") + star8(652, 1520, 15, "#E2BC6A") +
-  R(80, 110, 920, 1700, 4, "url(#weave)") + R(-260, 0, 1600, 1920, 0, "url(#sun)");
+  R(80, 110, 920, 1700, 4, "url(#weave)") + R(-300, -40, 1680, 2000, 0, "url(#sun)");
 const sparks = () => C(0, 0, 21, "url(#aura)") + C(0, 0, 6, "#FFF0BF");
 const screen = (n, w, c, more = "") => rug(n / 33) + more + camera(n / 33) + w + G("translate(300 836) scale(.667)", c);
 const rugFlash = () => frame(16, 20, "#FFE39A", 1).replace("/>", ' filter="url(#g8)"/>') + frame(107, 18, "#FFE39A", 1).replace("/>", ' filter="url(#g8)"/>') + frame(114, 4, "#FFF6D8");

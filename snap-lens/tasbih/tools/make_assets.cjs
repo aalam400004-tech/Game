@@ -10,7 +10,7 @@ const base = mask("m1", hole, S.rug(0) + G(star, S.starBack())) + G(star, S.star
 const light = mask("m2", outside, C(...S.LAMP, 250, "url(#aura)") + G(star, S.starGlow(1)));
 // name: [x, y, w, h, svg, quality scale]  box in screen pixels (1080x1920), origin top left
 const A = {
-  base: [-260, 0, 1600, 1920, base, .8], star_light: [280, 433, 520, 520, light, .6],
+  base: [-260, 0, 1600, 1920, base, .75], star_light: [280, 433, 520, 520, light, .6],
   star_flash: [370, 523, 340, 340, G(star, P(S.STAR(.98), "none", 'stroke="#FFF3C4" stroke-width="18" filter="url(#g8)"') + P(S.STAR(.98), "none", 'stroke="#FFFBEA" stroke-width="7"')), .8],
   rug_flash: [60, 90, 960, 1740, S.rugFlash(), .5],
   plate: [160, 230, 760, 290, S.plate(0), .9], plate_gold: [160, 230, 760, 290, S.plate(1), .9], plate_light: [70, 172, 940, 380, E(540, 362, 470, 190, "url(#aura)"), .3],
