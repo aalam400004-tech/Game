@@ -32,10 +32,10 @@ const box = (n, x, y, { s = 1, q = 0, turn = 0, used = 0 } = {}) => { const f = 
 const tube = (d, juice) => L(d, INK, 38) + L(d, "#fff", 24) + `<path d="${d}" fill="none" stroke="#FF3B4E" stroke-width="24" stroke-dasharray="20 20"/>` + (juice ? L(d, juice, 13) : "") + L(d, "#fff", 5, 'opacity=".6" transform="translate(-6 0)"');
 const straw = (x, y, { turn = 0, bent = 0, juice = 0, len = 176 } = {}) => G(`translate(${x} ${y}) rotate(${turn})`, bent ? tube("M-34 -14L26 -62L-8 -112L6 -186L60 -212") : tube(`M0 -10V${-len}Q0 ${-len - 28} 26 ${-len - 38}L62 ${-len - 52}`, juice), 'filter="url(#sh)"');
 // a cartoon splat with drips
-const splat = (n, x, y, r, seed = 1, drip = 1) => { const f = FLAVOURS[n], N = 8, pts = Array.from({ length: N * 2 }, (_, i) => { const a = i * Math.PI / N, k = i % 2 ? .66 : .92 + .3 * Math.abs(Math.sin(seed * 7.3 + i * 2.1)); return [Math.cos(a) * r * k, Math.sin(a) * r * k]; });
+const splat = (n, x, y, r, seed = 1, drip = 1, loose = [0, 1, 2, 3]) => { const f = FLAVOURS[n], N = 8, pts = Array.from({ length: N * 2 }, (_, i) => { const a = i * Math.PI / N, k = i % 2 ? .66 : .92 + .3 * Math.abs(Math.sin(seed * 7.3 + i * 2.1)); return [Math.cos(a) * r * k, Math.sin(a) * r * k]; });
   const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; let d = `M${mid(pts[2 * N - 1], pts[0])}`; pts.forEach((p, i) => { d += `Q${p} ${mid(p, pts[(i + 1) % (2 * N)])}`; }); d += "Z";
   const dr = drip ? [[-.34, .95], [.12, 1.45], [.44, .8]].map(([a, l], i) => `M${a * r} ${r * .3}V${r * (.45 + l * .62 * drip)}`).join("") : "";
-  const dots = [0, 1, 2, 3].map((i) => { const a = seed * 1.7 + i * 1.6; return [Math.cos(a) * r * 1.32, Math.sin(a) * r * 1.32, r * (.08 + .05 * (i % 3))]; });
+  const dots = loose.map((i) => { const a = seed * 1.7 + i * 1.6; return [Math.cos(a) * r * 1.32, Math.sin(a) * r * 1.32, r * (.08 + .05 * (i % 3))]; });
   const draw = (c, w) => P(d, c, `stroke="${c}" stroke-width="${w}" stroke-linejoin="round"`) + (dr ? L(dr, c, r * .24 + w) : "") + dots.map(([a, b, q]) => C(a, b, q + w / 2, c)).join("");
   return G(`translate(${x} ${y})`, draw(f.dark, 13) + draw(f.juice, 0) + E(-r * .28, -r * .34, r * .26, r * .13, "#fff", 'opacity=".8" transform="rotate(-24)"') + E(r * .2, -r * .42, r * .08, r * .05, "#fff", 'opacity=".8"')); };
 const drop = (n, x, y, s, turn = 0) => G(`translate(${x} ${y}) rotate(${turn}) scale(${s})`, P("M0 -34C14 -10 24 0 24 14A24 24 0 0 1 -24 14C-24 0 -14 -10 0 -34Z", FLAVOURS[n].juice, `stroke="${FLAVOURS[n].dark}" stroke-width="7"`) + E(-8, 12, 5, 9, "#fff", 'opacity=".8"'));
@@ -46,16 +46,18 @@ const arrows = (y, c = "#fff") => L(`M250 ${y}H340M250 ${y}l26 -22M250 ${y}l26 2
 const whoosh = (x, y, k) => [0, 1, 2].map((i) => L(`M${x + k * (46 + i * 12)} ${y - 50 - i * 52}h${k * (74 - i * 14)}`, "#fff", 10, 'opacity=".8"')).join("");
 const spark = (x, y, r, c = "#FFD93D") => P(`M0 ${-r}Q${r * .16} ${-r * .16} ${r} 0Q${r * .16} ${r * .16} 0 ${r}Q${-r * .16} ${r * .16} ${-r} 0Q${-r * .16} ${-r * .16} 0 ${-r}Z`, c, `transform="translate(${x} ${y})" stroke="#fff" stroke-width="5"`);
 const HX = 560, HY = 1096, UP = 1050; // the hole, and the height the straw tip moves at
+// where the juice lands on the face, measured from the middle of the face: x, y, size, shape, drips, loose dots
+const FACE_SPLATS = [[-146, 96, 48, 1, .8, [1]], [146, 92, 44, 2.4, .9, []], [22, -138, 62, 3.1, .12, [1, 2]], [2, 196, 26, 6.2, .8, []]];
 const S = {
-  "1_start": room() + person() + box("orange", HX, HY) + straw(330, UP) + whoosh(330, UP, -1) + finger(850, 1190),
+  "1_start": room() + person() + box("orange", HX, HY) + straw(385, UP) + whoosh(385, UP, -1) + finger(850, 1190),
   "2_miss": room() + person("dance") + box("orange", HX, HY, { turn: -3, q: .15 }) + jet("orange", HX, HY) + straw(690, HY - 6, { bent: 1, turn: 10 }) + [[380, 830, 1, -30], [450, 740, .8, -14], [700, 800, 1.1, 24], [760, 690, .7, 34], [600, 710, .9, 6]].map((a) => drop("orange", ...a)).join(""),
-  "3_splash": room() + person("dance") + splat("orange", 416, 704, 58, 1, .9) + splat("orange", 670, 700, 50, 2.4, 1) + splat("orange", 556, 468, 66, 3.1, .2) + splat("orange", 545, 812, 34, 6.2, 1) + splat("orange", 205, 640, 84, 4.2, 1.2) + splat("orange", 880, 800, 74, 5.3, 1) + box("orange", HX, HY, { q: .3 }) + straw(700, HY - 6, { bent: 1, turn: 16 }) + mark(0, 250, 1200) + finger(850, 1190),
+  "3_splash": room() + person("dance") + FACE_SPLATS.map((a) => splat("orange", 540 + a[0], FACE + a[1], ...a.slice(2))).join("") + splat("orange", 205, 640, 84, 4.2, 1.2) + splat("orange", 880, 800, 74, 5.3, 1) + box("orange", HX, HY, { q: .3 }) + straw(700, HY - 6, { bent: 1, turn: 16 }) + mark(0, 250, 1200) + finger(850, 1190),
   "4_hit": room() + person("smile") + straw(HX, HY + 6) + G("", box("orange", HX, HY, { used: 1 })) + G("", straw(HX, HY + 4)) + [[430, 1010, 34], [690, 990, 40], [400, 1130, 22], [750, 1110, 26]].map((a) => spark(...a)).join("") + mark(1, 250, 1200),
   "5_drink": room() + person("smile") + box("orange", 478, 960, { q: 1, used: 1, s: .86, turn: 4 }) + straw(478, 962, { juice: "#FF9A1F", len: 180 }) + L("M280 1040q-34 50 -4 104M690 1040q34 50 4 104", "#fff", 11, 'opacity=".85"') + drop("orange", 560, 800, .5) ,
-  "6_next": room() + person() + box("berry", HX, HY) + straw(770, UP) + whoosh(770, UP, 1) + G("translate(0 0)", ""),
+  "6_next": room() + person() + box("berry", HX, HY) + straw(735, UP) + whoosh(735, UP, 1) + G("translate(0 0)", ""),
 };
 const svg = (x, w) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${w * 16 / 9}" viewBox="0 0 1080 1920">${x}</svg>`;
-module.exports = { S, FLAVOURS, MORE, room, person, box, straw, splat, drop, jet, mark, finger, spark, svg };
+module.exports = { S, FACE_SPLATS, FACE, HX, HY, UP, INK, tube, whoosh, FLAVOURS, MORE, room, person, box, straw, splat, drop, jet, mark, finger, spark, svg };
 if (require.main === module) (async () => {
   const b = await chromium.launch(), p = await b.newPage();
   const shot = async (w, h, body, f) => { await p.setViewportSize({ width: w, height: h }); await p.setContent(`<style>body{margin:0;background:#15151d}.r{display:flex;flex-wrap:wrap;gap:14px}svg{display:block}</style><svg width="0" height="0" style="position:absolute">${DEFS}${MORE}</svg><div class="r">${body}</div>`); await p.screenshot({ path: `${OUT}/${f}.png` }); };
