@@ -3,9 +3,9 @@ const fs = require("fs"), { chromium } = require("playwright"), { P, L, C, E, R,
 const OUT = require("path").join(__dirname, "..", "preview");
 const lg = (id, s, x2 = 0, y2 = 1) => `<linearGradient id="${id}" x1="0" y1="0" x2="${x2}" y2="${y2}">${s.map(([o, c, a = 1]) => `<stop offset="${o}" stop-color="${c}" stop-opacity="${a}"/>`).join("")}</linearGradient>`;
 const rg = (id, s, cx = .5, cy = .5, r = .5) => `<radialGradient id="${id}" cx="${cx}" cy="${cy}" r="${r}">${s.map(([o, c, a = 1]) => `<stop offset="${o}" stop-color="${c}" stop-opacity="${a}"/>`).join("")}</radialGradient>`;
-// Eleven phrases, a new one with every press: three rounds make 33. Sources are in ADHKAR.md
-const DHIKR = ["سُبْحَانَ اللَّهِ", "الْـحَـمْدُ لِلَّهِ", "لَا إِلَهَ إِلَّا اللَّهُ", "اللَّهُ أَكْبَرُ", "سُبْحَانَ اللَّهِ وَبِـحَـمْدِهِ", "سُبْحَانَ اللَّهِ الْعَظِيمِ", "أَسْتَغْفِرُ اللَّهَ", "أَسْتَغْفِرُ اللَّهَ وَأَتُوبُ إِلَيْهِ", "لَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ", "حَسْبُنَا اللَّهُ وَنِعْمَ الْوَكِيلُ", "اللَّهُمَّ صَلِّ عَلَى مُـحَـمَّدٍ"], DONE = "تَقَبَّلَ اللَّهُ";
-const EN = ["Glory be to Allah", "Praise be to Allah", "There is no god but Allah", "Allah is the Greatest", "Glory and praise be to Allah", "Glory be to Allah, the Magnificent", "I seek Allah’s forgiveness", "I seek Allah’s forgiveness and repent to Him", "There is no might nor power except with Allah", "Allah is sufficient for us, and He is the best Protector", "O Allah, send blessings upon Muhammad"], DONE_EN = "May Allah accept";
+// The phrases, a new one with every press. Sources are in ../ADHKAR.md
+const LIST = require("./adhkar.json"), DHIKR = LIST.map((d) => d.ar), DONE = "تَقَبَّلَ اللَّهُ";
+const EN = LIST.map((d) => d.en), DONE_EN = "May Allah accept";
 const said = (n) => DHIKR[(Math.max(n, 1) - 1) % DHIKR.length];
 const BODY = "M360 8C520 8 640 60 690 190C716 262 712 330 690 400C672 460 668 500 672 560C676 610 684 650 672 706C644 830 510 892 360 892C210 892 76 830 48 706C36 650 44 610 48 560C52 500 48 460 30 400C8 330 4 262 30 190C80 60 200 8 360 8Z";
 const MORE = "<defs>" + lg("shade", [[0, "#fff", .34], [.22, "#fff", 0], [.7, "#002a30", 0], [1, "#00181c", .62]]) + lg("side", [[0, "#00181c", .5], [.12, "#00181c", 0], [.86, "#00181c", 0], [1, "#00181c", .55]], 1, 0) + lg("glass", [[0, "#4a4d52"], [.2, "#17181b"], [1, "#000"]]) + lg("lcd", [[0, "#87938A"], [.16, "#A9B5AA"], [1, "#B9C4B8"]]) +
@@ -81,7 +81,7 @@ const svg = (x, w, vb = "0 0 1080 1920", h = (w * 16) / 9) => `<svg xmlns="http:
 const HEAD = () => `<meta charset="utf-8"><style>@font-face{font-family:amiri;font-weight:700;src:url(data:font/ttf;base64,${fs.readFileSync(__dirname + "/Amiri-Bold.ttf").toString("base64")})}body{margin:0}.r{display:flex;flex-wrap:wrap;gap:14px;background:#15151d}svg{display:block}</style>`;
 // loads the font, then shrinks every line that is wider than its data-fit
 const settle = async (p) => { await p.evaluate(() => document.fonts.load("700 40px amiri", "سبحان الله Allah")); await p.evaluate(() => document.querySelectorAll("[data-fit]").forEach((t) => { const w = t.getComputedTextLength(), m = +t.dataset.fit; if (w > m) { const s = +t.getAttribute("font-size"), k = m / w; t.setAttribute("font-size", s * k); t.setAttribute("y", +t.getAttribute("y") - s * (1 - k) * .3); } })); };
-module.exports = { MORE, DHIKR, DONE, S, shell, resetCap, resetRing, pressRing, cap, litDigit, counter, BEADS, bead, plate, phrase, phraseGlow, rug, LAMP, STAR, starGlow, starBack, starRim, rugFlash, sparks, selfie, svg, HEAD, settle };
+module.exports = { MORE, DHIKR, DONE, S, shell, resetCap, resetRing, pressRing, cap, litDigit, counter, BEADS, bead, plate, phrase, phraseGlow, words, rug, LAMP, STAR, starGlow, starBack, starRim, rugFlash, sparks, selfie, svg, HEAD, settle };
 if (require.main === module) (async () => {
   const b = await chromium.launch(), p = await b.newPage();
   const shot = async (w, h, body, f) => { await p.setViewportSize({ width: w, height: h }); await p.setContent(`${HEAD()}<svg width="0" height="0" style="position:absolute">${DEFS}${MORE}</svg><div class="r">${body}</div>`); await settle(p); await p.screenshot({ path: `${OUT}/${f}.png` }); };
