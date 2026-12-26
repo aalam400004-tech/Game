@@ -51,3 +51,35 @@ export function look(level: number, held = 0): { left: number; right: number; mo
     const eye = 1 + (LOOK.eye - 1) * level;
     return { left: eye * (1 + shake), right: eye * (1 - shake), mouth: Math.max(.35, 1 + (LOOK.mouth - 1) * level), top: 1 + (LOOK.top - 1) * level, rays: shaking };
 }
+export type Sound = "rise" | "wobble" | "back";
+/** Decides when sounds play and how long full surprise has lasted. Call once per frame with the level from Springy. */
+export class Moments {
+    held = 0;
+    /** True after the first full surprise: hide the hint for good */
+    learned = false;
+    private up = false;
+    private wobbled = false;
+    private quiet = 0;
+    step(level: number, dt: number): Sound[] {
+        const out: Sound[] = [];
+        this.quiet = Math.max(0, this.quiet - dt);
+        if (!this.up && level > .35) {
+            this.up = true; this.wobbled = false;
+            if (this.quiet === 0) { out.push("rise"); this.quiet = QUIET; } // quick repeats stay silent
+        }
+        if (level >= FULL) { this.held += dt; this.learned = true; } else if (level < FULL - .15) this.held = 0;
+        if (this.held > HOLD && !this.wobbled) { this.wobbled = true; out.push("wobble"); }
+        if (this.up && level < REST) { this.up = false; this.held = 0; out.push("back"); }
+        return out;
+    }
+    reset(): void { this.held = 0; this.up = false; this.wobbled = false; }
+}
+/** Seconds before the whistle may play again */
+export const QUIET = .9;
+/** The yellow teaching face, on 1080x1920 with y down. chin = y of the chin, or null when there is no face. It stays under the chin and above y 1440. */
+export function hintPlace(chin: number | null): { x: number; y: number; scale: number } {
+    const top = Math.max(1330 - HINT_HALF, chin === null ? 0 : chin + 24);
+    const scale = Math.max(.4, Math.min(1, (1440 - top) / (2 * HINT_HALF)));
+    return { x: 540, y: Math.min(top, 1440 - 2 * HINT_HALF * scale) + HINT_HALF * scale, scale };
+}
+export const HINT_HALF = 110;

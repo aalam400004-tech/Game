@@ -18,9 +18,10 @@ const S = [ // level = how far the face changed, up = the person's own brows
   { n: "1_start", up: 0, level: 0, over: hint(.9) }, { n: "2_half", up: .5, level: .5 }, { n: "3_full", up: 1, level: 1 },
   { n: "4_hold", up: 1, level: 1, held: 1.32 }, { n: "5_back", up: 0, level: -.12 },
 ];
-module.exports = { MORE, room, person, bends, rays, hint, F, EYE, GAPX, MOUTH, Q, INK, YEL };
-if (require.main === module) (async () => {
-  const b = await chromium.launch(), p = await b.newPage({ viewport: { width: 1080, height: 1920 } });
+module.exports = { bench, MORE, room, person, bends, rays, hint, F, EYE, GAPX, MOUTH, Q, INK, YEL };
+// a page that draws the room and person, bends the face, then puts the flat pictures on top
+async function bench(b) {
+  const p = await b.newPage({ viewport: { width: 1080, height: 1920 } });
   await p.setContent(`<style>body{margin:0;background:#15151d}</style><canvas id="c"></canvas>`);
   await p.evaluate(() => { window.pic = async (svg) => { const i = new Image(); i.src = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" })); await i.decode(); return i; };
     window.shot = async ({ under, over, bends, w, type }) => { const h = Math.round(w * 16 / 9), k = w / 1080, c = document.createElement("canvas"); c.width = w; c.height = h; const g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(await pic(under), 0, 0, w, h);
@@ -30,7 +31,11 @@ if (require.main === module) (async () => {
         g.putImageData(o, x0, y0); }
       if (over) g.drawImage(await pic(over), 0, 0, w, h); return c.toDataURL(type || "image/png", .92).split(",")[1]; }; });
   const wrap = (x, w = 1080) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${w * 16 / 9}" viewBox="0 0 1080 1920">${DEFS}${MORE}${x}</svg>`;
-  const make = async (s, w, type) => { const k = Q.look(s.level, s.held || 0); return Buffer.from(await p.evaluate((a) => shot(a), { under: wrap(room() + person(s.up), w), over: wrap(rays(k.rays) + (s.over || ""), w), bends: bends(k), w, type }), "base64"); };
+  const make = async (s, w, type) => { const k = Q.look(s.level, s.held || 0); return Buffer.from(await p.evaluate((a) => shot(a), { under: wrap(room() + person(s.up), w), over: wrap(s.top !== undefined ? s.top : rays(k.rays) + (s.over || ""), w), bends: bends(k), w, type }), "base64"); };
+  return { p, make };
+}
+if (require.main === module) (async () => {
+  const b = await chromium.launch(), { p, make } = await bench(b);
   fs.mkdirSync(path.join(PRE, "mockups"), { recursive: true });
   const urls = []; for (const s of S) { const f = await make(s, 1080); fs.writeFileSync(path.join(PRE, "mockups", s.n + ".png"), f); urls.push("data:image/png;base64," + f.toString("base64")); }
   await p.setViewportSize({ width: 5 * 432 + 56, height: 768 }); await p.setContent(`<style>body{margin:0;background:#15151d;display:flex;gap:14px}img{width:432px;height:768px}</style>${urls.map((u) => `<img src="${u}">`).join("")}`); await p.screenshot({ path: path.join(PRE, "mockups", "all.png") });
