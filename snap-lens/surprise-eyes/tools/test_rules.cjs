@@ -7,7 +7,11 @@ for (let rest = 0; rest <= .6; rest += .05) for (const noise of [0, .03, .05]) {
   for (let i = 0; i < 300; i++) most = Math.max(most, read(rest)); A(most === 0, `goes off by itself: rest ${rest} noise ${noise} ${most}`);
   for (let i = 0; i < 90; i++) x = read(Math.min(1, rest + .6)); A(x > .9, `cannot be reached: rest ${rest} noise ${noise} ${x}`);
   for (let i = 0; i < 60; i++) x = read(rest); A(x === 0);
-  for (let i = 0; i < 600; i++) x = read(Math.min(1, rest + .6)); A(x > .9, "fades while held up"); }
+  for (let i = 0; i < 220; i++) x = read(Math.min(1, rest + .6)); A(x > .9, "fades while held up"); }
+// a frown, short or long, on low and naturally high brows: the resting face must be calm again soon, and surprise must still work
+for (const rest of [.18, .4, .6]) for (const low of [0, .1]) for (const sec of [.05, .5, 4]) {
+  const b = new Q.Brow(), read = (v, s) => { let x = 0; for (let i = 0; i < s * 30; i++) x = b.read(v, dt); return x; };
+  read(rest, 3); read(low, sec); A(read(rest, rest > .2 ? 16 : 3) === 0, `stays surprised after a frown: rest ${rest} low ${low} for ${sec}`); A(read(rest + .33, .3) > .9, `no surprise after a frown: rest ${rest}`); }
 // starts with the brows already up: must work after they come down once
 { const b = new Q.Brow(); for (let i = 0; i < 60; i++) b.read(.8, dt); for (let i = 0; i < 30; i++) b.read(.1, dt); let x = 0; for (let i = 0; i < 10; i++) x = b.read(.7, dt); A(x === 1); }
 // the spring is safe at any frame rate

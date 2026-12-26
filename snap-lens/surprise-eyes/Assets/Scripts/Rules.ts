@@ -1,13 +1,17 @@
 // How raised brows turn into big eyes and a tiny mouth. No Lens Studio API here, so it can be tested outside it.
 
-/** Brow reading: ignore this much above the resting brow, and count this much more as fully raised */
-export const BROW = { dead: .12, span: .38, settle: 6, first: .7 };
+/** Measured in Lens Studio: a face at rest reads .18, raised brows read .41 to .54.
+ *  Brow reading: ignore this much above the resting brow, and count this much more as fully raised.
+ *  The resting brow is learned all the time (seconds): settle = small changes, drop = going lower, heal = half raised for long, or raised for more than `longest`:
+ *  then it is no surprise, the rest was learned wrong (after a frown, or another face) */
+export const BROW = { dead: .12, span: .16, settle: 6, first: .7, drop: 1, heal: 3, longest: 8 };
 /** Spring that moves the face: a bit too far, then back */
 export const SPRING = { pull: 260, brake: 15, most: 1.18 };
-/** How many times bigger (or smaller) each part looks at full surprise. top = the whole upper half of the face. */
-export const LOOK = { eye: 2.3, mouth: .4, top: 1.6 };
+/** Liquify intensity of each part at full surprise. 1 changes nothing, more is bigger, less is smaller; keep it above .35. top = the whole upper half of the face.
+ *  Measured in Lens Studio: a point at distance r (0 middle, 1 edge) shows the picture at r ^ intensity, so what lies in the very middle grows most. */
+export const LOOK = { eye: 1.75, mouth: .55, top: 1.25 };
 /** Circles that are changed, as parts of the distance between the two eyes */
-export const REACH = { eye: .66, mouth: .46, top: 1.62, eyeUp: .04, topUp: .16 };
+export const REACH = { eye: .66, mouth: .7, top: 1.62, eyeUp: 0, topUp: .16 };
 /** After this long at full surprise the eyes shake and the rays come out */
 export const HOLD = .6, FULL = .85, REST = .15;
 const clamp = (v: number, a: number, b: number): number => Math.max(a, Math.min(b, v));
@@ -17,20 +21,23 @@ export class Brow {
     private rest = -1;
     private seen = 0;
     private lowest = 1;
+    private up = 0;
     /** 0 = at rest, 1 = fully raised */
     read(raw: number, dt: number): number {
         if (this.seen < BROW.first) { // the first moment: take the lowest brow seen
             this.seen += dt; this.lowest = Math.min(this.lowest, raw); this.rest = this.lowest;
             return 0;
         }
-        if (raw < this.rest) this.rest = raw; // went lower: that is the real rest
-        else if (raw < this.rest + BROW.dead) this.rest += (raw - this.rest) * Math.min(1, dt / BROW.settle);
         // the limit keeps a very high rest from making full surprise impossible
         const span = Math.min(BROW.span, Math.max(.15, 1 - this.rest - BROW.dead));
-        return clamp((raw - this.rest - BROW.dead) / span, 0, 1);
+        const x = clamp((raw - this.rest - BROW.dead) / span, 0, 1);
+        this.up = x > 0 ? this.up + dt : 0;
+        const learn = raw < this.rest ? BROW.drop : x === 0 ? BROW.settle : x < .6 || this.up > BROW.longest ? BROW.heal : Infinity;
+        this.rest += (raw - this.rest) * Math.min(1, dt / learn);
+        return x;
     }
     /** Call when the face is lost, so the next person is learned from the start */
-    reset(): void { this.rest = -1; this.seen = 0; this.lowest = 1; }
+    reset(): void { this.rest = -1; this.seen = 0; this.lowest = 1; this.up = 0; }
 }
 /** Follows the brow with a springy overshoot */
 export class Springy {
@@ -44,7 +51,7 @@ export class Springy {
         return this.at;
     }
 }
-/** Size of the eyes and mouth for a surprise level; held = seconds at full surprise. left and right shake against each other. */
+/** Liquify intensity of the eyes, the mouth and the top for a surprise level; held = seconds at full surprise. left and right shake against each other. */
 export function look(level: number, held = 0): { left: number; right: number; mouth: number; top: number; rays: number } {
     const shaking = held > HOLD ? Math.min(1, (held - HOLD) / .25) : 0;
     const shake = .09 * shaking * Math.sin(held * 2 * Math.PI * 7);

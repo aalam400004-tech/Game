@@ -1,4 +1,4 @@
-// Screens and preview film for the surprised eyes lens. The face is really bent, pixel by pixel, like the lens does. Run: node screens.cjs
+// Screens and preview film for the surprised eyes lens. The face is bent pixel by pixel, the way Liquify does it in Lens Studio (measured there). Run: node screens.cjs
 const fs = require("fs"), path = require("path"), os = require("os"), { execFileSync } = require("child_process"), { chromium } = require("playwright");
 const { P, L, C, E, R, G, DEFS, hero, torso } = require("./lib.cjs"), ROOT = path.join(__dirname, ".."), PRE = path.join(ROOT, "preview"), TMP = fs.mkdtempSync(path.join(os.tmpdir(), "eyes"));
 execFileSync("npx", ["--no-install", "tsc", "--strict", "--target", "es2019", "--module", "commonjs", "--outDir", TMP, path.join(ROOT, "Assets", "Scripts", "Rules.ts")]);
@@ -25,8 +25,8 @@ async function bench(b) {
   await p.setContent(`<style>body{margin:0;background:#15151d}</style><canvas id="c"></canvas>`);
   await p.evaluate(() => { window.pic = async (svg) => { const i = new Image(); i.src = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" })); await i.decode(); return i; };
     window.shot = async ({ under, over, bends, w, type }) => { const h = Math.round(w * 16 / 9), k = w / 1080, c = document.createElement("canvas"); c.width = w; c.height = h; const g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(await pic(under), 0, 0, w, h);
-      for (const [X, Y, Rr, m] of bends) { if (Math.abs(m - 1) < .005) continue; const r = Rr * k, x0 = Math.floor(X * k - r), y0 = Math.floor(Y * k - r), n = Math.ceil(2 * r) + 1, s = g.getImageData(x0, y0, n, n), o = g.createImageData(n, n), q = 1 / m - 1;
-        for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const dx = x + x0 - X * k, dy = y + y0 - Y * k, t = (dx * dx + dy * dy) / (r * r), f = t < 1 ? 1 + q * (1 - t) * (m > 1 ? 1 : 1 - t) : 1, sx = Math.max(0, Math.min(n - 1.001, X * k + dx * f - x0)), sy = Math.max(0, Math.min(n - 1.001, Y * k + dy * f - y0)), ix = sx | 0, iy = sy | 0, u = sx - ix, v = sy - iy, a = 4 * (iy * n + ix), z = 4 * (y * n + x);
+      for (const [X, Y, Rr, m] of bends) { if (Math.abs(m - 1) < .005) continue; const r = Rr * k, x0 = Math.floor(X * k - r), y0 = Math.floor(Y * k - r), n = Math.ceil(2 * r) + 1, s = g.getImageData(x0, y0, n, n), o = g.createImageData(n, n), q = (m - 1) / 2;
+        for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const dx = x + x0 - X * k, dy = y + y0 - Y * k, t = (dx * dx + dy * dy) / (r * r), f = t < 1 ? Math.pow(Math.max(t, 1e-6), q) : 1, sx = Math.max(0, Math.min(n - 1.001, X * k + dx * f - x0)), sy = Math.max(0, Math.min(n - 1.001, Y * k + dy * f - y0)), ix = sx | 0, iy = sy | 0, u = sx - ix, v = sy - iy, a = 4 * (iy * n + ix), z = 4 * (y * n + x);
           for (let j = 0; j < 4; j++) o.data[z + j] = (s.data[a + j] * (1 - u) + s.data[a + 4 + j] * u) * (1 - v) + (s.data[a + 4 * n + j] * (1 - u) + s.data[a + 4 * n + 4 + j] * u) * v; }
         g.putImageData(o, x0, y0); }
       if (over) g.drawImage(await pic(over), 0, 0, w, h); return c.toDataURL(type || "image/png", .92).split(",")[1]; }; });
