@@ -1,0 +1,19 @@
+// Plays the real NameEgg.ts (fake runtime) over the drawn person: node tools/preview.cjs <build dir> -> preview/screens.png (dashed red = safe zone)
+const path = require("path"), fs = require("fs"), { chromium } = require("playwright"), { boot } = require("./fake-lens.cjs"), S = require("./screens.cjs"), { DEFS } = require("./lib.cjs");
+const build = path.resolve(process.argv[2]), root = path.resolve(__dirname, ".."), L = require(path.join(build, "Assets/Scripts/Layout.js")), W0 = 360, files = {};
+const data = (f) => (files[f] = files[f] || "data:image/png;base64," + fs.readFileSync(f).toString("base64")), A = 9 / 16, T = 9 / 20.5, X = 3 / 4, HIM = { x: 500, y: 600, em: 137 };
+const shot = (aspect, mood, f, name, stop, wait) => {
+  const W = boot(build, { aspect }), band = aspect < A ? (1080 / aspect - 1920) / 2 : 0, H = 1920 + 2 * band, wide = Math.max(1080, 1920 * aspect), left = (1080 - wide) / 2, step = (s) => { for (let i = 0; i < Math.round(s * 30); i++) W.step(); }; if (f) W.meet({ ...f }); step(1.5);
+  const key = (k) => { const z = W.lens.kb; W.touch("Start", 540 + (k[0] - 540) * z, 1438 + (k[1] - 1438) * z); W.step(); }; if (!/[A-Z]/.test(name)) key(L.KEY_LANG); for (const c of name) { step(0.1); key(c === " " ? L.KEY_SPACE : L.KEYS[W.lens.entry.lang].find((q) => q[0] === c).slice(1)); }
+  if (stop !== "type") { step(0.3); key(L.KEY_EGG); step(0.55); for (let i = 0; i < 400 && W.lens.state !== stop; i++) { if (W.lens.state === "crack" && i % 9 === 0) W.touch("Start", 300, 500); W.step(); } } if (stop === "crack") for (let i = 0; i < 2; i++) { W.touch("Start", 300, 500); step(0.2); } step(wait);
+  const img = (v) => { const w = (v.r - v.l) * wide, h = (v.b - v.t) * H, x = v.l * wide + left, y = v.t * H - band; return `<image href="${data(v.file)}" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="none" transform="rotate(${v.deg} ${x + w / 2} ${y + h / 2})" opacity="${v.tint.w}"/>`; }, line = (y) => `<path d="M${left} ${y}H${left + wide}" stroke="#f33" stroke-width="3" stroke-dasharray="14 10" opacity=".7"/>`, t = W.text();
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${(W0 * wide) / 1080}" height="${(W0 * H) / 1080}" viewBox="${left} ${-band} ${wide} ${H}"><rect x="${left}" y="${-band}" width="${wide}" height="${H}" fill="#C9D5DA"/>${S.room()}${f ? S.person(mood, { x: f.x, y: f.y, s: 1.02 * f.em / 137 }) : ""}${W.visible().map(img).join("")}${t ? S.text(t.text, ((t.l + t.r) / 2) * wide + left, ((t.t + t.b) / 2) * H - band - 10 * t.size / 0.465 / 92, t.size / 0.465, S.INK) : ""}${line(230)}${line(1440)}</svg>`;
+};
+(async () => {
+  const c = S.calm, w = S.wow, near = { x: 540, y: 760, em: 230 }, right = { x: 720, y: 640, em: 110 };
+  const out = [[A, c, HIM, "SARA", "type", 0.03], [A, c, HIM, "محمد", "type", 0.03], [A, c, HIM, "محمد", "crack", 0], [A, w, HIM, "محمد", "hatch", 0.7], [A, "smile", HIM, "محمد", "hatch", 2], [A, "smile", HIM, "محمد", "dance", 0.8], [A, w, HIM, "سارة", "hatch", 2], [A, "smile", HIM, "سارة", "dance", 2.75], [A, "smile", HIM, "عبد الرحمن", "dance", 1.8], [A, c, near, "نورة", "type", 0.3], [A, "smile", near, "نورة", "dance", 1], [A, "smile", right, "فهد", "dance", 1],
+    [T, c, HIM, "خالد", "type", 0.3], [T, w, HIM, "خالد", "hatch", 0.7], [T, "smile", HIM, "خالد", "dance", 1], [X, c, HIM, "ريم", "type", 0.3], [X, w, HIM, "ريم", "hatch", 0.5]].map((a) => shot(...a));
+  const b = await chromium.launch(), p = await b.newPage(); await p.setViewportSize({ width: 6 * W0 + 70, height: 2 * 654 + 820 });
+  await p.setContent(`${S.CSS}<style>body{margin:0;background:#15151d;display:flex;flex-wrap:wrap;gap:14px;align-items:flex-start;align-content:flex-start}svg{display:block}</style><svg width="0" height="0" style="position:absolute">${DEFS}${S.MORE}</svg>${out.join("")}`); await p.evaluate(() => document.fonts.ready);
+  await p.screenshot({ path: path.join(root, "preview/screens.png") }); await b.close();
+})();

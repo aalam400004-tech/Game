@@ -3,10 +3,10 @@
 
 export const MAX_LETTERS = 10;
 export type Lang = "en" | "ar";
-/** The name being typed. The lens opens in Arabic; the language button changes `lang` and keeps the text. */
+/** The name being typed. The lens opens in English; the language button changes `lang` and keeps the text. */
 export class NameEntry {
     text = "";
-    lang: Lang = "ar";
+    lang: Lang = "en";
     get letters(): number { return Array.from(this.text).filter((c) => c !== " ").length; }
     /** false = refused: full, or a space at the start or after another space */
     type(ch: string): boolean {
@@ -88,8 +88,8 @@ export function dance(t: number): Pose {
 /** Eyes closed: a quick blink now and then, and a longer happy one at the end of every round */
 export function shut(t: number): boolean { const u = t % LOOP; return (u > 1.2 && u < 1.33) || u > 3.5; }
 
-/** Where the feet go when shoulder tracking is not there: beside the face. x, y: middle of the eyes, em: eyes to mouth. */
-export function besideFace(x: number, y: number, em: number): { x: number; y: number; scale: number } {
-    const side = x < 560 ? 1 : -1, k = clamp(em / 137, .55, 1.25);
+/** Where the feet go when shoulder tracking is not there: beside the face. x, y: middle of the eyes, em: eyes to mouth. side: 1 right of it, -1 left. */
+export function besideFace(x: number, y: number, em: number, side = x < 560 ? 1 : -1): { x: number; y: number; scale: number } {
+    const k = clamp(em / 137, .55, 1.25);
     return { x: clamp(x + side * 2.2 * em, 190, 890), y: clamp(y + 1.92 * em, 620, 1080), scale: k };
 }
