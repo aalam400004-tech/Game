@@ -33,6 +33,9 @@ def material(name, color=None, rough=.5, sss=.0, coat=0, sheen=0, metal=0, emit=
     if sheen: i["Sheen Weight"].default_value = sheen; i["Sheen Roughness"].default_value = .4
     if emit: i["Emission Color"].default_value = rgb(color); i["Emission Strength"].default_value = emit
     return m
+def lit(m, k):
+    """The colour of the skin also glows a little, so deep fur does not turn grey"""
+    t = m.node_tree; b = t.nodes["Principled BSDF"]; t.links.new(t.nodes["Attribute"].outputs["Color"], b.inputs["Emission Color"]); b.inputs["Emission Strength"].default_value = k; return m
 def link(o): bpy.context.scene.collection.objects.link(o); return o
 def active(o):
     bpy.ops.object.select_all(action="DESELECT"); o.select_set(True); bpy.context.view_layer.objects.active = o; return o
@@ -67,23 +70,24 @@ class Skin:
     """Finds the surface from the front, to place the face on it"""
     def __init__(s, o): s.t = BVHTree.FromPolygons([v.co.copy() for v in o.data.vertices], [p.vertices[:] for p in o.data.polygons])
     def at(s, x, z, y=-6): h = s.t.ray_cast(V((x, y, z)), V((0, 1, 0))); return (h[0], h[1]) if h[0] else (V((x, 0, z)), V((0, -1, 0)))
-def fur(o, length, count=9000, kids=14, thick=.0045, rough=.02, curl=0, bare=None, seed=1):
+def fur(o, length, count=9000, kids=14, thick=.0045, rough=.02, curl=0, bare=None, seed=1, glow=.09):
     """Soft fur coloured like the skin. bare(point) -> 0..1 how much of the length stays there"""
     g = o.vertex_groups.new(name="len")
     for v in o.data.vertices: g.add([v.index], bare(v.co) if bare else 1, "REPLACE")
-    active(o); bpy.ops.object.particle_system_add(); ps = o.particle_systems[-1]; s = ps.settings; s.type = "HAIR"; s.count = count; s.hair_length = length; s.hair_step = 4; ps.seed = seed; ps.vertex_group_length = "len"; ps.vertex_group_density = "len"
+    lit(o.data.materials[0], glow); active(o); bpy.ops.object.particle_system_add(); ps = o.particle_systems[-1]; s = ps.settings; s.type = "HAIR"; s.count = count; s.hair_length = length; s.hair_step = 4; ps.seed = seed; ps.vertex_group_length = "len"; ps.vertex_group_density = "len"
     s.child_type = "INTERPOLATED"; s.rendered_child_count = kids; s.child_length = 1; s.root_radius = thick * 100; s.tip_radius = thick * 12; s.radius_scale = .01; s.clump_factor = .35; s.roughness_1 = rough; s.roughness_endpoint = rough * 1.5; s.roughness_2 = rough
     s.normal_factor = .05; s.effector_weights.gravity = 0; s.object_align_factor[2] = -.018; s.brownian_factor = .012; s.render_step = 4; s.use_hair_bspline = True
     if curl: s.kink = "CURL"; s.kink_amplitude = curl; s.kink_frequency = 3
 def eye_paint():
     m = material("eye", rough=.28, attr="Col"); i = m.node_tree.nodes["Principled BSDF"].inputs; i["Specular IOR Level"].default_value = .25; a = m.node_tree.nodes["Attribute"]; m.node_tree.links.new(a.outputs["Color"], i["Emission Color"]); i["Emission Strength"].default_value = .35; return m
-def eye(skin, x, z, r, iris, deep="#1B1020", look=(0, 0), closed=False, sink=.38, lit=1):
+BLINK = False
+def eye(skin, x, z, r, iris, deep="#1B1020", look=(0, 0), closed=None, sink=.38, lit=1):
     """A big glossy eye: dark above, glowing iris below, two lights"""
     p, n = skin.at(x, z); n = (n + V((0, -.35, 0))).normalized(); q = n.to_track_quat("Z", "Y"); m = q.to_matrix().to_4x4(); c = p - n * r * sink
     up = (V((0, 0, 1)) - n * n.z).normalized(); side = up.cross(n)
-    if closed:
-        pts = [p + side * r * .85 * math.cos(a) + up * r * .55 * math.sin(a) for a in [math.pi * k / 8 for k in range(9)]]; skinpts = [skin.at(w.x, w.z)[0] + V((0, -.012, 0)) for w in pts]
-        return tube(skinpts, [.012] + [.024] * 7 + [.012], material("lash", deep, .3, coat=.6))
+    if BLINK if closed is None else closed:
+        pts = [p + side * r * .85 * math.cos(a) + up * r * .5 * (math.sin(a) - .55) for a in [math.pi * k / 8 for k in range(9)]]; skinpts = [skin.at(w.x, w.z)[0] + V((0, -.03, 0)) for w in pts]
+        return tube(skinpts, [.014] + [.027] * 7 + [.014], material("lash", deep, .3, coat=.6))
     o = ball((0, 0, 0), (r * .92, r * 1.06, r * .62), seg=96); bpy.ops.object.transform_apply(scale=True); a, b, d = rgb(deep), rgb(iris), rgb(iris); bright = lerp(rgb(iris), [1, 1, 1, 1], .45)
     def f(v, _):
         X, Y = v.x / r, v.y / r; k = math.hypot(X - look[0], (Y - look[1]) * .92); pupil = 1 - step(.5, .66, k); rim = step(.8, .92, k); low = step(.5, -.8, Y)

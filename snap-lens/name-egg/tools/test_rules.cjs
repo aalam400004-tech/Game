@@ -1,0 +1,16 @@
+// Run: npx tsc --strict --target es2019 --module commonjs --outDir /tmp/egg Assets/Scripts/Rules.ts && node tools/test_rules.cjs /tmp/egg/Rules.js
+const Q = require(require("path").resolve(process.argv[2])), A = require("assert"), of = (n) => Q.creatureOf(n).index;
+const EN = "adam ahmed aiden alex ali amelia amy andrew anna aria ava ben bella chloe daniel david dylan ella elijah emily emma ethan eva faisal fatima grace hannah harper henry huda isabella isla jack jacob james jana john joseph josh julia khalid lama layla leo liam lily logan lucas luna maha maria mason maya mia mike mila mohammed nada nasser noah nora noura oliver olivia omar owen reem rose ryan saad sam samer sara sarah scarlett sofia sophia sultan theo thomas turki william yousef zoe".split(" ");
+const AR = "احمد محمد سارة نورة فهد خالد عبدالله عبدالرحمن سلطان تركي ناصر سعود فيصل ماجد بدر سلمان ريم لمى جنى هدى مها ندى سامر علي حسن حسين يوسف عمر ليلى دانة شهد غلا لولوة منيرة هيا العنوف جواهر مشاعل عبير امل سعد راشد مشعل نواف بندر طلال وليد زياد رائد هند".split(" ");
+A(of("Sara") === of(" SARA ") && of("أحمد") === of("احمد") && of("سارة") === of("ساره") && of("ليلى") === of("ليلي")); A.notStrictEqual(Q.same("سارة"), "");
+const n = Array(12).fill(0); for (const x of [...EN, ...AR]) n[of(x)]++; A(n.slice(0, 9).every((k) => k >= 5) && n.slice(9).every((k) => k >= 1), "names " + n);
+// many made-up names: every creature about equally often, one in ten rare
+const m = Array(12).fill(0), N = 120000, L = "abcdefghijklmnopqrstuvwxyz"; let seed = 7; const rnd = (k) => (seed = seed * 48271 % 2147483647) % k; for (let i = 0; i < N; i++) { let s = ""; for (let k = 2 + rnd(8); k--;) s += L[rnd(26)]; const c = Q.creatureOf(s); m[c.index]++; A.strictEqual(c.rare, c.index >= 9); }
+m.forEach((k, i) => { const want = i < 9 ? N * .9 / 9 : N * .1 / 3; A(Math.abs(k / want - 1) < .1, i + ": " + k); });
+{ const e = new Q.NameEntry(); A(!e.type(" ") && !e.ready); for (const c of "AB CDEFGHIJ") A(e.type(c)); A(!e.type("K") && !e.type(" ") && e.letters === 10); e.erase(); A.strictEqual(e.text, "AB CDEFGHI"); }
+// the dance never jumps between frames, comes back to its start, and stays near the shoulder
+let p = Q.dance(0); for (let i = 1; i <= 2400; i++) { const q = Q.dance(i / 300); A(Math.abs(q.x) <= .06 && q.y >= 0 && q.y < .14 && Math.abs(q.turn) <= 11.1); A(Math.abs(q.turn - p.turn) < 1 && Math.abs(q.y - p.y) < .02 && Math.abs(q.sx - p.sx) < .03, "jump at " + i / 300 + JSON.stringify([p, q])); p = q; }
+A(Q.rise(0) === 0 && Math.abs(Q.rise(1) - 1) < 1e-9 && Q.pop(0) === 0 && Q.pop(1) === 1);
+for (let x = 200; x <= 880; x += 40) for (let y = 350; y <= 900; y += 50) for (const em of [70, 137, 200]) { const s = Q.besideFace(x, y, em); A(s.x >= 190 && s.x <= 890 && s.y >= 620 && s.y <= 1080); }
+console.log("ok", { "145 real names": n.join(" "), rare: (100 * (m[9] + m[10] + m[11]) / N).toFixed(1) + "%" }, ["samer", "سامر", "sara", "سارة", "khalid", "خالد", "mohammed", "محمد", "emma", "noah", "olivia", "james", "نورة", "فهد"].map((x) => x + "=" + Q.CREATURES[of(x)]).join(" "));
+console.log("rare names:", [...EN, ...AR].filter((x) => Q.creatureOf(x).rare).map((x) => x + "=" + Q.CREATURES[of(x)]).join(" "));
