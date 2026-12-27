@@ -198,7 +198,7 @@ def blaze():  # rare: a golden lion cub with a mane of living flame
     for k in range(11): a = math.radians(-20 + k * 22); x, z = math.cos(a), math.sin(a); flame((x * .42, -.12, 1.3 + z * .36), (x, 0, z + .3), .36 + .06 * (k % 2), .13, -1 if k % 2 else 1)
     for k in range(3): flame((.9, .45, .62), ((-.35, 0, 1), (.1, 0, 1), (.6, 0, .8))[k], .4, .12, 1)
 
-EYES = (.2, .8, .42, .68)
+EYES = (.2, .8, .34, .68)
 RARE = ["lumi", "aura", "blaze"]
 ALL = {f.__name__: f for f in (nuvo, pip, bun, tango, sunny, bubu, roro, inki, koko, lumi, aura, blaze)}
 SCALE = {"lumi": 3.15, "nuvo": 2.9, "roro": 3.05, "bubu": 3.0, "blaze": 3.1, "aura": 3.0, "inki": 2.9}

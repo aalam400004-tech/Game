@@ -3,10 +3,10 @@
 
 export const MAX_LETTERS = 10;
 export type Lang = "en" | "ar";
-/** The name being typed. The lens opens in English; the language button changes `lang` and keeps the text. */
+/** The name being typed. The lens opens in Arabic; the language button changes `lang` and keeps the text. */
 export class NameEntry {
     text = "";
-    lang: Lang = "en";
+    lang: Lang = "ar";
     get letters(): number { return Array.from(this.text).filter((c) => c !== " ").length; }
     /** false = refused: full, or a space at the start or after another space */
     type(ch: string): boolean {
@@ -17,6 +17,10 @@ export class NameEntry {
     /** The egg button works from one letter on */
     get ready(): boolean { return this.letters > 0; }
 }
+
+/** Size of the keyboard with the name plate above it, so that it stays under the mouth when the face is near.
+ *  It shrinks towards the middle of its lower edge (540, 1438). mouthY: lower lip on the screen, or null without a face. */
+export function keyboardScale(mouthY: number | null): number { return mouthY === null ? 1 : Math.max(.62, Math.min(1, (1438 - mouthY - 24) / 660)); }
 
 /** Pictures: creature_<name>, blink_<name>. The last three are the rare ones. */
 export const CREATURES = ["nuvo", "pip", "bun", "tango", "sunny", "bubu", "roro", "inki", "koko", "lumi", "aura", "blaze"];
@@ -42,16 +46,34 @@ const ease = (t: number): number => { const u = clamp(t, 0, 1); return u * u * (
 /** Size of something that pops in, t seconds after it began: a bit too big, then right */
 export function pop(t: number): number { const u = clamp(t / .28, 0, 1) - 1; return t <= 0 ? 0 : 1 + 2.7 * u * u * u + 1.7 * u * u; }
 
-/** The egg cracks on a tap, or by itself after `wait`. Three cracks open it. */
-export const HATCH = { arrive: .5, wait: 1.1, cracks: 3, open: .9, show: 2.1, jump: .6 };
+/** The egg in the middle cracks on a tap, or by itself after `wait`. The third crack opens it.
+ *  arrive: shoulder to middle. peek: how long it looks out of the shell. show: how long it stands there with the name. jump: to the shoulder. */
+export const HATCH = { arrive: .5, wait: 1.1, cracks: 3, open: .3, peek: 1.1, show: 1.7, jump: .6 };
+/** The middle of the bottom of the egg on the hatching screen; pixels for one unit of the pictures there and on the shoulder */
+export const NEST = { x: 540, y: 1390, unit: 270 }, SHOULDER_UNIT = 150, EGG_UNIT = 118;
 /** Turn of the egg t seconds after a crack (or a typed letter), n = cracks so far: a wobble that dies out, stronger every time */
 export function wobble(t: number, n: number): number { return t < 0 ? 0 : (7 + 3 * n) * Math.sin(t * 26) * Math.exp(-t * 4.2); }
 /** The upper shell flying off, t seconds after opening: [x, y, turn, alpha] from its place */
-export function lid(t: number): number[] { return [330 * t, -1150 * t + 1500 * t * t, 150 * t, 1 - clamp((t - .6) / .3, 0, 1)]; }
-/** The creature rising out of the lower shell: 0 hidden .. 1 standing */
-export function rise(t: number): number { const u = clamp((t - .1) / .55, 0, 1) - 1; return 1 + 2.4 * u * u * u + 1.4 * u * u; }
+export function lid(t: number): number[] { return [330 * t, -1150 * t + 1500 * t * t, 150 * t, 1 - clamp((t - .5) / .3, 0, 1)]; }
+/** The creature inside, t seconds after opening: first it looks over the shell, then grows to its full size in front of it.
+ *  y: its feet, scale: times NEST.unit, shell: alpha of the lower shell, front: draw it over the near side of the shell */
+export function hatchling(t: number): { y: number; scale: number; shell: number; front: boolean } {
+    const u = clamp((t - .05) / .45, 0, 1) - 1, a = 1 + 2.4 * u * u * u + 1.4 * u * u, g = t - HATCH.peek, b = pop(g);
+    return { y: 1375 - 105 * a + 35 * b, scale: .25 + .37 * a + .2 * b, shell: 1 - clamp(g / .25, 0, 1), front: g > .08 };
+}
 /** From the middle to the shoulder, u 0..1: how far along, and pixels up */
-export function jump(u: number): number[] { return [ease(u), 420 * 4 * u * (1 - u) * .5]; }
+export function jump(u: number): number[] { return [ease(u), 840 * u * (1 - u)]; }
+/** Rough width of a name in parts of the text size, a bit on the wide side */
+export function textWidth(s: string): number {
+    let w = 0;
+    for (const c of Array.from(s)) w += "سشصضMW".includes(c) ? 1 : " اأإآدذرزوؤءةI".includes(c) ? .42 : c >= "A" && c <= "Z" ? .76 : .58;
+    return w;
+}
+/** Which name plate fits (0 small, 1 middle, 2 wide) and the text size on it. widths: from Layout. */
+export function plateFor(name: string, widths: number[], size: number): { plate: number; size: number } {
+    const w = textWidth(name) * size + 76, k = widths.findIndex((v) => v >= w);
+    return k >= 0 ? { plate: k, size } : { plate: widths.length - 1, size: size * (widths[widths.length - 1] - 76) / (w - 76) };
+}
 
 /** Beats a minute of dance.wav; one round of it is LOOP seconds */
 export const BPM = 120, LOOP = 4;

@@ -8,9 +8,11 @@ const n = Array(12).fill(0); for (const x of [...EN, ...AR]) n[of(x)]++; A(n.sli
 const m = Array(12).fill(0), N = 120000, L = "abcdefghijklmnopqrstuvwxyz"; let seed = 7; const rnd = (k) => (seed = seed * 48271 % 2147483647) % k; for (let i = 0; i < N; i++) { let s = ""; for (let k = 2 + rnd(8); k--;) s += L[rnd(26)]; const c = Q.creatureOf(s); m[c.index]++; A.strictEqual(c.rare, c.index >= 9); }
 m.forEach((k, i) => { const want = i < 9 ? N * .9 / 9 : N * .1 / 3; A(Math.abs(k / want - 1) < .1, i + ": " + k); });
 { const e = new Q.NameEntry(); A(!e.type(" ") && !e.ready); for (const c of "AB CDEFGHIJ") A(e.type(c)); A(!e.type("K") && !e.type(" ") && e.letters === 10); e.erase(); A.strictEqual(e.text, "AB CDEFGHI"); }
+for (let y = 300; y <= 1000; y += 10) A(1438 - 660 * Q.keyboardScale(y) >= y, "covers the mouth at " + y); A(Q.keyboardScale(null) === 1 && new Q.NameEntry().lang === "ar");
 // the dance never jumps between frames, comes back to its start, and stays near the shoulder
 let p = Q.dance(0); for (let i = 1; i <= 2400; i++) { const q = Q.dance(i / 300); A(Math.abs(q.x) <= .06 && q.y >= 0 && q.y < .14 && Math.abs(q.turn) <= 11.1); A(Math.abs(q.turn - p.turn) < 1 && Math.abs(q.y - p.y) < .02 && Math.abs(q.sx - p.sx) < .03, "jump at " + i / 300 + JSON.stringify([p, q])); p = q; }
-A(Q.rise(0) === 0 && Math.abs(Q.rise(1) - 1) < 1e-9 && Q.pop(0) === 0 && Q.pop(1) === 1);
+A(Q.pop(0) === 0 && Q.pop(1) === 1); { let a = Q.hatchling(0); for (let i = 1; i < 900; i++) { const b = Q.hatchling(i / 300); A(Math.abs(a.y - b.y) < 6 && Math.abs(a.scale - b.scale) < .03 && b.y <= 1440 && b.scale < 1); a = b; } A(a.shell === 0 && a.front && Math.abs(a.scale - .82) < 1e-6); }
+for (const x of ["SA", "MOHAMMED", "WWWWWWWWWW", "سششششصصصضض", "ALEX SMITH", "سارة"]) { const w = [340, 540, 800], f = Q.plateFor(x, w, 92); A(Q.textWidth(x) * f.size + 70 <= w[f.plate] + 1 && f.size > 55, x + JSON.stringify(f)); }
 for (let x = 200; x <= 880; x += 40) for (let y = 350; y <= 900; y += 50) for (const em of [70, 137, 200]) { const s = Q.besideFace(x, y, em); A(s.x >= 190 && s.x <= 890 && s.y >= 620 && s.y <= 1080); }
 console.log("ok", { "145 real names": n.join(" "), rare: (100 * (m[9] + m[10] + m[11]) / N).toFixed(1) + "%" }, ["samer", "سامر", "sara", "سارة", "khalid", "خالد", "mohammed", "محمد", "emma", "noah", "olivia", "james", "نورة", "فهد"].map((x) => x + "=" + Q.CREATURES[of(x)]).join(" "));
 console.log("rare names:", [...EN, ...AR].filter((x) => Q.creatureOf(x).rare).map((x) => x + "=" + Q.CREATURES[of(x)]).join(" "));
