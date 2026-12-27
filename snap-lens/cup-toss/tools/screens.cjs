@@ -17,7 +17,7 @@ const table = () => G("", P("M190 985H890L1180 1920H-100Z", "url(#top)", 'stroke
 const cup = (team, x, y, s = 1, mood = "ok", t = 0) => { const c = TEAM[team], ey = -66;
   const eyes = mood === "happy" ? L(`M-27 ${ey}q9 -12 18 0M9 ${ey}q9 -12 18 0`, INK, 7) : [-18, 18].map((k) => E(k, ey, 10, mood === "scared" ? 14 : 12, "#fff", `stroke="${INK}" stroke-width="4"`) + C(k + (mood === "scared" ? 0 : 1), ey + (mood === "scared" ? -5 : 1), 5, INK)).join("");
   const mouth = mood === "happy" ? P("M-15 -46Q0 -42 15 -46Q12 -24 0 -24Q-12 -24 -15 -46Z", "#7A1F33", `stroke="${INK}" stroke-width="4"`) : mood === "scared" ? L("M-13 -36q6 -8 13 0t13 0", INK, 5) : L("M-9 -44q9 9 18 0", INK, 5);
-  return G(`translate(${x} ${y}) rotate(${t}) scale(${s})`, E(0, 0, 50, 12, "#1A0F4A", 'opacity=".45"') + P("M-58 -122L-40 -6Q0 10 40 -6L58 -122Z", `url(#cup_${team})`, O) + L("M-41 -96L-34 -46", "#fff", 7, 'opacity=".55"') + E(0, -122, 58, 17, "#fff", O) + E(0, -120, 44, 10, c[2]) + eyes + mouth); };
+  return G(`translate(${x} ${y}) rotate(${t}) scale(${s})`, E(0, 0, 50, 12, "#1A0F4A", 'opacity=".45"') + [-1, 1].map((k) => E(k * 60, -74, 15, 19, c[1], O) + E(k * 60, -74, 5, 8, c[2])).join("") + P("M-52 -118C-68 -70 -62 -18 -38 -5Q0 9 38 -5C62 -18 68 -70 52 -118Z", `url(#cup_${team})`, O) + L("M-53 -20q9 -9 18 0t18 0t18 0t18 0t18 0t17 0", "#fff", 6, 'opacity=".75"') + L("M-49 -90Q-54 -66 -50 -46", "#fff", 7, 'opacity=".55"') + E(0, -120, 55, 17, "#fff", O) + E(0, -119, 43, 11, c[1]) + P("M-43 -119A43 11 0 0 0 43 -119Q0 -126 -43 -119Z", INK, 'opacity=".55"') + eyes + mouth); };
 // six cups, the single one nearest the player: [x, y, scale]
 const SPOTS = [[404, 1040, .92], [540, 1040, .92], [676, 1040, .92], [468, 1104, 1], [612, 1104, 1], [540, 1172, 1.08]];
 const cups = (team, gone = [], moods = {}, dx = 0) => SPOTS.map(([x, y, s], i) => gone.includes(i) ? "" : cup(team, x + dx, y, s, moods[i] || "ok")).join("");
@@ -27,7 +27,7 @@ const num = (n, x, y, k = 1, c = YEL) => G(`translate(${x} ${y}) scale(${k})`, [
 const crown = (x, y, k, t = 0) => G(`translate(${x} ${y}) rotate(${t}) scale(${k})`, P("M-62 40L-74 -34L-34 -4L0 -56L34 -4L74 -34L62 40Z", YEL, O) + C(-74, -38, 10, "#FF4F8B", O) + C(0, -60, 11, "#4FC3FF", O) + C(74, -38, 10, "#FF4F8B", O), 'filter="url(#sh)"');
 const head = (x, y, k, c) => G(`translate(${x} ${y}) scale(${k})`, C(0, -16, 17, c) + P("M-30 30Q-30 6 0 6Q30 6 30 30Z", c));
 // what is left to clear: my side left in teal, the friend right in pink; the bright side is the one throwing
-const mini = (team, x, y, left, on) => G(`translate(${x} ${y})`, R(-215, -46, 430, 92, 46, on ? TEAM[team][2] : "#12162E", `opacity="${on ? .92 : .5}" ${on ? 'stroke="#fff" stroke-width="7"' : ""}`) + head(-172, 0, .95, "#fff") + Array.from({ length: 6 }, (_, i) => G(`translate(${-116 + i * 56} 0)`, P("M-19 -24L-13 22H13L19 -24Z", i < left ? TEAM[team === "a" ? "b" : "a"][0] : "#fff", i < left ? 'stroke="#fff" stroke-width="4" stroke-linejoin="round"' : 'opacity=".22"'))).join(""));
+const mini = (team, x, y, left, on) => G(`translate(${x} ${y})`, R(-215, -46, 430, 92, 46, on ? TEAM[team][2] : "#12162E", `opacity="${on ? .92 : .5}" ${on ? 'stroke="#fff" stroke-width="7"' : ""}`) + head(-172, 0, .95, "#fff") + Array.from({ length: 6 }, (_, i) => G(`translate(${-116 + i * 56} 0)`, P("M-15 -24C-25 -4 -22 18 -12 22H12C22 18 25 -4 15 -24Z", i < left ? TEAM[team === "a" ? "b" : "a"][0] : "#fff", i < left ? 'stroke="#fff" stroke-width="4" stroke-linejoin="round"' : 'opacity=".22"'))).join(""));
 // your own pill is always on the left, whichever team you are
 const versus = (mine, theirs, turn, me = "a") => mini(me, 285, 280, mine, turn === me) + mini(me === "a" ? "b" : "a", 795, 280, theirs, turn !== me);
 const throws = (r, y = 1420) => [0, 1, 2].map((i) => r[i] === undefined ? ball(470 + i * 70, y, .5) : C(470 + i * 70, y, 26, r[i] ? "#1FC46A" : "#5A6180", 'stroke="#fff" stroke-width="5"') + L(r[i] ? `M${460 + i * 70} ${y + 1}l7 8l14 -16` : `M${462 + i * 70} ${y - 8}l16 16m0 -16l-16 16`, "#fff", 7)).join("");
@@ -37,6 +37,7 @@ const spark = (x, y, r, c = YEL) => P(`M0 ${-r}Q${r * .16} ${-r * .16} ${r} 0Q${
 const btn = (x, y, r, c, icon) => C(x, y, r, c, 'stroke="#fff" stroke-width="9" filter="url(#sh)"') + G(`translate(${x} ${y})`, icon);
 const again = (x = 540, y = 1366) => btn(x, y, 66, "#1FC46A", L("M26 -16A30 30 0 1 0 30 6", "#fff", 12) + P("M34 -36V-6H6Z", "#fff"));
 const send = (x, y, r = 80) => btn(x, y, r, "#2F9BFF", G(`scale(${r / 80})`, P("M-34 -36L46 0L-34 36L-22 6L10 0L-22 -6Z", "#fff", 'stroke="#fff" stroke-width="8" stroke-linejoin="round"')));
+const pass = (x, y, r = 80) => btn(x, y, r, "#2F9BFF", G(`scale(${r / 80})`, R(-17, -32, 34, 64, 8, "#fff") + L("M-6 22h12", "#2F9BFF", 5) + L("M-52 14V-14M-52 -14l-9 11m9 -11l9 11M52 -14V14M52 14l-9 -11m9 11l9 -11", "#fff", 8)));
 const confetti = () => Array.from({ length: 30 }, (_, i) => G(`translate(${70 + (i * 197) % 940} ${360 + (i * 331) % 620}) rotate(${(i * 47) % 360})`, R(-13, -6, 26, 12, 4, ["#FF4F8B", "#3FD0C2", YEL, "#7A4DFF"][i % 4]))).join("");
 const solo = (score, lives) => R(330, 226, 420, 108, 54, "#12162E", 'opacity=".55"') + num(score, 430, 280, .62) + [0, 1, 2].map((i) => i < lives ? ball(560 + i * 66, 280, .56) : C(560 + i * 66, 280, 24, "#fff", 'opacity=".25"')).join("");
 const calm = { up: 0, lid: 0, grin: 1 }, wow = { up: .8, lid: 0, open: .8 }, focus = { up: 0, lid: .15 };
@@ -53,7 +54,7 @@ const S = {
   "10_record": room() + person("smile") + table() + num(23, 540, 1130, 1.7) + crown(540, 975, .95) + [[350, 1060, 40], [730, 1060, 46], [330, 1200, 28], [760, 1200, 30]].map((a) => spark(...a)).join("") + again(),
 };
 const svg = (x, w) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${w * 16 / 9}" viewBox="0 0 1080 1920">${x}</svg>`;
-module.exports = { S, F, BALL, SPOTS, TEAM, MORE, INK, YEL, DIG, room, person, friend, calm, wow, focus, table, cup, cups, ball, num, crown, head, mini, versus, throws, finger, spark, btn, again, send, solo, svg };
+module.exports = { S, F, BALL, SPOTS, TEAM, MORE, INK, YEL, DIG, room, person, friend, calm, wow, focus, table, cup, cups, ball, num, crown, head, mini, versus, throws, finger, spark, btn, again, send, pass, confetti, solo, svg };
 if (require.main === module) (async () => {
   const b = await chromium.launch(), p = await b.newPage();
   const shot = async (w, h, body, f) => { await p.setViewportSize({ width: w, height: h }); await p.setContent(`<style>body{margin:0;background:#15151d}.r{display:flex;flex-wrap:wrap;gap:14px}svg{display:block}</style><svg width="0" height="0" style="position:absolute">${DEFS}${MORE}</svg><div class="r">${body}</div>`); await p.screenshot({ path: `${OUT}/${f}.png` }); };
