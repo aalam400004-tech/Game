@@ -1,24 +1,34 @@
 // The whole game without any Lens Studio API, so it can be tested outside it. Times in seconds, places in screen pixels (1080x1920, y down).
 
-/** Eyes: closed when both readings pass `shut` of the way from this person's open eyes to fully closed. Asleep after `asleep` seconds of that. */
-export const EYES = { shut: .5, asleep: .5, forgive: .07, learn: .7, settle: 5, widest: .55 };
+/** Eyes: closed when both readings pass `shut` of the way from this person's open eyes to 1. Asleep after `asleep` seconds of that.
+ *  Measured in Lens Studio on one face: open .24, a big smile or a wink .46, closed .58 to .75 (the more open eye). */
+export const EYES = { shut: .36, asleep: .5, forgive: .07, learn: .7, settle: 5, widest: .55 };
 /** Brows: ignore `dead` above the resting brow, `span` more is fully raised. A raise counts above `on`, and again only after going below `off`. */
-export const BROW = { dead: .1, span: .32, settle: 6, on: .7, off: .3, gap: .3 };
+export const BROW = { dead: .1, span: .18, settle: 6, on: .7, off: .45, gap: .3 };
 /** A round: sleepiness grows from `slow` to `fast` per second, each raise takes `raise` off */
 export const ROUND = { length: 13, slow: .14, fast: .36, raise: .3, start: .15 };
 const clamp = (v: number, a: number, b: number): number => Math.max(a, Math.min(b, v));
 const ease = (u: number): number => { const t = clamp(u, 0, 1); return t * t * (3 - 2 * t); };
 
-/** Learns a person's resting reading: the lowest of the first moment, then slowly follows small changes. */
+/** After the first moment a resting reading changes slowly, in seconds: down in `drop` (one low reading, such as a frown, must not stay),
+ *  up in `heal` when the reading stayed high longer than `stuck`: then it is no blink and no raise, the rest was learned wrong. */
+const REST = { drop: 2, stuck: 2, heal: 2 };
+/** Learns a person's resting reading: the lowest of the first moment, then slowly follows. */
 class Rest {
     value = -1;
     private seen = 0;
+    private high = 0;
     constructor(private learn: number, private near: number, private settle: number, private most: number) { }
     /** False while still learning */
     read(raw: number, dt: number): boolean {
-        if (this.value < 0 || raw < this.value) this.value = Math.min(raw, this.most);
-        if (this.seen < this.learn) { this.seen += dt; return false; }
-        if (raw < this.value + this.near) this.value = Math.min(this.most, this.value + Math.max(0, raw - this.value) * Math.min(1, dt / this.settle));
+        if (this.seen < this.learn) {
+            if (this.value < 0 || raw < this.value) this.value = Math.min(raw, this.most);
+            this.seen += dt;
+            return false;
+        }
+        this.high = raw < this.value + this.near ? 0 : this.high + dt;
+        const time = raw < this.value ? REST.drop : this.high === 0 ? this.settle : this.high > REST.stuck ? REST.heal : Infinity;
+        this.value = Math.min(this.most, this.value + (raw - this.value) * Math.min(1, dt / time));
         return true;
     }
 }
@@ -98,3 +108,8 @@ export function photoCrop(x: number, y: number, gap: number): number[] {
 }
 /** Size of the photo inside its frame */
 export const WINDOW = [680, 740];
+/** Which of the 5 pictures of the yellow face to show: it raises its brows again and again */
+export function hintFrame(t: number): number {
+    const u = t % 1.6;
+    return u < .5 ? 1 : u < .7 ? Math.min(5, Math.floor((u - .5) / .05) + 2) : u < 1.25 ? 5 : Math.max(1, 4 - Math.floor((u - 1.25) / .05));
+}

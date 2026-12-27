@@ -14,6 +14,7 @@ const A = {
   night_top: [-540, -420, 1080, 480, band(1), .3], night_bottom: [-540, -60, 1080, 480, band(0), .3], zed: [-46, -46, 92, 92, S.zed(0, 0, 1, 0), 1.2], spark: [...sq(52), S.spark(0, 0, 46), 1],
   sleepy_1: [...sq(66), face(.1), 1.2], sleepy_2: [...sq(66), face(.6), 1.2], sleepy_3: [...sq(66), face(.9), 1.2], again: [...sq(92), S.again(0).replaceAll("540", "0"), 1.2],
   pen: [-100, -330, 200, 350, S.marker(0, 0, 0, 1), 1], star: [-150, -146, 100, 104, DOODLES.star, 2.2], heart: [38, -138, 92, 82, DOODLES.heart, 2.2],
+  white: [...sq(8), R(-8, -8, 16, 16, 0, "#fff"), 1],
   photo_frame: [-420, -500, 840, 1020, `<mask id="hole"><rect x="-420" y="-500" width="840" height="1020" fill="#fff"/><rect x="-340" y="-430" width="680" height="740" fill="#000"/></mask>` + G("", R(-380, -470, 760, 940, 18, "#fff", 'filter="url(#sh)"'), 'mask="url(#hole)"') + G("translate(-10 0)", C(-118, 390, 50, NIGHT) + S.moon(-118, 390, 32) + S.zed(-20, 398, .62, -8) + S.zed(54, 390, .82, 6) + S.zed(144, 382, 1.05, 10)), .9],
 };
 for (let i = 0; i < 5; i++) A["hint_" + (i + 1)] = [-190, -120, 380, 240, G("translate(-540 0)", S.hint(i / 4, 0)), 1];
