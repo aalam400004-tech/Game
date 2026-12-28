@@ -3,7 +3,7 @@
 import { LETTERS } from "./Letters";
 import { toVisual } from "./ArabicText";
 
-export const MAX_LETTERS = 10;
+export const MAX_LETTERS = 12;
 export type Lang = "en" | "ar";
 /** The name being typed. The lens opens in English; the language button changes `lang` and keeps the text. */
 export class NameEntry {
