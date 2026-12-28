@@ -18,6 +18,8 @@ if (require.main === module) {
   // he never stands over an eye: eyes from .3 to .9 to the side, .2 up and down; he is .42 wide and .5 tall
   for (let y = .4; y >= -.4; y -= .01) A(Q.way(y).half + .23 * 1.1 <= .32);
   let last; for (let s = 0; s < 400; s++) round(s, {}, (c) => { A([c.x, c.y, c.vx, ...Q.flight(c)].every(Number.isFinite)); A(c.height >= 0); if (c.phase === "climb" && last && last.p === "climb") A(c.height >= last.h); last = { p: c.phase, h: c.height }; if (c.phase === "fall") { const [x, y] = Q.flight(c); if (y > -.25 && y < .25) A(c.t < .2 || Math.abs(x) > .75, "falls over an eye " + x); } });
+  // the manager's rule: neither the climber nor the bee over an eye (.3 to .86 to the side, .17 up and down) while playing
+  for (let s = 0; s < 400; s++) round(s, { late: .22, quick: 100 }, (c) => { if (c.phase !== "climb") return; const z = Q.size(c), x = Math.abs(c.x); A(!(x + z * .85 > .3 && x - z * .85 < .86 && c.y - z < .17 && c.y + z * 1.15 > -.17), `over an eye at ${c.x} ${c.y}`); for (const d of c.dangers) if (d.kind === "fly") A(d.y < -.4, "a bee over an eye"); });
   // the mouth: eaten, then out over the lips, and never lost by it
   const m = new Q.Climb(random(5)); const ev = []; for (let t = 0; t < 6; t += dt) ev.push(...m.step(dt, 0, 1)); A(ev.includes("eaten") && ev.includes("spit"), ev.join()); A(!ev.includes("fall"));
   const P = { "still head": { still: true }, "slow": { late: .5, quick: 45, shake: 2.5 }, "usual": {}, "good": { late: .22, quick: 100, shake: 1, care: .42 }, "best": { late: .12, quick: 160, shake: .5, lean: 20, care: .4 } };
