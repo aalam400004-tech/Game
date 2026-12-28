@@ -14,9 +14,9 @@ function round(seed, { late = .3, quick = 70, shake = 1.5, lean: most = 16, care
 module.exports = { round, random };
 if (require.main === module) {
   for (let f = 0; f < 30; f++) A(Q.speed(f + 1) >= Q.speed(f) && Q.speed(f) <= Q.FACE_M / Q.PACE.least + 1e-9);
-  for (let y = 1.5; y > -1.2; y -= .01) { const a = Q.way(y).half, b = Q.way(y - .01).half; A(a > .09 && Math.abs(a - b) < .06, "a jump in the way at " + y); }
+  for (let y = 1.5; y > -1.2; y -= .01) { const a = Q.way(y).half, b = Q.way(y - .01).half; A(a > .04 && Math.abs(a - b) < .06, "a jump in the way at " + y); }
   // he never stands over an eye: eyes from .3 to .9 to the side, .2 up and down; he is .42 wide and .5 tall
-  for (let y = .4; y >= -.4; y -= .01) A(Q.way(y).half + .21 <= .32);
+  for (let y = .4; y >= -.4; y -= .01) A(Q.way(y).half + .23 * 1.1 <= .32);
   let last; for (let s = 0; s < 400; s++) round(s, {}, (c) => { A([c.x, c.y, c.vx, ...Q.flight(c)].every(Number.isFinite)); A(c.height >= 0); if (c.phase === "climb" && last && last.p === "climb") A(c.height >= last.h); last = { p: c.phase, h: c.height }; if (c.phase === "fall") { const [x, y] = Q.flight(c); if (y > -.25 && y < .25) A(c.t < .2 || Math.abs(x) > .75, "falls over an eye " + x); } });
   // the mouth: eaten, then out over the lips, and never lost by it
   const m = new Q.Climb(random(5)); const ev = []; for (let t = 0; t < 6; t += dt) ev.push(...m.step(dt, 0, 1)); A(ev.includes("eaten") && ev.includes("spit"), ev.join()); A(!ev.includes("fall"));

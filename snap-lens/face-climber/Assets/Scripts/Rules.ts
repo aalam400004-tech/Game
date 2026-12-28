@@ -5,7 +5,7 @@
 export const FACE_M = 100, GOAL = 1000;
 export const START = { x: 0, y: 1.5 }, TOP = -1.2;
 /** Where he stands with the flag, on the snow cap */
-export const PEAK = { x: 0, y: -2.25 };
+export const PEAK = { x: -.3, y: -2.88 };
 /** Seconds for the first face; every next one is this much quicker, down to the limit */
 export const PACE = { first: 13, step: .87, least: 6 };
 /** The lean: degrees that do nothing, pull, how fast he comes to rest, and the fastest slide */
@@ -16,7 +16,7 @@ export const TIME = { hop: .4, top: 1.5, topAgain: .9, goal: 3.2, swap: .3, eate
 /** The mouth: where it is, how wide it counts, and how far it must be open (lip to lip) */
 export const MOUTH = { y: 1, x: .34, tall: .24, open: .2, out: .52 };
 /** Rope from the chin that saves him: where he hangs */
-export const HANG = { x: 0, y: 2.35 };
+export const HANG = { x: 0, y: 2.45, chin: 1.5 };
 
 const clamp = (v: number, a: number, b: number): number => Math.max(a, Math.min(b, v));
 const smooth = (u: number): number => { const t = clamp(u, 0, 1); return t * t * (3 - 2 * t); };
@@ -28,9 +28,9 @@ export function metres(y: number): number { return clamp((START.y - y) / (START.
 /** Half the width of the way at this height. Beside the eyes it is a safe path between them; `open` tells if he can fall over the edge there. */
 export function way(y: number): { half: number; open: boolean } {
     if (y > .75) return { half: y > 1 ? 1 - (y - 1) * .8 : 1.05 - (y - .75) * .2, open: true };
-    if (y > .4) return { half: .1 + (y - .4) / .35 * .95, open: false };
-    if (y > -.4) return { half: .1, open: false };
-    if (y > -.65) return { half: .1 + (-.4 - y) / .25 * .9, open: false };
+    if (y > .4) return { half: .05 + (y - .4) / .35 * 1, open: false };
+    if (y > -.4) return { half: .05, open: false };
+    if (y > -.65) return { half: .05 + (-.4 - y) / .25 * .95, open: false };
     return { half: 1, open: true };
 }
 export type Phase = "climb" | "eaten" | "spit" | "hop" | "top" | "swap" | "fall" | "hang";
@@ -112,5 +112,19 @@ export function flight(c: Climb): number[] {
 }
 /** Size of something that pops in, t seconds after it came: a little too big, then right */
 export function pop(t: number): number { if (t <= 0) return 0; const u = Math.min(1, t / .2) - 1; return 1 + 2.7 * u * u * u + 1.7 * u * u; }
-/** The ten flags on the snow: [x, y, lean] from the middle of the eyes, in the order they come. The newest stands in the middle until the next one. */
-export const FLAGS: number[][] = [[0, -2.2, 0], [-.42, -2.1, -10], [.42, -2.1, 10], [-.78, -1.9, -20], [.78, -1.9, 20], [-.21, -2.18, -5], [.21, -2.18, 5], [-.6, -2.02, -15], [.6, -2.02, 15], [0, -2.28, 0]];
+/** The foot of each flag on the snow, in the order they come: [x, y, lean in degrees] from the middle of the eyes. The first stands on the peak. */
+export const FLAGS: number[][] = [[.1, -2.55, 4], [-.42, -2.2, -8], [.46, -2.18, 10], [-.7, -2.08, -14], [.74, -2.02, 16], [-.95, -1.95, -20], [1, -1.9, 22], [-1.2, -1.82, -27], [1.24, -1.76, 29], [-.12, -2.45, -5]];
+/** How big he is: eyes-to-mouth distances for one unit of his picture (he is 2.6 units tall). Small between the eyes, so that he never covers them, and big when he stands on the peak. */
+export function size(c: Climb): number {
+    const y = Math.abs(c.y), going = y < .4 ? .23 : y < .75 ? .23 + (y - .4) / .35 * .16 : .39;
+    if (c.phase === "hop") return .39 + .08 * smooth(c.t / TIME.hop);
+    if (c.phase === "top") return .47;
+    if (c.phase === "swap") return .47 * (1 - clamp(c.t / TIME.swap, 0, 1));
+    if (c.phase === "fall") return going + (.42 - going) * smooth(c.t / TIME.fall);
+    if (c.phase === "hang") return .42;
+    if (c.phase === "eaten") return .39 * (1 - smooth(c.t / .18));
+    if (c.phase === "spit") return going * smooth(c.t / .15);
+    return going * (c.t < .2 && c.y > 1.3 ? pop(c.t) : 1);
+}
+/** Everything above the forehead comes lower when the head is near the top of the screen. room: from the middle of the eyes to the highest place allowed, in eyes-to-mouth distances. */
+export function under(y: number, room: number): number { const k = clamp((room + TOP) / 2.35, .4, 1); return y >= TOP ? y : TOP + (y - TOP) * k; }
