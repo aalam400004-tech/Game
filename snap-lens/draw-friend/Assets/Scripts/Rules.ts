@@ -111,6 +111,14 @@ export function inside(lines: P[][], n = 18): [number, number, number][] {
     }
     return out;
 }
+/** The dark of a mouth. For one line it is all between the two lips. Lips drawn as a loop are filled with FILL.lips by inside(), and this is only the gap
+ *  between them, so they are shut while the person's mouth is shut. Empty when shut. */
+export function gap(s: Stroke, f: Face, now: Live, boost = 1, n = 18): [number, number, number][] {
+    if (!s.loop) return inside(alive(s, f, now, boost), n);
+    const open = now.open * boost, w = s.half[0] * .8;
+    if (open < .04) return [];
+    return Array.from({ length: n }, (_, i) => { const u = i / (n - 1) * 2 - 1, arch = 1 - u * u; return [s.mid[0] + w * u, s.mid[1] - .2 * open * arch, s.mid[1] + .8 * open * arch] as [number, number, number]; });
+}
 /** The skin of the head on the paper: a jaw line that is open at the top gets the rest of the skull */
 export function skin(s: Stroke, lines: P[][]): [number, number, number][] {
     return inside(lines).map(([x, top, low]) => { const u = (x - s.mid[0]) / (s.half[0] * 1.02); return [x, s.loop ? top : Math.min(top, .15 - 1.25 * Math.sqrt(Math.max(0, 1 - u * u * u * u))), low] as [number, number, number]; });

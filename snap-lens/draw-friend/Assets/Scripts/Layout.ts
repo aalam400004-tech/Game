@@ -33,7 +33,7 @@ export const BOX: { [name: string]: number[] } = {
 export const TINT: { [kind: string]: string } = {"eyeL":"#1E2140","eyeR":"#1E2140","browL":"#4A2BB8","browR":"#4A2BB8","nose":"#FF8A1F","mouth":"#FF2F55","head":"#1E2140","hair":"#7A3FF2"};
 export const FREE = ["#7A3FF2","#12B886","#2F9BFF","#FF4FA3"];
 /** Fills: the skin and the hair only on the paper, the white of the eyes and the mouth on both */
-export const FILL = { skin: "#FFD9B0", hair: "#A883FF", white: "#FFFFFF", mouth: "#5B1030" };
+export const FILL = { skin: "#FFD9B0", hair: "#A883FF", white: "#FFFFFF", mouth: "#5B1030", lips: "#FF7C93" };
 /** Line widths in em: on the face with a white border on each side of border / 2, on the paper without. Eyes are thinner by `eye`. A line that wakes is (1 + wake) times wider and calms down in .3 s.
  *  crayon.png is the grain of the lines on the paper: its length repeats along the line, one picture every four widths. It is white, so tint it. */
 export const LINE = {"face":0.085,"border":0.055,"paper":0.1,"eye":0.75,"wake":0.6};

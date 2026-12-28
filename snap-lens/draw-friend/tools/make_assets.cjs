@@ -27,7 +27,7 @@ ${Object.entries(A).map(([n, [x, y, w, h]]) => `    ${n}: [${x}, ${y}, ${w}, ${h
 export const TINT: { [kind: string]: string } = ${JSON.stringify(tint)};
 export const FREE = ${JSON.stringify(free)};
 /** Fills: the skin and the hair only on the paper, the white of the eyes and the mouth on both */
-export const FILL = { skin: "#FFD9B0", hair: "#A883FF", white: "#FFFFFF", mouth: "#5B1030" };
+export const FILL = { skin: "#FFD9B0", hair: "#A883FF", white: "#FFFFFF", mouth: "#5B1030", lips: "#FF7C93" };
 /** Line widths in em: on the face with a white border on each side of border / 2, on the paper without. Eyes are thinner by \`eye\`. A line that wakes is (1 + wake) times wider and calms down in .3 s.
  *  crayon.png is the grain of the lines on the paper: its length repeats along the line, every two widths... white, to be tinted. */
 export const LINE = ${JSON.stringify(LINE)};

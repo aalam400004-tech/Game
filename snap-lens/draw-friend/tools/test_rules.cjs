@@ -34,4 +34,7 @@ for (let em = 90; em <= 190; em += 10) for (let x = 340; x <= 740; x += 40) for 
   r.down([0, 0], e); r.move([.2, 0]); step(13.99); assert(r.now.strokes.length === 1 && r.state === "show"); }
 // a blink at the moment the finger lifts does not stretch the eye
 { const r = new R.Round(), l = draw(R, 5, 1, 1)[0], e = []; r.down(l[0], e); l.forEach((p) => { r.move(p); r.step(1 / 30, true, f, R.REST); }); r.up(f, { ...R.REST, blinkL: 1 }, e); assert(r.now.strokes[0].half[1] < .17); }
+// drawn lips are shut while the mouth is shut, and open inside themselves
+{ const l = R.finish(Array.from({ length: 31 }, (_, i) => [.36 * Math.cos(i * .2094), 1 + .13 * Math.sin(i * .2094)]), f, R.REST); assert(l.loop && l.kind === "mouth"); assert.strictEqual(R.gap(l, f, R.REST).length, 0);
+  const g = R.gap(l, f, now, 1.5), o = R.inside(R.alive(l, f, now, 1.5)); assert(Math.max(...g.map((q) => q[2])) < Math.max(...o.map((q) => q[2])) && Math.min(...g.map((q) => q[1])) > Math.min(...o.map((q) => q[1]))); }
 console.log("ok");
