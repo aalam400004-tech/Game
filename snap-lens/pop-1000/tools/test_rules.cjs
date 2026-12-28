@@ -1,0 +1,19 @@
+// Run: npx tsc --strict --target es2019 --module commonjs --outDir /tmp/pop Assets/Scripts/Rules.ts && node tools/test_rules.cjs /tmp/pop/Rules.js
+const Q = require(require("path").resolve(process.argv[2])), A = require("assert"); let seed = 11; const rnd = () => (seed = seed * 48271 % 2147483647) / 2147483647;
+const play = (tapWhen, dt = 1 / 30) => { const g = new Q.Round(rnd), chains = []; let t = 0, waited = 0, sum = 0;
+  while (g.phase !== "over") { if (g.phase === "ready") { waited += dt; if (tapWhen(g, waited)) { A(g.tap()); A(!g.tap()); waited = 0; } }
+    const was = g.phase, shots = g.shots; for (const p of g.step(dt)) { sum += p.points; A(p.x > -90 && p.x < 1170 && p.n <= 56); } if ((was === "flying" || was === "chain") && g.phase === "settle") chains.push(g.chain); t += dt; A(t < 400, "stuck"); }
+  A(sum === g.score && chains.length === Q.SHOTS && g.shots === 0); return { score: g.score, chains, t }; };
+// whoever just taps, whoever waits for something above the chili, whoever waits for the golden one
+const first = (g) => { for (let r = 3; r >= 0; r--) { const c = g.corn.find((c) => c.row === r && c.kind && Math.abs(g.x(c) - 540) < 70); if (c) return c; } return null; };
+const ways = { random: () => { let w = rnd(); return (g, t) => t > w && ((w = rnd()), true); }, careful: () => (g, t) => { const c = first(g), n = c ? g.corn.filter((d) => d.kind && Math.hypot(g.x(d) - g.x(c), Q.ROWS[d.row] - Q.ROWS[c.row]) < 190).length : 0; return t > .4 && (n >= 8 || t > 3); }, golden: () => (g, t) => { const c = first(g); return t > .3 && ((c && (c.kind === 2 || g.corn.some((d) => d.kind === 2 && Math.hypot(g.x(d) - g.x(c), Q.ROWS[d.row] - Q.ROWS[c.row]) < 115))) || t > 5); } };
+// somebody with a perfect eye: looks up to 2.5 s ahead and picks the best moment
+const copy = (g) => { const c = Object.assign(Object.create(Q.Round.prototype), g); c.corn = g.corn.map((x) => ({ ...x })); c.shift = [...g.shift]; return c; };
+ways.perfect = () => { let left = -1; return (g, t) => { if (left < 0) { let best = -1; for (let k = 0; k < 25; k++) { const c = copy(g); for (let i = 0; i < k * 3; i++) c.step(1 / 30); c.tap(); while (c.phase !== "settle") c.step(1 / 30); if (c.score > best) { best = c.score; left = k * 3; } } } return left-- <= 0; }; };
+const out = {}; for (const [n, make] of Object.entries(ways)) { const s = [], ch = [], N = n === 'perfect' ? 60 : 1000, at = (a, k) => a[Math.floor(a.length * k)]; let t = 0, f = 0; for (let i = 0; i < N; i++) { const r = play(make()); s.push(r.score); ch.push(...r.chains.slice(1)); t += r.t; f += r.chains[0]; A(r.chains[0] >= 50, "the first chili must pop everything: " + r.chains[0]); } s.sort((a, b) => a - b); ch.sort((a, b) => a - b); out[n] = { p10: at(s, .1), middle: at(s, .5), p90: at(s, .9), "1000+": (100 * s.filter((v) => v >= 1000).length / N).toFixed(1) + "%", chain: [at(ch, .1), at(ch, .5), at(ch, .9)].join("/"), seconds: (t / N).toFixed(0) }; }
+A.deepStrictEqual([1, 10, 11, 21, 56, 90].map(Q.worth), [1, 1, 2, 3, 6, 6]);
+// popcorn never covers the face: eyes, nose and mouth stay free
+for (const [x, y, s] of Q.HEAD) A((x / 1.0) ** 2 + ((y - .3) / 1.35) ** 2 > 1, "on the face " + x + "," + y); A(Q.onHead(0) === 0 && Q.onHead(1) === 1 && Q.onHead(1000) === Q.HEAD.length && Q.onHead(4000) === Q.HEAD.length);
+// a flight from anywhere in the pan never crosses the eyes or the mouth of a face above it
+{ const em = 121, f = { x: 540, y: 575 }; let bad = 0, all = 0; for (let i = 0; i < 48; i++) if (Q.flies(i)) for (let x = 60; x <= 1020; x += 60) for (const y of Q.ROWS) for (let u = 0; u <= 1; u += .05) { const [a, b] = Q.toHead(u), px = x + (f.x + Q.HEAD[i][0] * em - x) * a, py = y + (f.y + Q.HEAD[i][1] * em - y) * b; all++; if (Math.abs(px - f.x) < 80 && py < f.y + em * 1.2 && py > f.y - 40) bad++; } A(bad / all < .01, "over the face " + bad / all); }
+console.log("ok"); console.table(out);
