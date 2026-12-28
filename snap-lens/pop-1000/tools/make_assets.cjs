@@ -9,7 +9,7 @@ const Q = require(path.join(JS, "Rules.js")), sq = (r) => [-r, -r, 2 * r, 2 * r]
 const A = { pan: [-540, -46, 1080, 610, G(`translate(-540 ${-P0[1]})`, S.pan()), .75], awning: [-540, -46, 1080, 90, G(`translate(-540 ${-P0[1]})`, S.awning()), .9], bar_back: [-360, -24, 720, 48, G(`translate(-540 ${-S.BAR[1] - 15})`, S.bar(0)), .8], bar_fill: [0, -10, 690, 20, R(0, -10, 690, 20, 10, "url(#gild)"), .6],
   goal: [...sq(62), G("translate(-890 -381)", S.goal()), 1.2], crown: [-94, -80, 188, 130, S.crown(), 1.4], again: [...sq(92), S.again(), 1.1], board: [...sq(78), S.board(), 1.1], finger: [-130, -60, 260, 320, S.finger(), .9], trail: [-40, -4, 80, 200, S.trail(), 1], puff: [...sq(50), S.puff(), 1], spark: [...sq(52), S.spark(), 1], flash: [...sq(200), C(0, 0, 200, "url(#flash)"), .5] };
 for (const d of "0123456789xp") A["num_" + d] = [-54, -78, 108, 156, G("", S.digit(d)), 1.1];
-const SCORE = [540, 285, .95], TIMES = [930, 285, .7], LEFT = [958, 1384], CHAIN = [540, 806, .8], UNIT = { corn: 46, gold: 60, chili: 42, burst: 64 };
+const SCORE = [540, 304, .8], TIMES = [990, 300, .65], LEFT = [958, 1384], CHAIN = [540, 806, .8], UNIT = { corn: 46, gold: 60, chili: 42, burst: 64 };
 (async () => {
   for (const f of fs.readdirSync(OUT)) if (f.endsWith(".png") && !ART[f.slice(0, -4)]) fs.unlinkSync(path.join(OUT, f));
   const b = await chromium.launch(), pages = await Promise.all([0, 1, 2, 3].map(() => b.newPage())), p = pages[0], defs = S.DEFS + S.MORE;

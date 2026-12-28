@@ -44,7 +44,7 @@ export const BOX: { [name: string]: number[] } = {
 /** The pan and its awning (awning in front of the corn) */
 export const PAN = [540, 878];
 /** Top: the score [x, y, scale], the progress bar: its middle, the left end of bar_fill (stretch it by score / 1000), and the 1000 badge */
-export const SCORE = [540,285,0.95], BAR = [540, 381], BAR_LEFT = [195, 381], GOAL_AT = [890, 381], TIMES = [930,285,0.7];
+export const SCORE = [540,304,0.8], BAR = [540, 381], BAR_LEFT = [195, 381], GOAL_AT = [890, 381], TIMES = [990,300,0.65];
 /** The chain number while it grows; chilies left: a small chili [x, y] and the number beside it */
 export const CHAIN = [540,806,0.8], LEFT = [958,1384], LEFT_SCALE = .5;
 /** The end: the score, the crown and the record under it, and the buttons [x, y, touch radius] */
