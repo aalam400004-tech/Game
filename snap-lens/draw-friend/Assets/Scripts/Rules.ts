@@ -3,7 +3,7 @@
 // L and R are always the sides OF THE SCREEN. The front camera is a mirror and the back one is not, so choose the eye by where it is on the screen.
 
 export type P = [number, number];
-export type Kind = "eyeL" | "eyeR" | "browL" | "browR" | "nose" | "mouth" | "head" | "free";
+export type Kind = "eyeL" | "eyeR" | "browL" | "browR" | "nose" | "mouth" | "head" | "hair" | "free";
 /** Where this person's features are, in em, while the face rests. Read them from the face; these are usual ones. */
 export interface Face { eye: number; mouth: number; wide: number; chin: number; cheek: number; }
 export const USUAL: Face = { eye: .48, mouth: 1, wide: .38, chin: 1.6, cheek: 1.12 };
@@ -12,8 +12,8 @@ export interface Live { blinkL: number; blinkR: number; brow: number; open: numb
 export const REST: Live = { blinkL: 0, blinkR: 0, brow: 0, open: 0, smile: 0 };
 export interface Stroke { kind: Kind; pts: P[]; loop: boolean; mid: P; half: P; }
 
-/** Seconds and amounts. boost: the paper moves this much more than the real face. */
-export const PLAY = { draw: 12, lift: .6, count: 1.2, boost: 1.5, gap: .06, most: 600, reach: 1.7 };
+/** Seconds and amounts. On the paper everything moves `boost` times more than on the real face, and the eyes are `eyes` times larger. */
+export const PLAY = { draw: 12, lift: .6, count: 1.2, boost: 1.5, eyes: 1.45, gap: .06, most: 600, reach: 1.7 };
 const clamp = (v: number, a: number, b: number): number => Math.max(a, Math.min(b, v));
 const smooth = (u: number): number => { const t = clamp(u, 0, 1); return t * t * (3 - 2 * t); };
 const dist = (a: P, b: P): number => Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -47,6 +47,7 @@ function box(pts: P[]): [number, number, number, number] {
 export function kindOf(pts: P[], f: Face): Kind {
     const [a, b, c, d] = box(pts), x = (a + c) / 2, y = (b + d) / 2, w = c - a, h = d - b;
     if (w > 1.3 && d > f.mouth + .15) return "head";
+    if (w > .9 && y < -.5) return "hair";
     if (Math.abs(x) < .4 && Math.abs(y - f.mouth) < .27 && w < 1.3 && h < .8) return "mouth";
     const side = x < 0 ? "L" : "R", dx = Math.abs(Math.abs(x) - f.eye);
     if (dx < .32 && Math.abs(y) < .24 && w < .95 && h < .8) return side === "L" ? "eyeL" : "eyeR";
@@ -74,8 +75,8 @@ export function finish(path: P[], f: Face, now: Live): Stroke {
 export function alive(s: Stroke, f: Face, now: Live, boost = 1): P[][] {
     const [mx, my] = s.mid, [hw, hh] = s.half;
     if (s.kind === "eyeL" || s.kind === "eyeR") {
-        const shut = clamp((s.kind === "eyeL" ? now.blinkL : now.blinkR) * (boost > 1 ? 1.2 : 1), 0, 1), k = 1 - .9 * shut;
-        return [s.pts.map(([x, y]) => [x, my + (y - my) * k + hh * .35 * shut] as P)];
+        const shut = clamp((s.kind === "eyeL" ? now.blinkL : now.blinkR) * (boost > 1 ? 1.2 : 1), 0, 1), k = 1 - .9 * shut, big = boost > 1 ? PLAY.eyes : 1;
+        return [s.pts.map(([x, y]) => [mx + (x - mx) * big, my + ((y - my) * k + hh * .35 * shut) * big] as P)];
     }
     if (s.kind === "browL" || s.kind === "browR") return [s.pts.map(([x, y]) => [x, y - .2 * now.brow * boost] as P)];
     if (s.kind === "mouth") {
@@ -86,7 +87,7 @@ export function alive(s: Stroke, f: Face, now: Live, boost = 1): P[][] {
         };
         return line ? [s.pts.map((p) => lip(p[0], p[1], false)), s.pts.map((p) => lip(p[0], p[1], true))] : [s.pts.map((p) => lip(p[0], p[1], p[1] > my))];
     }
-    if (s.kind === "head") return [s.pts.map(([x, y]) => [x, y + .6 * now.open * boost * smooth((y - f.mouth + .3) / .6)] as P)];
+    if (s.kind === "head") return [s.pts.map(([x, y]) => [x, y + .6 * now.open * boost * smooth((y - f.mouth + .7) / 1.3)] as P)];
     return [s.pts];
 }
 /** The inside of a stroke as `n` columns [x, top, bottom], ready for a strip of triangles: the white of an eye, the dark of a mouth, the skin of a head.
@@ -108,8 +109,16 @@ export function inside(lines: P[][], n = 18): [number, number, number][] {
     }
     return out;
 }
+/** The skin of the head on the paper: a jaw line that is open at the top gets the rest of the skull */
+export function skin(s: Stroke, lines: P[][]): [number, number, number][] {
+    return inside(lines).map(([x, top, low]) => { const u = (x - s.mid[0]) / (s.half[0] * 1.02); return [x, s.loop ? top : Math.min(top, .15 - 1.25 * Math.sqrt(Math.max(0, 1 - u * u * u * u))), low] as [number, number, number]; });
+}
+/** The hair on the paper, from its line down to the forehead. Goes over the skin. */
+export function hair(s: Stroke): [number, number, number][] {
+    return inside([s.pts.concat()]).map(([x, top]) => { const u = (x - s.mid[0]) / s.half[0]; return [x, top, Math.max(top, -.5 - .22 * (1 - u * u) + .45 * Math.pow(Math.abs(u), 6))] as [number, number, number]; });
+}
 /** Which strokes are filled, and which eyes get a moving pupil from us: a closed eye without a pupil of its own */
-export function filled(s: Stroke): boolean { return s.kind === "mouth" || (s.kind === "head" && (s.loop || s.half[0] > .7)) || (s.loop && (s.kind === "eyeL" || s.kind === "eyeR") && s.half[0] > .1); }
+export function filled(s: Stroke): boolean { return s.kind === "mouth" || s.kind === "hair" || (s.kind === "head" && (s.loop || s.half[0] > .45)) || (s.loop && (s.kind === "eyeL" || s.kind === "eyeR") && s.half[0] > .1); }
 export function pupil(all: Stroke[], side: "eyeL" | "eyeR"): Stroke | null {
     const mine = all.filter((s) => s.kind === side), white = mine.find(filled);
     return white !== undefined && !mine.some((s) => s !== white && s.half[0] < white.half[0] * .7) ? white : null;
@@ -142,7 +151,7 @@ export function likeness(strokes: Stroke[], f: Face): number {
 
 // ---------- the paper ----------
 /** On the paper: width : height = 1 : 1.2, and PAPER.em of its width is one em. The middle of the eyes is PAPER.eyes of its height from its top. */
-export const PAPER = { tall: 1.2, em: .285, eyes: .47, small: 300, big: 470, x: [40, 1040], y: [240, 1400] };
+export const PAPER = { tall: 1.2, em: .285, eyes: .47, small: 300, big: 470, x: [40, 1040], y: [240, 1360] };
 /** From face to paper, in parts of the paper's width from its middle; what is drawn past the edge stays at the edge */
 export function onPaper(p: P): P { return [clamp(p[0] * PAPER.em, -.46, .46), clamp(p[1] * PAPER.em + (PAPER.eyes - .5) * PAPER.tall, -.56, .56)]; }
 export interface Place { x: number; y: number; w: number; side: -1 | 1; }

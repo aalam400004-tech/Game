@@ -1,7 +1,7 @@
 const assert = require("assert"), R = require(process.argv[2] || "/tmp/draw/Rules.js"), { draw } = require("./people.cjs"), f = R.USUAL, box = (l) => [Math.min(...l.map((p) => p[1])), Math.max(...l.map((p) => p[1]))];
 const kinds = (n, s, parts) => draw(R, n, s, parts).map((l) => R.finish(l, f, R.REST));
 // every line of a fair drawing is understood
-const want = ["eyeL", "eyeR", "mouth", "head", "nose", "browL", "browR", "free"];
+const want = ["eyeL", "eyeR", "mouth", "head", "nose", "browL", "browR", "hair"];
 let ok = 0, all = 0;
 for (let n = 1; n <= 300; n++) kinds(n, .7).forEach((s, i) => { all++; if (s.kind === want[i]) ok++; });
 console.log("understood", (100 * ok / all).toFixed(1) + "%"); assert(ok / all > .93);
@@ -22,7 +22,7 @@ for (const [n, s, p] of [["wild", 0, 6], ["poor", .3, 7], ["usual", .55, 7], ["g
 assert.strictEqual(R.likeness([], f), 0);
 // the paper never covers the face and stays in the safe part
 for (let em = 90; em <= 190; em += 10) for (let x = 340; x <= 740; x += 40) for (let y = 480; y <= 760; y += 40) for (const most of [R.PAPER.small, R.PAPER.big]) for (const pair of [false, true]) {
-  const p = R.paperAt(x, y, em, most, pair), h = p.w * 1.2; assert(p.x - p.w / 2 >= 39 && p.x + p.w / 2 <= 1041 && p.y - h / 2 >= 230 && p.y + h / 2 <= 1401, "edge " + [x, y, em]);
+  const p = R.paperAt(x, y, em, most, pair), h = p.w * 1.2; assert(p.x - p.w / 2 >= 39 && p.x + p.w / 2 <= 1041 && p.y - h / 2 >= 230 && p.y + h / 2 <= 1361, "edge " + [x, y, em]);
   const side = Math.abs(p.x - x) - p.w / 2 >= 1.29 * em, under = p.y - h / 2 >= y + 1.25 * em; assert(side || under, "covers " + [x, y, em, most, pair, p.w]);
 }
 // a round
