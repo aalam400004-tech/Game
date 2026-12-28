@@ -1,0 +1,50 @@
+// node tools/test.cjs <build dir>: the real PopThousand.ts on a fake Lens Studio.
+const assert = require("assert"), path = require("path"), build = path.resolve(process.argv[2]), S = path.join(build, "Assets/Scripts/");
+const Q = require(S + "Rules.js"), L = require(S + "Layout.js"), { boot } = require("./fake-lens.cjs");
+const near = (a, b, d, m) => assert(Math.abs(a - b) <= d, `${m}: ${a}, wanted ${b}`), HIM = { x: 540, y: 575, em: 121 };
+const kit = (opts) => {
+  const W = boot(build, opts), a = W.aspect, band = a < 9 / 16 ? (1080 / a - 1920) / 2 : 0, wide = Math.max(1080, 1920 * a), K = { W };
+  K.step = (s, dt = 1 / 30) => { for (let i = 0; i < Math.round(s / dt); i++) W.step(dt); }; K.all = (n) => W.visible().filter((v) => v.name.replace(/\d+$/, "") === n); K.find = (n) => W.visible().find((v) => v.name === n); K.on = (n) => !!K.find(n); K.pic = (v) => path.basename(v.file, ".png"); K.count = (n) => W.sounds.filter((s) => s === n).length;
+  K.box = (v) => ({ x: (v.l + v.r) / 2 * wide - (wide - 1080) / 2, y: (v.t + v.b) / 2 * (1920 + 2 * band) - band, l: v.l * wide - (wide - 1080) / 2, r: v.r * wide - (wide - 1080) / 2, t: v.t * (1920 + 2 * band) - band, b: v.b * (1920 + 2 * band) - band });
+  /** All digits on the screen as one text for each line */
+  K.digits = () => { const rows = {}; for (const v of K.all("Digit")) { const b = K.box(v), y = Math.round(b.y); (rows[y] = rows[y] || []).push([b.x, K.pic(v).slice(4)]); } return Object.values(rows).map((r) => r.sort((p, q) => p[0] - q[0]).map((q) => q[1]).join("")); };
+  K.tap = (x = 300, y = 500) => { W.touch("Start", x, y); W.touch("End", x, y); };
+  K.shot = () => { K.tap(); for (let i = 0; i < 300 && W.lens.round.phase !== "ready" && W.lens.round.phase !== "over"; i++) W.step(); };
+  /** plays to the end; near 1000 points in the first shot when `rich` */
+  K.play = (rich) => { while (W.lens.round.phase !== "over") { K.shot(); if (rich && W.lens.round.shots === 5) W.lens.round.score = Math.max(W.lens.round.score, 950); } };
+  K.pan = (x, y) => { const k = W.lens.fit; return [540 + (x - 540) * k, 1440 + (y - 1440) * k]; };
+  return K; };
+(async () => {
+  for (const aspect of [9 / 16, 9 / 19.5, 9 / 21, 3 / 4]) for (const board of ["ok", "none", "silent", "fails", "throws", "closed"]) {
+    const K = kit({ aspect, board, numbers: board === "ok" }), { W } = K, made = W.objects.length; W.meet({ ...HIM }); K.step(1); const g = W.lens.round;
+    assert.strictEqual(W.swipes, true); assert.strictEqual(touchSystem.touchBlocking, true); assert(K.on("Finger") && K.on("Chili") && K.on("Pan") && K.on("Awning") && !K.on("Again") && !K.on("Board")); assert.deepStrictEqual(K.digits().sort(), ["0", "10"]); near(W.lens.fit, 1, .001, "the pan is whole");
+    // all important things between 230 and 1440
+    const safe = () => { for (const n of ["BarBack", "Goal", "LeftChili", "Again", "Board"]) if (K.on(n)) { const b = K.box(K.find(n)); assert(b.t >= 228 && b.b <= 1455 && b.l >= 0 && b.r <= 1080, n + JSON.stringify(b)); } for (const v of K.all("Digit")) { const b = K.box(v); assert(b.t >= 225 && b.b <= 1440 && b.l >= 0 && b.r <= 1080, "digit " + JSON.stringify(b)); } }; safe();
+    // the corn that is drawn is the corn that is there, inside the pan
+    { const seen = K.all("Corn"); assert(seen.length >= 44 && seen.length <= 56); for (const v of seen) { const b = K.box(v), i = +v.name.slice(4); near(b.x, g.x(g.corn[i]), 6, "corn"); assert(b.l > 5 && b.r < 1075, "outside the pan " + JSON.stringify(b)); } }
+    // the first shot: everything pops, with a sound, flashes, popcorn on the head
+    K.tap(); assert.strictEqual(K.count("launch"), 1); W.step(); assert(K.on("Trail") && !K.on("Finger")); K.tap(); assert.strictEqual(K.count("launch"), 1, "one chili at a time"); let flash = 0, bang = 0, fly = 0, hot = 0; const n0 = W.sounds.length; for (let i = 0; i < 60 && g.phase !== "ready"; i++) { W.step(); flash = Math.max(flash, K.all("Flash").length); bang = Math.max(bang, K.all("Bang").length); fly = Math.max(fly, K.all("Fly").length); hot = Math.max(hot, K.all("Corn").filter((v) => K.pic(v) === "corn_hot").length); }
+    assert(flash > 5 && bang > 20 && fly > 2 && hot > 3, [flash, bang, fly, hot].join()); assert.strictEqual(K.count("gold"), 1); assert.strictEqual(K.count("big"), 1); assert(K.count("pop_1") >= 1 && K.count("pop_8") >= 1); assert(W.sounds.slice(n0).filter((s) => /^pop/.test(s)).length < 25); assert(g.score > 180); assert.strictEqual(W.lens.filled, Q.onHead(g.score)); K.step(1.2); assert.strictEqual(K.all("Head").length, W.lens.filled); assert(!K.on("Bang0") && !K.on("Fly0")); assert(K.digits().includes(String(g.score)) && K.digits().includes("x2") && K.digits().includes("9")); safe();
+    // the head moves and leans: the popcorn goes with it. Nobody: it goes, the game goes on, and it comes back
+    { const f = { x: 480, y: 600, em: 130, deg: 25 }; W.faces[0] = f; K.step(.8); for (const v of K.all("Head")) { const b = K.box(v), p = Q.HEAD[+v.name.slice(4)], a = 25 * Math.PI / 180, x = 480 + 130 * (p[0] * Math.cos(a) - p[1] * Math.sin(a)), y = 600 + 130 * (p[0] * Math.sin(a) + p[1] * Math.cos(a)); near(b.x, x, 9, "place"); near(b.y, y, 9, "place"); } const sizes = []; for (let i = 0; i < 60; i++) { f.mouth = i % 20 < 10 ? 1 : 0; W.step(); sizes.push(W.lens.face.em); } assert(Math.max(...sizes) / Math.min(...sizes) < 1.05, "breathes with the mouth"); f.mouth = 0;
+      W.lose(); K.step(.5); assert.strictEqual(K.all("Head").length, 0); K.shot(); assert(K.on("Pan")); W.meet({ ...HIM }); K.step(1); assert.strictEqual(K.all("Head").length, W.lens.filled); }
+    // to 1000 and to the end
+    K.play(true); assert(g.score >= 1000); assert.strictEqual(K.count("goal"), 1); assert.strictEqual(K.count("over"), 1); W.step(); assert(K.all("Head").length && K.all("Head").every((v) => K.pic(v).startsWith("gold_"))); K.tap(540, 1360); assert.strictEqual(W.lens.round, g, "a late tap does not leave the result"); K.step(1.5); assert(K.on("HeadCrown") && K.on("RecordCrown") && K.on("Again") && !K.on("LeftChili") && !K.on("BarBack")); assert.deepStrictEqual(K.digits(), [String(g.score), String(g.score)]); assert.strictEqual(W.store.pop1000_best, g.score); safe();
+    { const l = K.box(K.find("RecordCrown")).l, r = Math.max(...K.all("Digit").map(K.box).filter((b) => b.y > 1200).map((b) => b.r)); near((l + r) / 2, 540, 14, "the record in the middle"); }
+    // the list of friends: its button is there only while the component works
+    const there = board === "ok" || board === "closed"; assert.strictEqual(K.on("Board"), there); K.tap(720, 1360); W.step(); assert.strictEqual(W.opened, there ? 1 : 0); assert.strictEqual(K.on("Board"), board === "ok"); assert.deepStrictEqual(W.scores, there ? [g.score] : []); assert.strictEqual(W.lens.round, g); assert.strictEqual(W.prints.length, board === "ok" || board === "silent" ? 0 : 1, W.prints.join());
+    K.step(6); assert.strictEqual(K.all("Rain").length, 0); K.tap(540, 1360); W.step(); assert.notStrictEqual(W.lens.round, g); assert(K.all("Head").length === 0 && !K.on("Again") && K.on("Finger")); K.play(); K.step(1); assert(K.digits().includes(String(W.lens.round.score))); assert(W.store.pop1000_best >= g.score); assert.strictEqual(W.objects.length, made, "nothing is made while playing"); }
+  // the record is kept between games of the lens, and a lower score does not lower it
+  { const K = kit({ store: { pop1000_best: 4321 }, board: "none" }); K.play(); K.step(1.5); assert(K.digits().includes("4321")); assert.strictEqual(K.W.store.pop1000_best, 4321); }
+  // near and low faces, also the two people of Lens Studio's Preview: the pan stays under the lips, everything can still be seen and touched
+  for (const f of [{ x: 602, y: 637, em: 169 }, { x: 548, y: 715, em: 153 }, { x: 540, y: 760, em: 230 }]) { const K = kit({}), { W } = K; W.meet(f); K.step(2); const top = K.box(K.find("Awning")).t, lip = W.lens.face.lip; if (W.lens.fit > .75) assert(top > lip, `the pan covers the mouth ${top} ${lip}`); near(K.box(K.find("Pan")).b, 1440 + 2, 4, "stands on its line"); const fits = new Set(); for (let i = 0; i < 90; i++) { W.faces[0] = { ...f, y: f.y + 8 * Math.sin(i / 3) }; W.step(); fits.add(W.lens.fit.toFixed(2)); } assert(fits.size <= 2, "the pan swims"); K.play(); K.step(1.5); K.tap(...K.pan(720, 1360)); assert.strictEqual(W.opened, 1); K.tap(...K.pan(540, 1360)); assert.strictEqual(W.lens.round.shots, 10); }
+  // slow frames: the same game. Very slow: the flashes go, the popcorn stays
+  for (const dt of [1 / 60, 1 / 30, 1 / 20, 1 / 12]) { const K = kit({}), { W } = K; W.meet({ ...HIM }); K.step(3, dt); K.tap(); const t = W.lens.time; let flash = 0, bang = 0; while (W.lens.round.phase !== "ready") { W.step(dt); flash += K.all("Flash").length; bang += K.all("Bang").length; } assert(W.lens.round.score > 180); assert(W.lens.time - t < 2.2); assert(bang > 0); if (dt > 1 / 22) assert(flash <= 6, "flashes " + flash); }
+  // a miss: smoke and its sound
+  { const K = kit({}), { W } = K; K.shot(); for (const c of W.lens.round.corn) c.kind = 0; W.lens.round.phase = "ready"; K.tap(); for (let i = 0; i < 30 && !K.on("Puff"); i++) W.step(); assert(K.on("Puff")); assert.strictEqual(K.count("miss"), 1); }
+  // points that come without a face
+  { const K = kit({}), { W } = K; W.junk = [...Array(93)].map(() => ({ x: 0, y: 0 })); K.step(1); assert.strictEqual(W.lens.face, null); K.shot(); assert.deepStrictEqual(W.prints, []); }
+  // how many pictures and materials at once (the phone has to carry them)
+  { const K = kit({}), { W } = K; W.meet({ ...HIM }); let most = 0; while (W.lens.round.phase !== "over") { if (W.lens.round.phase === "ready") K.tap(); W.step(); most = Math.max(most, W.lens.shown); } const own = Object.values(W.lens.sprites).filter((s) => s.own).length; console.log("most pictures at once", most, "sprites", Object.keys(W.lens.sprites).length, "materials", own + Object.keys(W.lens.shared).length); assert(most < 230); }
+  console.log("all good");
+})().catch((e) => { console.error(e); process.exit(1); });
