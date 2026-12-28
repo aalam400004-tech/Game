@@ -6,10 +6,10 @@ const ROOT = path.join(__dirname, ".."), OUT = path.join(ROOT, "Assets", "Textur
 execFileSync("npx", ["--no-install", "tsc", "--strict", "--target", "es2019", "--module", "commonjs", "--outDir", JS, path.join(ROOT, "Assets", "Scripts", "Rules.ts")]);
 const Q = require(path.join(JS, "Rules.js")), sq = (r) => [-r, -r, 2 * r, 2 * r];
 // name: [x, y, w, h, svg, quality]. The box is relative to the point where the picture is placed.
-const A = { bar_back: [-364, -26, 728, 52, S.barBack(), .8], bar_fill: [0, -11, 696, 22, R(0, -11, 696, 22, 11, "url(#ice)"), .6], goal: [...sq(66), S.goal(), 1.2], crown: [-94, -80, 188, 130, S.crown(), 1], lean: [-90, -96, 180, 200, S.lean(), 1], arrow: [-100, -80, 200, 110, S.arrow(), 1], arrow_l: [-100, -80, 200, 110, G("scale(-1 1)", S.arrow()), 1],
+const A = { bar_back: [-364, -26, 728, 52, S.barBack(), .8], bar_fill: [0, -11, 696, 22, R(0, -11, 696, 22, 11, "url(#ice)"), .6], goal: [...sq(66), S.goal(), 1.2], crown: [-94, -80, 188, 130, S.crown(), 1], turn: [-100, -106, 200, 210, S.turn(), 1], turn_l: [-100, -106, 200, 210, G("scale(-1 1)", S.turn()), 1], arrow: [-100, -56, 200, 112, S.arrow(), 1], arrow_l: [-100, -56, 200, 112, G("scale(-1 1)", S.arrow()), 1],
   puff: [...sq(50), S.puff(), 1], flake: [...sq(44), S.flake(), .7], rays: [...sq(410), S.rays(), .45], rope: [-14, 0, 28, 200, S.rope(), 1], star_1: [...sq(54), S.spark(S.YEL), .9], star_2: [...sq(54), S.spark("#4FC3FF"), .9], star_3: [...sq(54), S.spark("#FF6F9A"), .9] };
 for (const d of "0123456789") A["num_" + d] = [-54, -78, 108, 156, S.digit(d), 1];
-const SCORE = [540, 1275, .95], BAR = [540, 1392], RECORD = [215, 1290, .42], HINT = [870, 1255], UNIT = { fly: .37, drop: .21, flag: .36, cloud: .6 }, CAP = { x: 0, y: -1.38, wide: 1.03, tall: .72 };
+const SCORE = [540, 1275, .95], BAR = [540, 1392], RECORD = [215, 1290, .42], HINT = [870, 1240], HINT_ARROW = [870, 1118], UNIT = { fly: .37, drop: .21, flag: .36, cloud: .6 }, CAP = { x: 0, y: -1.38, wide: 1.03, tall: .72 };
 (async () => {
   fs.mkdirSync(PRE, { recursive: true }); for (const f of fs.readdirSync(OUT)) if (f.endsWith(".png") && !ART[f.slice(0, -4)]) fs.unlinkSync(path.join(OUT, f));
   const b = await chromium.launch(), pages = await Promise.all([0, 1, 2, 3].map(() => b.newPage())), p = pages[0], defs = S.DEFS + S.MORE;
@@ -33,8 +33,8 @@ ${Object.entries(A).map(([n, [x, y, w, h]]) => `    ${n}: [${x}, ${y}, ${w}, ${h
 };
 /** Below the chin: the metres [x, y, scale], and the bar up to 1000: its middle, the left end of bar_fill (stretch it by metres / 1000) and the badge. The crown of the record stands on the bar at record / 1000; its number is RECORD. */
 export const SCORE = ${JSON.stringify(SCORE)}, BAR = ${JSON.stringify(BAR)}, BAR_LEFT = [192, ${BAR[1]}], BAR_WIDE = 696, GOAL_AT = [905, ${BAR[1]}], RECORD = ${JSON.stringify(RECORD)};
-/** "Lean your head", until the first lean */
-export const HINT = ${JSON.stringify(HINT)};
+/** "Turn your face": turn with arrow, then turn_l with arrow_l, until the first clear turn (CLEAR degrees) */
+export const HINT = ${JSON.stringify(HINT)}, HINT_ARROW = ${JSON.stringify(HINT_ARROW)}, CLEAR = 9;
 /** Digits stand this far apart, times their scale */
 export const DIGIT = 74;
 export const SAFE = { top: 230, bottom: 1440 };
@@ -43,14 +43,14 @@ export const SAFE = { top: 230, bottom: 1440 };
   const symbols = Object.keys(src).map((n) => { const [a, c, w, h] = A[n] || ART[n], k = ART[n] ? 100 : 1; return `<image id="i_${n}" href="${src[n]}" x="${a * k}" y="${c * k}" width="${w * k}" height="${h * k}" preserveAspectRatio="none"/>`; }).join("");
   const im = (n, x, y, kx = 1, t = 0, o = 1, ky = kx) => { const z = ART[n] ? .01 : 1; return !kx || !ky || o <= 0 ? "" : `<use href="#i_${n}" opacity="${o.toFixed(2)}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${t.toFixed(1)}) scale(${(kx * z).toFixed(5)} ${(ky * z).toFixed(5)})"/>`; };
   const num = (s, x, y, k) => [...String(s)].map((d, i, a) => im("num_" + d, x + (i - (a.length - 1) / 2) * 74 * k, y, k)).join("");
-  // ---- three scenes with a player who leans well: the first face, a bee on the seventh, and the last metres to 1000 ----
+  // ---- three scenes with a player who turns well: the first face, a bee on the seventh, and the last metres to 1000 ----
   const FPS = 30, dt = 1 / FPS, HOLE = 110, frames = [], cues = []; let clock = 0;
   const scene = (seed, { faces = 0, y = Q.START.y, best = 0, gag = false, doomed = false, until }) => {
     let r = seed; const rnd = () => (r = r * 48271 % 2147483647) / 2147483647, c = new Q.Climb(rnd, best); c.faces = faces; c.y = y; if (faces) c.wait = .3; let head = 0, t = 0, foot = 0, face = 1, open = 0, looked = 0, done = false, cut = [], sound = [], topAt = -9, hitBy = null;
     for (; t < 40 && !done; t += dt) {
       let want = -c.x * 9 - c.vx * 9; const w = Q.way(c.y); if (w.open && Math.abs(c.x) > w.half - .4) want = -Math.sign(c.x) * 15;
       if (!doomed) for (const q of c.dangers) if ((q.kind === "drop" ? q.y < c.y + .1 && c.y - q.y < 1 : Math.abs(q.x - c.x) < .95 && Math.abs(q.y - c.y) < .5) && Math.abs(q.x - c.x) < .52) { let away = Math.sign(c.x - q.x) || 1; if (Math.abs(c.x + away * .4) > w.half - .1) away = -away; want = away * 17; }
-      if (faces === 0 && t < 1.3) want = 9 * Math.sin(t * 4.8); // he tries it out
+      if (faces === 0 && t < 1.3) want = 14 * Math.sin(t * 4.8); // he tries it out
       head += Math.max(-75 * dt, Math.min(75 * dt, want - head)); const near = gag && c.phase === "climb" && Math.abs(c.y - 1) < .3 && Math.abs(c.x) < .3; open += ((near ? .4 : 0) - open) * .3;
       const ev = c.step(dt, head, open); for (const e of ev) { if (e === "step") sound.push([t, "step_" + (1 + foot++ % 3)]); else sound.push([t, e]); if (e === "top" || e === "goal") topAt = t; }
       if (Math.abs(c.vx) > .12) looked = Math.sign(c.vx); if (looked) face = looked;
@@ -62,19 +62,19 @@ export const SAFE = { top: 230, bottom: 1440 };
   const three = find({ faces: 9, y: -.55, best: 660, until: (c) => c.phase === "swap" }, (q) => q.sound.some((e) => e[1] === "goal"));
   for (const s of [one, two, three]) { const at = clock; for (const q of s.cut) frames.push({ ...q, time: at + q.t, since: q.t }); for (const [t, n] of s.sound) cues.push([at + t, n]); clock += s.cut.length * dt; }
   const starry = (cx, cy, t, n, far, k, seed = 0) => t < 0 || t > 1 ? "" : Array.from({ length: n }, (_, i) => { const a = i * 2 * Math.PI / n + seed, u = 1 - (1 - t) ** 2.4; return im("star_" + (1 + (i + seed * 7 | 0) % 3), cx + Math.cos(a) * far * u, cy + Math.sin(a) * far * u + 90 * t * t, k * (1 - t * .6), t * 200 + i * 30, Math.min(1, (1 - t) * 3)); }).join("");
-  const paint = (q) => { const { c, time: T, head, topAt } = q, f = { x: 540 + 9 * Math.sin(T * .7), y: 760, s: 1, lean: head }, em = S.EM(f), room = (f.y - 40) / em, on = (x, y) => { const v = Q.under(y, room), a = head * Math.PI / 180; return [f.x + (x * Math.cos(a) - v * Math.sin(a)) * em, f.y + (x * Math.sin(a) + v * Math.cos(a)) * em]; };
+  const paint = (q) => { const { c, time: T, topAt } = q, yaw = q.head, lean = 1.5 * Math.sin(T * .9), f = { x: 540 + 9 * Math.sin(T * .7), y: 760, s: 1, lean, turn: Q.BACK * 134 * Math.sin(yaw * Math.PI / 180) }, em = S.EM(f), room = (f.y - 40) / em, on = (x0, y) => { const v = Q.under(y, room), a = lean * Math.PI / 180, x = x0 + f.turn / em + Q.back(y, yaw); return [f.x + (x * Math.cos(a) - v * Math.sin(a)) * em, f.y + (x * Math.sin(a) + v * Math.cos(a)) * em]; };
     const mood = q.open > .1 || c.phase === "eaten" ? S.wide : ["spit", "hop", "top", "swap"].includes(c.phase) ? "smile" : c.phase === "fall" || (c.phase === "hang" && c.t < .8) ? S.wow : c.dangers.length ? S.up : S.calm, k = em * (Q.under(-2.2, room) - Q.under(-1.2, room)) / -1;
-    const capAt = on(CAP.x, CAP.y), show = Q.flight(c), [px, py] = on(show[0], show[1]), z = Q.size(c) * em, since = q.t - topAt, big = c.golden && since >= 0;
-    let a = S.room() + S.person(mood, f) + (big ? im("rays", ...on(0, -2.1), 1.25 * Q.pop(since), head + 9 * Math.sin(T * 2.2), .9) : "");
+    const capAt = on(CAP.x + Q.back(-9, yaw) - Q.back(CAP.y, yaw), CAP.y), show = Q.flight(c), [px, py] = on(show[0], show[1]), z = Q.size(c) * em, since = q.t - topAt, big = c.golden && since >= 0;
+    let a = S.room() + S.person(mood, f) + (big ? im("rays", ...on(0, -2.1), 1.25 * Q.pop(since), lean + 9 * Math.sin(T * 2.2), .9) : "");
     for (const [i, x, y] of [[0, -2.15, -.75], [1, 2.2, .05]]) { const w = on(x + .16 * Math.sin(T * .6 + i * 2), y); a += im("cloud", w[0], w[1], UNIT.cloud * em * (i ? .8 : 1), 0, .96); }
-    const FL = ["flag_1", "flag_2", "flag_3", "flag_4"], flag = (i) => { const [x, y, l] = Q.FLAGS[i], w = on(x, y), g = UNIT.flag * em * (i === c.faces - 1 && since >= 0 && ["top"].includes(c.phase) ? Q.pop(since - .1) : i === c.faces - 1 && c.phase === "hop" ? 0 : 1), r = (l + head + 3 * Math.sin(T * 4 + i)) * Math.PI / 180; return im(FL[i % 4], w[0] + .9 * g * Math.sin(r), w[1] - .9 * g * Math.cos(r), g, r * 180 / Math.PI); };
+    const FL = ["flag_1", "flag_2", "flag_3", "flag_4"], flag = (i) => { const [x, y, l] = Q.FLAGS[i], w = on(x, y), g = UNIT.flag * em * (i === c.faces - 1 && since >= 0 && ["top"].includes(c.phase) ? Q.pop(since - .1) : i === c.faces - 1 && c.phase === "hop" ? 0 : 1), r = (l + lean + 3 * Math.sin(T * 4 + i)) * Math.PI / 180; return im(FL[i % 4], w[0] + .9 * g * Math.sin(r), w[1] - .9 * g * Math.cos(r), g, r * 180 / Math.PI); };
     for (let i = Math.min(10, c.faces) - 1; i > 0; i--) a += flag(i); if (c.faces) a += flag(0);
-    a += im(c.golden ? "cap_gold" : "cap", capAt[0], capAt[1], CAP.wide * em, head, 1, CAP.tall * k * (1 + (since >= 0 && since < .4 ? .08 * Math.sin(since * 24) * (1 - since / .4) : 0)));
+    a += im(c.golden ? "cap_gold" : "cap", capAt[0], capAt[1], CAP.wide * em, lean, 1, CAP.tall * k * (1 + (since >= 0 && since < .4 ? .08 * Math.sin(since * 24) * (1 - since / .4) : 0)));
     for (let i = 0; i < 9; i++) { const y = ((T * (120 + i * 9) + i * 211) % 1100); a += im("flake", 60 + (i * 137) % 980 + 26 * Math.sin(T + i), 150 + y, .34 + .05 * (i % 4), T * 40 + i * 20, .8 * Math.min(1, (1100 - y) / 300)); }
-    for (const d of c.dangers) { const w = on(d.x, d.y); a += d.kind === "drop" ? im("drop", w[0], w[1], UNIT.drop * em * Q.pop(d.t), head) : im(d.vx > 0 ? "fly" : "fly_l", w[0], w[1] + 7 * Math.sin(T * 17), UNIT.fly * em, head + 5 * Math.sin(T * 13)); }
+    for (const d of c.dangers) { const w = on(d.x, d.y); a += d.kind === "drop" ? im("drop", w[0], w[1], UNIT.drop * em * Q.pop(d.t), lean) : im(d.vx > 0 ? "fly" : "fly_l", w[0], w[1] + 7 * Math.sin(T * 17), UNIT.fly * em, lean + 5 * Math.sin(T * 13)); }
     if (c.phase === "hang") { const h = on(Q.HANG.x, Q.HANG.chin), hx = px + 1.25 * z * Math.sin(show[2] * Math.PI / 180), hy = py - 1.25 * z, l = Math.hypot(hx - h[0], hy - h[1]); a += im("rope", h[0], h[1], 1, -Math.atan2(hx - h[0], hy - h[1]) * 180 / Math.PI, 1, l / 200); }
     const l = q.face < 0 ? "_l" : "", sliding = Math.abs(c.vx) > .75, pic = c.phase === "fall" ? "falling" : c.phase === "hang" ? "hanging" : ["hop", "top", "swap", "spit"].includes(c.phase) ? "cheer" : sliding ? "slide" + l : (q.foot % 2 ? "climb_1" : "climb_2") + l;
-    const jump = c.phase === "top" ? 14 * Math.abs(Math.sin(c.t * 9)) : c.phase === "climb" ? 2 * Math.sin(T * 14) : 0; a += im(pic, px, py - jump, z, head + show[2] + (c.phase === "spit" ? 360 * c.t / Q.TIME.spit : 0));
+    const jump = c.phase === "top" ? 14 * Math.abs(Math.sin(c.t * 9)) : c.phase === "climb" ? 2 * Math.sin(T * 14) : 0; a += im(pic, px, py - jump, z, lean + show[2] + (c.phase === "spit" ? 360 * c.t / Q.TIME.spit : 0));
     if (c.phase === "swap") a += im("puff", px, py, 1.6 * Q.pop(c.t), 0, 1 - c.t / Q.TIME.swap); if (c.phase === "spit") a += starry(...on(0, .9), c.t / .45, 7, 130, .5);
     if (c.phase === "eaten") a += im("puff", ...on(0, 1.02), .8 * Q.pop(c.t - .1), 0, 1 - c.t / .4);
     if (since >= 0) { const w = on(0, -2.3); a += starry(w[0], w[1], since / 1, big ? 18 : 12, big ? 460 : 330, big ? 1.1 : .9); if (big) for (const [s, x, y] of [[.7, 250, 420], [1.1, 830, 380], [1.6, 420, 330], [1.95, 800, 560], [2.4, 240, 600]]) a += starry(x, y, (since - s) / .9, 14, 230, .75, s); }
@@ -82,7 +82,7 @@ export const SAFE = { top: 230, bottom: 1440 };
     const m = c.height, bump = since >= 0 && since < .3 ? 1 + .3 * (1 - since / .3) : c.newBest && c.phase === "hang" ? 1 + .12 * Math.abs(Math.sin(c.t * 6)) : 1, best = c.best, bx = 192 + 696 * Math.min(1, best / 1000);
     a += im("bar_back", ...BAR) + im("bar_fill", 192, BAR[1], Math.max(.03, Math.min(1, m / 1000)), 0, 1, 1) + im("goal", 905, BAR[1], big ? 1 + .15 * Math.abs(Math.sin(since * 8)) : 1); if (best > 0 && best < 1000) a += im("crown", bx, BAR[1] - 26, .34); a += num(m, SCORE[0], SCORE[1], SCORE[2] * bump);
     if (best > 0) a += im("crown", RECORD[0] - 66, RECORD[1], .5) + num(best, RECORD[0] + 14 + 12 * String(best).length / 3, RECORD[1], RECORD[2]); if (c.newBest && c.phase === "hang") a += starry(SCORE[0], SCORE[1], c.t / .8, 10, 260, .6);
-    if (c.faces === 0 && q.since < 2.6) { const o = Math.min(1, (2.6 - q.since) * 4), s = Math.sin(q.since * 4.8); a += im("lean", HINT[0], HINT[1], .85, 20 * s, o) + im(s > 0 ? "arrow" : "arrow_l", HINT[0], HINT[1] - 74, .75, 0, o * Math.min(1, Math.abs(s) * 2)); }
+    if (c.faces === 0 && q.since < 2.6) { const o = Math.min(1, (2.6 - q.since) * 4), s = Math.sin(q.since * 4.8); a += im(s > 0 ? "turn" : "turn_l", HINT[0], HINT[1], .95, 0, o) + im(s > 0 ? "arrow" : "arrow_l", HINT_ARROW[0] + 12 * s, HINT_ARROW[1], .7, 0, o * Math.min(1, Math.abs(s) * 2)); }
     if (q.since < .16 && T > 1) a += R(0, 0, 1080, 1920, 0, "#fff", `opacity="${(.9 * (1 - q.since / .16)).toFixed(2)}"`); return a; };
   const at = (s, test) => frames.find((q) => s.cut.some((k) => k.c === q.c) && test(q)), pick = [at(one, (q) => q.t > 1), at(one, (q) => q.c.phase === "climb" && q.c.y < .85 && q.c.dangers.some((d) => d.y < q.c.y && q.c.y - d.y < .5)) || at(one, (q) => q.c.dangers.length), at(one, (q) => q.c.phase === "spit" && q.c.t > .2), at(one, (q) => q.c.phase === "climb" && q.c.y < .05), at(one, (q) => q.c.phase === "top" && q.c.t > .3), at(two, (q) => q.c.phase === "climb" && q.c.dangers.some((d) => d.kind === "fly" && Math.abs(d.x - q.c.x) < .75)), at(two, (q) => q.c.phase === "hang" && q.c.t > .35), at(three, (q) => q.c.phase === "top" && q.c.t > 1.35)];
   if (process.argv[2] === "stills") { await sheet(); await b.close(); return; }

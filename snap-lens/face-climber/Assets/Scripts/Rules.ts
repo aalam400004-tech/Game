@@ -1,4 +1,4 @@
-// Rules.ts — a little climber goes up the player's face and the lean of the head moves him. No Lens Studio API here, so it can be tested outside it.
+// Rules.ts — a little climber goes up the player's face and turning the face to the side moves him. No Lens Studio API here, so it can be tested outside it.
 // Places are on the face: from the middle of the eyes, x right and y down, counted in eyes-to-mouth distances, turned with the head. Times are in seconds, heights in metres.
 
 /** One face is 100 m: from the chin to the snow cap. 1000 m is the big goal. */
@@ -8,7 +8,7 @@ export const START = { x: 0, y: 1.5 }, TOP = -1.2;
 export const PEAK = { x: -.3, y: -2.88 };
 /** Seconds for the first face; every next one is this much quicker, down to the limit */
 export const PACE = { first: 13, step: .87, least: 6 };
-/** The lean: degrees that do nothing, pull, how fast he comes to rest, and the fastest slide */
+/** The turn of the face (it was the lean of the head before the try on the phone, the name stayed): degrees that do nothing, pull, how fast he comes to rest, and the fastest slide */
 export const LEAN = { dead: 3, pull: 18, drag: 4.5, max: 1.4 };
 /** How near a drop or a fly has to come to throw him off, from middle to middle */
 export const TOUCH = { drop: .23, fly: .25 };
@@ -60,7 +60,7 @@ export class Climb {
 
     get height(): number { return Math.floor(this.faces * FACE_M + (this.phase === "hop" || this.phase === "top" || this.phase === "swap" ? 0 : metres(this.phase === "fall" || this.phase === "hang" ? this.from.y : this.y)) + 1e-6); }
 
-    /** lean: degrees, clockwise on the screen. open: lip to lip, in eyes-to-mouth distances. Keep dt at 1/30 or less. */
+    /** lean: how far the face is turned, in degrees, positive to the right on the screen. open: lip to lip, in eyes-to-mouth distances. Keep dt at 1/30 or less. */
     step(dt: number, lean: number, open = 0): Event[] {
         const out: Event[] = [], p = this.phase; this.t += dt;
         for (const d of this.dangers) { d.t += dt; if (d.kind === "drop") d.vy = Math.min(d.vy + .7 * dt, .85); d.x += d.vx * dt; d.y += d.vy * dt; }
@@ -110,6 +110,9 @@ export function flight(c: Climb): number[] {
     if (c.phase === "top" || c.phase === "swap") return [PEAK.x, PEAK.y, 0];
     return [c.x, c.y, clamp(c.vx * 14, -22, 22)];
 }
+/** The snow stands on the head, not on the face: when the face turns, the eyes go to the side and the top of the head stays. Add this to x of the cap, the flags, the rays and of him while he hops and stands on the peak (y above the forehead). */
+export const BACK = 1.1;
+export function back(y: number, yaw: number): number { return -BACK * Math.sin(yaw * Math.PI / 180) * smooth((TOP - y) / .5); }
 /** Size of something that pops in, t seconds after it came: a little too big, then right */
 export function pop(t: number): number { if (t <= 0) return 0; const u = Math.min(1, t / .2) - 1; return 1 + 2.7 * u * u * u + 1.7 * u * u; }
 /** The foot of each flag on the snow, in the order they come: [x, y, lean in degrees] from the middle of the eyes. The first stands on the peak. */

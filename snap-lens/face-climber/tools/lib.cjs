@@ -18,7 +18,7 @@ const DEFS = "<defs>" +
   `<filter id="blur"><feGaussianBlur stdDeviation="14"/></filter><filter id="drop" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="16" stdDeviation="14" flood-color="#000" flood-opacity=".45"/></filter></defs>`;
 
 // ---------- the player (stands in for the camera face) ----------
-function hero(x, y, mood, s = 1) {
+function hero(x, y, mood, s = 1, turn = 0) { // turn: how far the features have moved to the side, in pixels at s = 1
   const ink = "#2A1712";
   let f = P("M-62 140h124v90q-62 46 -124 0Z", "url(#skin)") + E(0, 190, 62, 20, "#8A4F33", 'opacity=".35"');
   f += E(-170, 6, 30, 48, "url(#skin)") + E(170, 6, 30, 48, "url(#skin)") + L("M-176 -10q-12 18 6 36M176 -10q12 18 -6 36", "#A8674A", 6);
@@ -26,7 +26,7 @@ function hero(x, y, mood, s = 1) {
   f += P("M-148 52C-120 170 -50 192 0 192C50 192 120 170 148 52C130 116 80 112 46 96Q0 84 -46 96C-80 112 -130 116 -148 52Z", "#3B2318", 'opacity=".42"');
   f += P("M-176 -30C-200 -190 -90 -246 20 -236C130 -240 200 -160 176 -28C160 -92 140 -120 112 -136C40 -108 -70 -118 -118 -150C-150 -120 -166 -90 -176 -30Z", "url(#hair)") + L("M-110 -190Q-10 -232 100 -196M-60 -160Q30 -150 90 -172", "#6A4A3A", 9, 'opacity=".7"');
   const v = mood.up, up = mood === "dance" ? -26 : 0, brow = (sx) => v !== undefined ? L(`M${sx * 114} ${-50 - 14 * v}Q${sx * 78} ${-54 - 52 * v} ${sx * 34} ${-46 - 22 * v}`, ink, 20) : mood === "smile" ? L(`M${sx * 112} -44q${-sx * 36} -26 ${-sx * 76} -4`, ink, 19) : mood === "dance" ? L(`M${sx * 116} ${-52 + up}q${-sx * 40} -34 ${-sx * 82} -8`, ink, 20) : L(`M${sx * 114} -50L${sx * 34} -46`, ink, 20);
-  f += brow(-1) + brow(1);
+  const skull = f; f = brow(-1) + brow(1);
   for (const sx of [-1, 1]) {
     const ex = sx * 70;
     if (mood === "smile") f += L(`M${ex - 30} 6q30 -34 60 0`, ink, 12);
@@ -44,6 +44,7 @@ function hero(x, y, mood, s = 1) {
   else if (mood.open) f += E(0, 134, 34 + 8 * mood.open, 40 * mood.open, "#5A1B20", 'stroke="#8A3F38" stroke-width="9"') + E(0, 134 + 22 * mood.open, 22, 12 * mood.open, "#E8707A");
   else if (mood.grin) f += L("M-52 116Q0 158 52 116", "#8A3F38", 13);
   else f += L("M-42 126Q0 120 42 126", "#8A3F38", 13) + L("M-24 146q24 8 48 0", "#B9774F", 6);
+  f = skull + G(`translate(${turn} 0)`, f);
   return G(`translate(${x} ${y}) scale(${s})`, f, 'filter="url(#drop)"');
 }
 function torso(x) {

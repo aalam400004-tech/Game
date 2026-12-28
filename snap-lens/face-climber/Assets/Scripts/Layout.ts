@@ -33,9 +33,10 @@ export const BOX: { [name: string]: number[] } = {
     bar_fill: [0, -11, 696, 22],
     goal: [-66, -66, 132, 132],
     crown: [-94, -80, 188, 130],
-    lean: [-90, -96, 180, 200],
-    arrow: [-100, -80, 200, 110],
-    arrow_l: [-100, -80, 200, 110],
+    turn: [-100, -106, 200, 210],
+    turn_l: [-100, -106, 200, 210],
+    arrow: [-100, -56, 200, 112],
+    arrow_l: [-100, -56, 200, 112],
     puff: [-50, -50, 100, 100],
     flake: [-44, -44, 88, 88],
     rays: [-410, -410, 820, 820],
@@ -56,8 +57,8 @@ export const BOX: { [name: string]: number[] } = {
 };
 /** Below the chin: the metres [x, y, scale], and the bar up to 1000: its middle, the left end of bar_fill (stretch it by metres / 1000) and the badge. The crown of the record stands on the bar at record / 1000; its number is RECORD. */
 export const SCORE = [540,1275,0.95], BAR = [540,1392], BAR_LEFT = [192, 1392], BAR_WIDE = 696, GOAL_AT = [905, 1392], RECORD = [215,1290,0.42];
-/** "Lean your head", until the first lean */
-export const HINT = [870,1255];
+/** "Turn your face": turn with arrow, then turn_l with arrow_l, until the first clear turn (CLEAR degrees) */
+export const HINT = [870,1240], HINT_ARROW = [870,1118], CLEAR = 9;
 /** Digits stand this far apart, times their scale */
 export const DIGIT = 74;
 export const SAFE = { top: 230, bottom: 1440 };
