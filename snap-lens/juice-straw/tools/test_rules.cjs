@@ -4,11 +4,11 @@ let last = 0; for (let n = 0; n < 60; n++) { const s = R.speed(n); assert(s >= l
 for (let w = 0; w < 5000; w += 1) { assert(Math.abs(R.sweep(w)) <= R.SWEEP); assert(Math.abs(R.sweep(w + 1) - R.sweep(w)) <= 1.001); }
 assert(R.isHit(R.HIT) && R.isHit(-R.HIT) && !R.isHit(R.HIT + 1));
 let tested = 0, tight = 0;
-for (let chin = 300; chin <= 1700; chin += 5) { const p = R.playPlace(chin); assert(p.y + R.BOX_DOWN * p.scale <= 1430.01); if (chin <= 1240) assert(p.y - R.BOX_UP * p.scale >= chin, "play " + chin); }
+for (let chin = 300; chin <= 1700; chin += 5) { const p = R.playPlace(chin); assert(p.y + R.BOX_DOWN * p.scale <= 1430.01); assert(p.scale >= R.SMALLEST); assert(p.y - R.BOX_UP * p.scale >= Math.min(chin, 1100), "play " + chin); }
 const free = R.playPlace(null); assert(free.scale > .99 && Math.abs(free.y - R.HOLE.y) < 4, JSON.stringify(free));
 for (let face = 120; face <= 1000; face += 20) for (let chin = 300; chin <= 1240; chin += 10) for (let x = 100; x <= 980; x += 110) {
   const mouth = chin - face * .22, d = R.drinkPlace(x, mouth, chin); tested++;
-  assert(Object.values(d).every(Number.isFinite)); assert(d.y - R.BOX_UP * d.scale >= chin, "box over chin " + [face, chin, JSON.stringify(d)]); assert(d.y + R.BOX_DOWN * d.scale <= 1430.01);
+  assert(Object.values(d).every(Number.isFinite)); assert(d.y - R.BOX_UP * d.scale >= Math.min(chin, 1100), "box over chin " + [face, chin, JSON.stringify(d)]); assert(d.scale >= R.SMALLEST || mouth > 1090, "small " + [mouth, d.scale]); assert(d.y + R.BOX_DOWN * d.scale <= 1430.01);
   const end = d.y - (R.STRAW.body * d.stretch + R.STRAW.top) * d.scale; assert(Math.abs(end - mouth) < 1, "straw misses mouth " + end + " " + mouth); assert(Math.abs(d.x + R.STRAW.side * d.scale - x) < 1e-6);
   if (d.stretch > 2.5) tight++; }
 for (let t = 0; t <= R.TIME.drink; t += .01) { const q = R.squeeze(t); assert(q.frame >= 0 && q.frame <= 4 && q.wide > .9 && q.wide <= 1.001); }

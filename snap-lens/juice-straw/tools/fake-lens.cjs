@@ -71,8 +71,10 @@ exports.boot = function boot(buildDir, { aspect = 9 / 16, landmarks = true } = {
   Object.assign(lens, { ui, head });
   lens.onAwake();
   W.lens = lens;
-  W.step = (dt = 1 / 30) => { globalThis.getTime = () => W.now; W.now += dt; if (landmarks) for (const cb of listeners) cb(W.f ? marks() : W.junk || []); W.events.UpdateEvent(); };
+  W.step = (dt = 1 / 30) => { globalThis.getTime = () => W.now; W.now += dt; if (landmarks) { if (W.frozen === undefined) W.last = W.f ? marks().map((p, i) => (i === 3 ? { x: p.x + 1e-6 * Math.sin(W.now * 99), y: p.y } : p)) : W.junk || []; for (const cb of listeners) cb(W.last); } W.events.UpdateEvent(); };
   W.meet = (f) => { W.f = f; W.fire("FaceFoundEvent"); };
+  /** Turns the camera around. How Snapchat leaves the old face: "frozen" the last points go on, "silent" none, "lost" it says so */
+  W.turn = (how, front) => { if (how === "lost") W.lose(); else if (how === "frozen") W.frozen = true; W.f = null; W.fire(front ? "CameraFrontEvent" : "CameraBackEvent"); };
   W.lose = () => { W.f = null; W.fire("FaceLostEvent"); };
   W.down = (x, y, id = 0) => W.fire("TouchStartEvent", { getTouchId: () => id, getTouchPosition: () => toScreen(x, y) });
   W.move = (x, y, id = 0) => W.fire("TouchMoveEvent", { getTouchId: () => id, getTouchPosition: () => toScreen(x, y) });

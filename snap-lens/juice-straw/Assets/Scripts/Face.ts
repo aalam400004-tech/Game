@@ -17,7 +17,8 @@ export function fromPoints(p: number[][]): Face | null {
   const a = middle(POINTS.eyeA.map((i) => p[i])), b = middle(POINTS.eyeB.map((i) => p[i])), [l, r] = a[0] < b[0] ? [a, b] : [b, a];
   const eyes = middle([a, b]), mouth = middle(POINTS.mouth.map((i) => p[i])), chin = p[POINTS.chin], unit = Math.hypot(mouth[0] - eyes[0], mouth[1] - eyes[1]);
   const lean = (Math.atan2(r[1] - l[1], r[0] - l[0]) * 180) / Math.PI;
-  return isFinite(unit + lean + chin[0] + chin[1]) && unit > 15 ? { eyes, mouth, chin, unit, lean } : null;
+  const there = eyes[0] > -100 && eyes[0] < 1180 && eyes[1] > -200 && eyes[1] < 1900; // half a face at the edge is one, a face outside the picture is not
+  return isFinite(unit + lean + chin[0] + chin[1]) && unit > 15 && there ? { eyes, mouth, chin, unit, lean } : null;
 }
 
 /** left, right: the two ears on the screen at the height of the Head Binding. */

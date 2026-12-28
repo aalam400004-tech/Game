@@ -2,10 +2,13 @@
 // Units: stage pixels, y down; seconds.
 import { Face, towards } from "./Face";
 import { FLAVOURS, STRAW_IN } from "./Layout";
-import { between, BOX_UP, Drink, drinkPlace, HOVER, isHit, Place, playPlace, speed, sweep, TIME } from "./Rules";
+import { between, BOX_DOWN, Drink, drinkPlace, HOVER, isHit, Place, playPlace, speed, sweep, TIME } from "./Rules";
 
 export type Phase = "next" | "play" | "drop" | "cheer" | "lift" | "drink" | "leave" | "bend" | "splash" | "clean";
 export type SoundName = "drop" | "hit" | "miss" | "drink" | "crush" | "new_box";
+
+const STEADY = 0.4; // the face must ask for another place this long: a face seen for a moment, or a tremble, changes nothing
+const REAL = 24; // and by this many pixels
 
 const smooth = (u: number) => { const t = Math.max(0, Math.min(1, u)); return t * t * (3 - 2 * t); };
 
@@ -25,6 +28,7 @@ export class Round {
   private way = 0;
   private base: Place; // the place for playing
   private wanted: Place;
+  private off = 0; // seconds that another place has been better than the wanted one
   private follow: Face = null; // the face while drinking
   private rise = 0; // seconds since the box began to go up to it
   private queue: SoundName[] = [];
@@ -100,6 +104,13 @@ export class Round {
     if (sound) this.queue.push(sound);
   }
 
+  /** The camera changed: the face is not there any more, and the box is as big as at the start. */
+  forget() {
+    this.follow = null;
+    this.off = 0;
+    this.wanted = playPlace(null);
+  }
+
   private settle(face: Face | null) {
     this.box = this.base = this.wanted = playPlace(face ? face.chin[1] : null);
     this.stretch = 1;
@@ -117,9 +128,10 @@ export class Round {
       this.stretch = 1 + (to.stretch - 1) * smooth(u);
       return;
     }
-    // It stands still while playing, but never over the chin. Each try starts at the best place.
-    if (p === "clean") this.wanted = playPlace(face ? face.chin[1] : null);
-    if (face && p !== "drop" && p !== "bend" && face.chin[1] > this.wanted.y - BOX_UP * this.wanted.scale) this.wanted = playPlace(face.chin[1]);
+    // It stands still while playing. When the face comes nearer it goes down and gets a bit smaller, and when the face goes away it comes back to its full size.
+    const best = playPlace(face ? face.chin[1] : null);
+    this.off = Math.abs(best.y - this.wanted.y) > REAL * 0.5 || Math.abs(best.scale - this.wanted.scale) * BOX_DOWN > REAL ? this.off + dt : 0;
+    if (p !== "drop" && p !== "bend" && this.off >= STEADY) { this.wanted = best; this.off = 0; }
     const k = 1 - Math.exp(-dt * 10), a = this.box, b = this.wanted;
     this.box = this.base = { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, scale: a.scale + (b.scale - a.scale) * k };
   }

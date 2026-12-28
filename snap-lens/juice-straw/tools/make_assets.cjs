@@ -1,4 +1,4 @@
-// Cuts the pictures, writes ../Assets/Scripts/Layout.ts, then rebuilds the screens FROM those files with the real Rules.ts. Run: node make_assets.cjs
+// Cuts the pictures, writes ../Assets/Scripts/Layout.ts, then film.cjs rebuilds the screens and the film FROM those files. Run: node make_assets.cjs
 const fs = require("fs"), path = require("path"), os = require("os"), { execFileSync } = require("child_process"), { chromium } = require("playwright");
 const { L, C, E, R, G, DEFS, hero } = require("./lib.cjs"), S = require("./screens.cjs"), { INK, FLAVOURS } = S;
 const ROOT = path.join(__dirname, ".."), OUT = path.join(ROOT, "Assets", "Textures"), PRE = path.join(ROOT, "preview"), JS = fs.mkdtempSync(path.join(os.tmpdir(), "rules"));
@@ -19,12 +19,15 @@ for (const n of NAMES) {
   SQUEEZE.forEach((q, i) => { A[`box_${n}_${i}`] = [-200, -70, 400, 440, S.box(n, 0, 0, { q }), .85]; });
   A[`fill_top_${n}`] = [...TOP, fill(FLAVOURS[n].juice), 1.3]; A[`fill_body_${n}`] = [...BODY, fill(FLAVOURS[n].juice), 1.3];
   A[`jet_${n}`] = [-140, -360, 290, 370, S.jet(n, 0, 0), .9]; A[`drop_${n}`] = [-40, -56, 80, 108, S.drop(n, 0, 0, 1), 1];
+  A[`flat_${n}`] = [-170, -130, 340, 160, S.flat(n), .8];
   SHAPES.forEach((a, i) => { const r = a[0]; A[`splat_${n}_${i + 1}`] = [-r * 1.7, -r * 1.7, r * 3.4, r * 3.8, S.splat(n, 0, 0, ...a), i < 4 ? 1.4 : 1].map((v) => typeof v === "number" ? +v.toFixed(1) : v); });
 }
+for (const d in S.DIG) A[`num_${d}`] = [-54, -76, 108, 152, S.digit(d), 1.1];
+A.crown = [-94, -80, 188, 130, S.crown(), 1];
 const EM = 116; // eyes to mouth, in the sample face
 const SPLATS = S.FACE_SPLATS.map((a) => [+(a[0] / EM).toFixed(2), +(a[1] / EM).toFixed(2)]);
 (async () => {
-  for (const d of [OUT, PRE]) { fs.mkdirSync(d, { recursive: true }); for (const f of fs.readdirSync(d)) if (/\.png$/.test(f)) fs.unlinkSync(path.join(d, f)); }
+  fs.mkdirSync(OUT, { recursive: true }); for (const f of fs.readdirSync(OUT)) if (/\.png$/.test(f)) fs.unlinkSync(path.join(OUT, f));
   const b = await chromium.launch(), pages = await Promise.all([0, 1, 2, 3].map(() => b.newPage())), p = pages[0];
   const draw = async (w, h, box, body, file, clear = true, page = p) => { await page.setViewportSize({ width: w, height: h }); await page.setContent(`<style>body{margin:0}svg{display:block}</style><svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${box}">${DEFS}${S.MORE}${body}</svg>`); return page.screenshot({ path: file, omitBackground: clear }); };
   const jobs = Object.entries(A); await Promise.all(pages.map(async (pg) => { for (let j; (j = jobs.shift());) { const [n, [x, y, w, h, s, k]] = j; await draw(Math.round(w * k), Math.round(h * k), `${x} ${y} ${w} ${h}`, s, path.join(OUT, n + ".png"), true, pg); } }));
@@ -34,8 +37,8 @@ const SPLATS = S.FACE_SPLATS.map((a) => [+(a[0] / EM).toFixed(2), +(a[1] / EM).t
 export const BOX: { [name: string]: number[] } = {
 ${Object.entries(A).map(([n, [x, y, w, h]]) => `    ${n}: [${x}, ${y}, ${w}, ${h}],`).join("\n")}
 };
-/** Pictures are named with these, in this order, then round again */
-export const FLAVOURS = [${NAMES.map((n) => `"${n}"`).join(", ")}];
+/** Pictures are named with these, in this order, then round again. The golden box comes in between: Tower.ts */
+export const FLAVOURS = [${NAMES.filter((n) => n !== "gold").map((n) => `"${n}"`).join(", ")}];
 /** The straw is placed this much above the hole when it is in */
 export const STRAW_IN = 8;
 /** Splashes on the face, for splat_*_1 to 4: [x, y] from the middle of the two eyes, counted in eyes-to-mouth distances. Picture scale = that distance / FACE_UNIT. */
@@ -44,31 +47,15 @@ export const FACE_UNIT = ${EM};
 /** Splashes on the screen, for splat_*_5 and 6. Skip one when it would touch the face. */
 export const SCREEN_SPLATS = [[205, 640], [880, 800]];
 export const MARK = [250, 1200], HAND = [850, 1190];
+/** A flat_* box is this wide on the head, in eyes-to-mouth distances. Its point is the middle of its bottom edge. */
+export const FLAT = { wide: 1.6, picture: 292 };
+/** The points and the record under them: [x, y, size]. num_0..9 are DIGIT apart and centred there; num_p is the plus. The crown stands left of the record. */
+export const SCORE = [235, 330, 1], RECORD = [250, 456, .5], DIGIT = 74;
 /** The safe area: nothing to tap or read outside it. The whole screen takes the tap. */
 export const SAFE = { top: 230, bottom: 1440 };
 `);
-  // ---- rebuild the screens from the files ----
-  const src = {}; for (const n in A) src[n] = "data:image/png;base64," + fs.readFileSync(path.join(OUT, n + ".png")).toString("base64");
-  const im = (n, x = 0, y = 0, { k = 1, kx = 1, ky = 1, t = 0, o = 1 } = {}) => { const [a, c, w, h] = A[n]; return `<image href="${src[n]}" x="${a}" y="${c}" width="${w}" height="${h}" opacity="${o}" preserveAspectRatio="none" transform="translate(${x} ${y}) rotate(${t}) scale(${k * kx} ${k * ky})"/>`; };
-  const straw = (x, y, { k = 1, stretch = 1, juice = "" } = {}) => G(`translate(${x} ${y}) scale(${k})`, ["straw", ...(juice ? ["fill"] : [])].map((s) => { const e = s === "fill" ? "_" + juice : ""; return im(s + "_body" + e, 0, 0, { ky: stretch }) + im(s + "_top" + e, 0, 166 - 166 * stretch); }).join(""));
-  const box = (n, pl, frame = 0, open = 0, o = {}) => im(`box_${n}_${frame}`, pl.x, pl.y, { k: pl.scale, ...o }) + (open ? im("hole_open", pl.x, pl.y, { k: pl.scale }) : "");
-  const splats = (n, fx, fy, em) => SPLATS.map(([x, y], i) => im(`splat_${n}_${i + 1}`, fx + x * em, fy + y * em, { k: em / EM })).join("");
-  const play = Q.playPlace(782), HY = play.y, hover = HY - Q.HOVER * play.scale, far = [205, 640, 880, 800];
-  const drinking = (n, fx, fy, em, t) => { const d = Q.drinkPlace(fx, fy + em, fy + em * 1.57), q = Q.squeeze(t); return box(n, d, q.frame, 1, { kx: q.wide }) + straw(d.x, d.y, { k: d.scale, stretch: d.stretch, juice: n }) + im("shake", d.x + 205 * d.scale, d.y + 130 * d.scale, { k: d.scale }) + im("shake", d.x - 205 * d.scale, d.y + 130 * d.scale, { k: d.scale, kx: -1 }); };
-  const bg = S.room(), all = [
-    bg + S.person() + box("orange", play) + straw(play.x - 175, hover) + im("whoosh", play.x - 175, hover) + im("hand", 850, 1190),
-    bg + S.person("dance") + box("orange", play, 1, 0, { t: -3 }) + im("jet_orange", play.x, HY) + im("straw_bent", play.x + 125, HY - 6, { t: 10 }) + [[380, 830, 1, -30], [440, 760, .8, -14], [700, 800, 1.1, 24], [760, 690, .7, 34]].map(([x, y, k, t]) => im("drop_orange", x, y, { k, t })).join(""),
-    bg + S.person("dance") + splats("orange", 540, 600, EM) + im("splat_orange_5", far[0], far[1]) + im("splat_orange_6", far[2], far[3]) + box("orange", play, 1) + im("straw_bent", play.x + 130, HY - 6, { t: 16 }) + im("mark_no", 250, 1200) + im("hand", 850, 1190),
-    bg + S.person("smile") + box("orange", play, 0, 1) + straw(play.x, HY - 8) + [[430, 1010, .75], [690, 990, .9], [400, 1130, .5], [750, 1110, .6]].map(([x, y, k]) => im("spark", x, y, { k })).join("") + im("mark_ok", 250, 1200),
-    bg + S.person("smile") + drinking("orange", 540, 600, EM, 1.45),
-    bg + S.person() + box("berry", play) + straw(play.x + 170, hover) + im("whoosh", play.x + 170, hover, { kx: -1 }),
-  ];
-  const sheet = async (list, f) => draw(1648, Math.ceil(list.length / 3) * 974 - 14, `0 0 3296 ${Math.ceil(list.length / 3) * 1948 - 28}`, R(0, 0, 3296, 4000, 0, "#15151d") + list.map((x, i) => `<svg x="${(i % 3) * 1108}" y="${Math.floor(i / 3) * 1948}" width="1080" height="1920" viewBox="0 0 1080 1920">${x}</svg>`).join(""), path.join(PRE, f), false);
-  await sheet(all, "all.png");
-  // near, far, low and off-centre faces: the box must stay under the chin and the splashes off the eyes and mouth
-  const face = (x, y, k, m) => hero(x, y, m, k), near = [540, 720, 1.95], small = [360, 480, .6], low = [700, 960, 1.05], em = (k) => EM * k / .92;
-  const pl = ([x, y, k]) => Q.playPlace(y + em(k) * 1.57), on = (f, n) => bg + face(...f, "smile") + drinking(n, f[0], f[1], em(f[2]), 1), wet = (f, n) => bg + face(...f, "dance") + splats(n, f[0], f[1], em(f[2])) + box(n, pl(f), 1);
-  await sheet([wet(near, "orange"), wet(small, "berry"), wet(low, "grape"), on(near, "orange"), on(small, "berry"), on(low, "grape")], "faces.png");
-  const I = Q.playPlace(null); await draw(320, 320, "0 0 720 720", R(0, 0, 720, 720, 0, "#23C4C9") + C(360, 360, 290, "#5BDDE0") + im("splat_orange_5", 150, 190, { k: 1.25 }) + im("splat_orange_6", 610, 520, { k: 1.15 }) + box("orange", { x: 372, y: 300, scale: 1.12 }, 2, 1) + straw(372, 292, { k: 1.12, stretch: .75 }), path.join(PRE, "icon.png"), false);
   await b.close();
+  execFileSync(process.env.PY || "python3", [path.join(__dirname, "make_flips.py")]);
+  execFileSync(process.env.PY || "python3", [path.join(__dirname, "shrink.py")], { stdio: "inherit" });
+  execFileSync("node", [path.join(__dirname, "film.cjs")], { stdio: "inherit" }); // the screens and the film, from the files
 })();

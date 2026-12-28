@@ -32,15 +32,22 @@ for (const aspect of [9 / 16, 9 / 19.5, 9 / 21, 3 / 4]) for (const landmarks of 
   W.fire("FaceLostEvent"); W.junk = Array(93).fill({ x: NaN, y: NaN }); step(0.2); assert.strictEqual(W.lens.face, null); W.junk = []; assert.deepStrictEqual(W.prints, []);
 }
 { // the three rules, for every size, place and lean of a face
-  const W = boot(build), g = () => W.lens.round; W.meet({ x: 540, y: 600, w: 333 }); W.step(); let n = 0, tight = 0;
+  const W = boot(build), g = () => W.lens.round; W.meet({ x: 540, y: 600, w: 333 }); W.step(); let n = 0, tight = 0, covered = 0;
   for (const w of [150, 250, 333, 450, 600, 750]) for (const x of [300, 540, 780]) for (const y of [400, 600, 800, 1000]) for (const deg of [0, -25, 25]) {
     const u = 0.348 * w; W.f = { x, y, w, deg }; W.lens.face = null; W.lens.round = new (require(S + "Round.js").Round)(); for (let i = 0; i < 60; i++) W.step(1 / 60); const f = W.lens.face; if (f.chin[1] > 1230) { tight++; continue; } n++;
-    assert(g().box.y - R.BOX_UP * g().box.scale > f.chin[1], "the box covers the chin while playing");
+    const lip = f.mouth[1] + 0.25 * f.unit, clear = (when) => { const b = g().box, top = b.y - R.BOX_UP * b.scale; assert(top > Math.min(f.chin[1], 1100), "over the chin " + when); assert(top > lip || f.mouth[1] > 1090, `over the mouth ${when} ${top} ${lip}`); assert(b.scale >= R.SMALLEST - 0.001 || f.mouth[1] > 1090, `small ${when} ${b.scale}`); if (f.chin[1] > 1105) covered++; }; clear("playing");
     while (Math.abs(R.sweep(g().way)) < 90) W.step(1 / 60); W.down(1, 1); for (let i = 0; i < 80; i++) W.step(1 / 60);
     const safe = [F.onFace(f, -0.45, 0), F.onFace(f, 0.45, 0), F.onFace(f, -0.44, 1), F.onFace(f, 0.44, 1)];
     for (const v of W.visible().filter((q) => /^Splat/.test(q.name))) { const cx = ((v.l + v.r) / 2) * 1080, cy = ((v.t + v.b) / 2) * 1920, r = ((v.r - v.l) * 1080) / 2 / 1.7; safe.forEach(([a, b], i) => assert(Math.hypot(a - cx, b - cy) > r * (i < 2 ? 1.32 + 0.2 * u / r : 1.2), `${v.name} covers ${["an eye", "an eye", "the mouth", "the mouth"][i]} ${JSON.stringify(W.f)}`)); }
     for (let i = 0; i < 60; i++) W.step(1 / 60); W.down(1, 1); for (let i = 0; i < 30; i++) W.step(1 / 60); while (Math.abs(R.sweep(g().way)) > 15) W.step(1 / 60); W.down(1, 1); for (let i = 0; i < 100; i++) W.step(1 / 60);
-    assert.strictEqual(g().phase, "drink"); assert(g().box.y - R.BOX_UP * g().box.scale >= f.chin[1] + 20, "the box covers the chin while drinking");
+    assert.strictEqual(g().phase, "drink"); clear("drinking");
   }
-  assert(n > 100); console.log("all good,", n, "faces,", tight, "too low for a box under the chin"); let top = 0; for (let i = 0; i < 50; i++) top = Math.max(top, R.speed(i)); assert.strictEqual(top, R.SPEED.max);
+  // the size (seen on a phone: a tiny box with nobody there): it comes back by itself, in every waiting phase; a face for a moment changes nothing
+  const low = { x: 540, y: 1000, w: 450 }, sizes = () => g().box.scale, wait = (s) => { for (let i = 0; i < s * 60; i++) W.step(1 / 60); };
+  for (const phase of ["play", "splash"]) { W.lens.round = new (require(S + "Round.js").Round)(); W.meet(low); W.lens.face = null; wait(1.5); near(sizes(), R.SMALLEST, 0.01, "low face"); if (phase === "splash") { while (Math.abs(R.sweep(g().way)) < 90) W.step(1 / 60); W.down(1, 1); wait(1.5); } assert.strictEqual(g().phase, phase); W.lose(); wait(1.5); assert.strictEqual(g().phase, phase); near(sizes(), 1, 0.01, "full size again: " + phase); near(g().box.y, R.HOLE.y, 2, "place"); }
+  W.lens.round = new (require(S + "Round.js").Round)(); wait(0.5); for (let i = 0; i < 12; i++) { W.meet(low); wait(0.25); W.lose(); wait(0.3); near(sizes(), 1, 0.01, "a face for a moment"); }
+  // front, back, front ... in the middle of everything: with nobody there the box is always full size, and a face is found again
+  for (const how of ["frozen", "silent", "lost"]) for (const events of [true, false]) { const K = boot(build), go = (s) => { for (let i = 0; i < s * 60; i++) K.step(1 / 60); }, R1 = () => K.lens.round; if (!events) delete K.events.CameraBackEvent, delete K.events.CameraFrontEvent;
+    for (let turn = 0; turn < 14; turn++) { K.frozen = undefined; if (how === "lost" || !turn) K.meet(low); else K.f = low; go(1.2); assert(K.lens.face, "no face after turning back"); if (turn % 7 !== 0) { K.down(1, 1); go([0.05, 0.3, 0.7, 1, 1.5, 2.5][turn % 6]); } K.turn(how, false); go(1.2); assert.strictEqual(K.lens.face, null, how + " leaves a face behind"); for (let i = 0; i < 900 && !["play", "splash"].includes(R1().phase); i++) K.step(1 / 60); go(1); near(R1().box.scale, 1, 0.01, `the box stays small: ${how} ${turn} ${R1().phase}`); if (R1().phase === "splash") { K.down(1, 1); go(1); } K.fire("CameraFrontEvent"); } }
+  assert(n > 100); console.log(covered, "with the tip of the chin covered;", "all good,", n, "faces,", tight, "too low for a box under the chin"); let top = 0; for (let i = 0; i < 50; i++) top = Math.max(top, R.speed(i)); assert.strictEqual(top, R.SPEED.max);
 }

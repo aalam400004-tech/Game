@@ -18,6 +18,7 @@ const hit = (W, s) => go(tap(W, 0), s), miss = (W, s, at = 130) => go(tap(W, at)
 (async () => {
   const shots = [snap(make()), snap(miss(make(), 0.47), "dance"), snap(miss(make(), 1.5), "dance"), snap(hit(make(), 0.45), "smile"), snap(hit(make(), D - 0.15), "smile"), snap(hit(make(), D + 1.45), "smile"), snap(hit(make(), D + 1.7 + 0.15), "smile"), snap(hit(make(), D + 1.7 + 0.3 + 0.35 + 0.35))];
   const big = { x: 540, y: 720, w: 706 }, small = { x: 360, y: 480, w: 217 }, low = { x: 700, y: 960, w: 380, deg: 14 };
+  shots.push(snap(make(big)), snap(make({ x: 540, y: 900, w: 600 })));
   for (const f of [big, small, low]) shots.push(snap(miss(make(f), 1.5), "dance"), snap(hit(make(f), D + 1), "smile"));
   shots.push(snap(miss(make(null), 1.5)), snap(miss(make(ME, { aspect: 9 / 19.5 }), 1.5), "dance"), snap(hit(make(ME, { aspect: 9 / 19.5 }), D + 1), "smile"), snap(miss(make(ME, { aspect: 3 / 4 }), 1.5), "dance"));
   const tmp = path.join(os.tmpdir(), "juice-preview.html");

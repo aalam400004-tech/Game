@@ -21,6 +21,7 @@ export const BOX: { [name: string]: number[] } = {
     fill_body_orange: [-26, -166, 52, 190],
     jet_orange: [-140, -360, 290, 370],
     drop_orange: [-40, -56, 80, 108],
+    flat_orange: [-170, -130, 340, 160],
     splat_orange_1: [-81.6, -81.6, 163.2, 182.4],
     splat_orange_2: [-74.8, -74.8, 149.6, 167.2],
     splat_orange_3: [-105.4, -105.4, 210.8, 235.6],
@@ -36,6 +37,7 @@ export const BOX: { [name: string]: number[] } = {
     fill_body_berry: [-26, -166, 52, 190],
     jet_berry: [-140, -360, 290, 370],
     drop_berry: [-40, -56, 80, 108],
+    flat_berry: [-170, -130, 340, 160],
     splat_berry_1: [-81.6, -81.6, 163.2, 182.4],
     splat_berry_2: [-74.8, -74.8, 149.6, 167.2],
     splat_berry_3: [-105.4, -105.4, 210.8, 235.6],
@@ -51,14 +53,43 @@ export const BOX: { [name: string]: number[] } = {
     fill_body_grape: [-26, -166, 52, 190],
     jet_grape: [-140, -360, 290, 370],
     drop_grape: [-40, -56, 80, 108],
+    flat_grape: [-170, -130, 340, 160],
     splat_grape_1: [-81.6, -81.6, 163.2, 182.4],
     splat_grape_2: [-74.8, -74.8, 149.6, 167.2],
     splat_grape_3: [-105.4, -105.4, 210.8, 235.6],
     splat_grape_4: [-44.2, -44.2, 88.4, 98.8],
     splat_grape_5: [-142.8, -142.8, 285.6, 319.2],
     splat_grape_6: [-125.8, -125.8, 251.6, 281.2],
+    box_gold_0: [-200, -70, 400, 440],
+    box_gold_1: [-200, -70, 400, 440],
+    box_gold_2: [-200, -70, 400, 440],
+    box_gold_3: [-200, -70, 400, 440],
+    box_gold_4: [-200, -70, 400, 440],
+    fill_top_gold: [-26, -246, 120, 80],
+    fill_body_gold: [-26, -166, 52, 190],
+    jet_gold: [-140, -360, 290, 370],
+    drop_gold: [-40, -56, 80, 108],
+    flat_gold: [-170, -130, 340, 160],
+    splat_gold_1: [-81.6, -81.6, 163.2, 182.4],
+    splat_gold_2: [-74.8, -74.8, 149.6, 167.2],
+    splat_gold_3: [-105.4, -105.4, 210.8, 235.6],
+    splat_gold_4: [-44.2, -44.2, 88.4, 98.8],
+    splat_gold_5: [-142.8, -142.8, 285.6, 319.2],
+    splat_gold_6: [-125.8, -125.8, 251.6, 281.2],
+    num_0: [-54, -76, 108, 152],
+    num_1: [-54, -76, 108, 152],
+    num_2: [-54, -76, 108, 152],
+    num_3: [-54, -76, 108, 152],
+    num_4: [-54, -76, 108, 152],
+    num_5: [-54, -76, 108, 152],
+    num_6: [-54, -76, 108, 152],
+    num_7: [-54, -76, 108, 152],
+    num_8: [-54, -76, 108, 152],
+    num_9: [-54, -76, 108, 152],
+    num_p: [-54, -76, 108, 152],
+    crown: [-94, -80, 188, 130],
 };
-/** Pictures are named with these, in this order, then round again */
+/** Pictures are named with these, in this order, then round again. The golden box comes in between: Tower.ts */
 export const FLAVOURS = ["orange", "berry", "grape"];
 /** The straw is placed this much above the hole when it is in */
 export const STRAW_IN = 8;
@@ -68,5 +99,9 @@ export const FACE_UNIT = 116;
 /** Splashes on the screen, for splat_*_5 and 6. Skip one when it would touch the face. */
 export const SCREEN_SPLATS = [[205, 640], [880, 800]];
 export const MARK = [250, 1200], HAND = [850, 1190];
+/** A flat_* box is this wide on the head, in eyes-to-mouth distances. Its point is the middle of its bottom edge. */
+export const FLAT = { wide: 1.6, picture: 292 };
+/** The points and the record under them: [x, y, size]. num_0..9 are DIGIT apart and centred there; num_p is the plus. The crown stands left of the record. */
+export const SCORE = [235, 330, 1], RECORD = [250, 456, .5], DIGIT = 74;
 /** The safe area: nothing to tap or read outside it. The whole screen takes the tap. */
 export const SAFE = { top: 230, bottom: 1440 };

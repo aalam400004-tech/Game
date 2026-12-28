@@ -127,6 +127,8 @@ export class JuiceStraw extends BaseScriptComponent {
 
   private round = new Round();
   private seen = false;
+  private marksSum = 0;
+  private marksCame = false;
   private marks: number[][] = [];
   private marksAt = -9;
   private face: Face = null;
@@ -156,10 +158,21 @@ export class JuiceStraw extends BaseScriptComponent {
     this.createEvent("TouchStartEvent").bind(() => this.round.tap());
     this.createEvent("FaceFoundEvent").bind(() => (this.seen = true));
     this.createEvent("FaceLostEvent").bind(() => (this.seen = false));
+    for (const n of ["CameraFrontEvent", "CameraBackEvent"]) {
+      try {
+        this.createEvent(n as any).bind(() => this.otherCamera());
+      } catch (e) {
+        print("⚠️ JuiceStraw camera: " + e);
+      }
+    }
     try { // 93 points on the face, 0..1 from the top left. They may also come with nobody there
       (this.head.getComponent("Component.Head") as Head).onLandmarksUpdate.add((points: vec2[]) => {
+        const sum = points.reduce((s, p) => s + p.x + p.y, 0);
+        if (points.length < 68 || sum === this.marksSum) return; // a living face never stands perfectly still: these are old points
+        this.marksSum = sum;
         this.marks = points.map((p) => this.toStage(p));
         this.marksAt = getTime();
+        this.marksCame = true;
       });
     } catch (e) {
       print("⚠️ JuiceStraw landmarks: " + e);
@@ -266,11 +279,19 @@ export class JuiceStraw extends BaseScriptComponent {
 
   // ---------------- the face ----------------
 
+  /** The player turned the camera around: the face of the other camera is over. The next points bring the new one. */
+  private otherCamera() {
+    this.marks = [];
+    this.marksAt = -9;
+    this.face = null;
+    this.round.forget();
+  }
+
   private readFace(dt: number) {
     let f: Face = null;
     if (this.seen) {
       if (getTime() - this.marksAt < 0.3) f = fromPoints(this.marks);
-      if (!f) {
+      if (!f && !this.marksCame) { // only where there are never any points: once they came, no points means no face, and the Head Binding only keeps its last place
         const m = this.head.getTransform().getWorldTransform(), on = (x: number) => this.toStage(this.faceCam.worldSpaceToScreenSpace(m.multiplyPoint(new vec3(x, 0, 0))));
         const a = on(-HEAD_HALF), b = on(HEAD_HALF);
         f = a[0] < b[0] ? fromHead(a, b) : fromHead(b, a);

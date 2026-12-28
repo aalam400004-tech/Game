@@ -5,7 +5,8 @@ const INK = "#1B1F3B";
 const FLAVOURS = {
   orange: { box: ["#FFB52E", "#FF8A00"], side: "#D96A00", top: "#FFD27A", juice: "#FF9A1F", dark: "#D96A00", light: "#FFD27A" },
   berry: { box: ["#FF6FA0", "#F0306E"], side: "#B81650", top: "#FFB3CC", juice: "#F2376F", dark: "#AE1248", light: "#FFA9C4" },
-  grape: { box: ["#A877FF", "#7038E0"], side: "#4C1FAE", top: "#D3BBFF", juice: "#8446EA", dark: "#4C1FAE", light: "#CDB2FF" } };
+  grape: { box: ["#A877FF", "#7038E0"], side: "#4C1FAE", top: "#D3BBFF", juice: "#8446EA", dark: "#4C1FAE", light: "#CDB2FF" },
+  gold: { box: ["#FFF08A", "#F5B800"], side: "#B47A00", top: "#FFF9CF", juice: "#FFD21F", dark: "#B47A00", light: "#FFF6B0" } };
 const MORE = `<defs><filter id="sh" x="-40%" y="-40%" width="180%" height="190%"><feDropShadow dx="0" dy="10" stdDeviation="9" flood-opacity=".38"/></filter><filter id="soft"><feGaussianBlur stdDeviation="10"/></filter><filter id="g8"><feGaussianBlur stdDeviation="8"/></filter>
 <linearGradient id="roomw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#DDE6EA"/><stop offset="1" stop-color="#AEBFC6"/></linearGradient><radialGradient id="lampg"><stop offset="0" stop-color="#FFF1C9" stop-opacity=".95"/><stop offset="1" stop-color="#FFF1C9" stop-opacity="0"/></radialGradient>
 <linearGradient id="tube" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#000" stop-opacity=".22"/><stop offset=".35" stop-color="#fff" stop-opacity=".5"/><stop offset="1" stop-color="#000" stop-opacity=".25"/></linearGradient>
@@ -17,7 +18,8 @@ const person = (mood = "calm") => G(`translate(0 ${FACE - 560}) translate(54 60)
 const FRUIT = {
   orange: () => C(0, 0, 82, "#fff") + C(0, 0, 72, "#FF8A00") + C(0, 0, 60, "#FFE0A3") + Array.from({ length: 8 }, (_, i) => G(`rotate(${i * 45})`, P("M0 -8L-18 -46Q0 -62 18 -46Z", "#FF9D1E"))).join("") + P("M52 -62C60 -104 108 -108 122 -96C112 -66 82 -52 52 -62Z", "#3DBB55", 'stroke="#fff" stroke-width="8" paint-order="stroke"'),
   berry: () => P("M0 88C-60 60 -88 6 -70 -34C-54 -62 -20 -58 0 -46C20 -58 54 -62 70 -34C88 6 60 60 0 88Z", "#E3123F", 'stroke="#fff" stroke-width="20" paint-order="stroke" stroke-linejoin="round"') + [[-36, -10], [0, -4], [36, -10], [-20, 26], [20, 26], [0, 56]].map(([x, y]) => E(x, y, 5, 8, "#FFE28A")).join("") + P("M0 -40C-22 -30 -50 -32 -62 -52C-40 -62 -22 -62 -10 -58L0 -88L10 -58C22 -62 40 -62 62 -52C50 -32 22 -30 0 -40Z", "#3DBB55", 'stroke="#fff" stroke-width="7" paint-order="stroke"'),
-  grape: () => G("", [[-48, -30], [0, -34], [48, -30], [-26, 10], [26, 10], [0, 50]].map(([x, y]) => C(x, y, 38, "#fff")).join("") + [[-48, -30], [0, -34], [48, -30], [-26, 10], [26, 10], [0, 50]].map(([x, y]) => C(x, y, 30, "#5A23C8") + E(x - 9, y - 11, 8, 6, "#C9A8FF")).join("") + P("M0 -62C6 -100 52 -104 70 -90C58 -62 28 -52 0 -62Z", "#3DBB55", 'stroke="#fff" stroke-width="7" paint-order="stroke"')) };
+  grape: () => G("", [[-48, -30], [0, -34], [48, -30], [-26, 10], [26, 10], [0, 50]].map(([x, y]) => C(x, y, 38, "#fff")).join("") + [[-48, -30], [0, -34], [48, -30], [-26, 10], [26, 10], [0, 50]].map(([x, y]) => C(x, y, 30, "#5A23C8") + E(x - 9, y - 11, 8, 6, "#C9A8FF")).join("") + P("M0 -62C6 -100 52 -104 70 -90C58 -62 28 -52 0 -62Z", "#3DBB55", 'stroke="#fff" stroke-width="7" paint-order="stroke"')),
+  gold: () => { const star = (r) => "M" + Array.from({ length: 10 }, (_, i) => { const a = (i * 36 - 90) * Math.PI / 180, q = i % 2 ? r * .5 : r; return `${(Math.cos(a) * q).toFixed(1)} ${(Math.sin(a) * q + 6).toFixed(1)}`; }).join("L") + "Z"; return P(star(84), "#FF4F6D", 'stroke="#fff" stroke-width="22" paint-order="stroke" stroke-linejoin="round"') + E(-22, -14, 14, 8, "#fff", 'opacity=".65" transform="rotate(-30 -22 -14)"'); } };
 // juice box. 0,0 = middle of the straw hole. q = how squeezed it is (0 full, 1 empty), used = the hole is open
 const box = (n, x, y, { s = 1, q = 0, turn = 0, used = 0 } = {}) => { const f = FLAVOURS[n], p = 62 * q, o = `stroke="${INK}" stroke-width="9" stroke-linejoin="round"`, t = 34, d = 26 * q;
   return G(`translate(${x} ${y}) rotate(${turn}) scale(${s})`,
@@ -28,6 +30,13 @@ const box = (n, x, y, { s = 1, q = 0, turn = 0, used = 0 } = {}) => { const f = 
     G(`translate(-20 ${190 - d}) scale(${1 - .34 * q} ${1 - .06 * q})`, FRUIT[n]()) +
     (q ? L(`M${-150 + p * .5} 78L${-112 + p * .5} 96M${-150 + p * .7} 262L${-108 + p * .5} 246M${108 - p * .5} 78L${72 - p * .4} 98M${110 - p * .5} 266L${70 - p * .4} 248`, f.dark, 8, `opacity="${.8 * q}"`) : "") +
     E(0, 0, 44, 18, "#fff", `stroke="${INK}" stroke-width="6"`) + (used ? E(0, 0, 25, 10, INK) : E(0, 0, 25, 10, "#C9D2DE", 'stroke="#8C97A8" stroke-width="4"') + E(-6, -3, 10, 3, "#fff")), 'filter="url(#sh)"'); };
+// an empty box, trodden flat. 0,0 = the middle of its bottom edge
+const flat = (n) => { const f = FLAVOURS[n], o = `stroke="${INK}" stroke-width="9" stroke-linejoin="round"`;
+  return G("", P("M112 -62L146 -92L150 -28L118 0Q104 -30 112 -62Z", f.side, o) + P("M-146 -62L112 -62Q98 -46 122 -32Q106 -20 118 0H-138Q-122 -16 -144 -30Q-124 -44 -146 -62Z", `url(#box_${n})`, o) + P("M-146 -62L112 -62L146 -92L-106 -92Z", f.top, o) +
+    L("M-112 -46L-84 -34L-104 -16M88 -46L66 -30L84 -14", f.dark, 6, 'opacity=".7"') + G("translate(-14 -30) scale(.34 .25)", FRUIT[n]()) + E(4, -77, 24, 7, INK) + L("M-2 -80L14 -104L40 -108", INK, 24) + L("M-2 -80L14 -104L40 -108", "#fff", 14) + `<path d="M-2 -80L14 -104L40 -108" fill="none" stroke="#FF3B4E" stroke-width="14" stroke-dasharray="11 11"/>`, 'filter="url(#sh)"'); };
+const DIG = { 0: "M0 -50Q-28 -50 -28 -2Q-28 48 0 48Q28 48 28 -2Q28 -50 0 -50Z", 1: "M-16 -34L6 -50V48", 2: "M-24 -26Q-22 -50 2 -50Q28 -50 26 -24Q24 -4 -24 46H28", 3: "M-24 -46H24L-2 -8Q28 -8 26 20Q22 48 -4 48Q-20 48 -28 36", 4: "M12 48V-50L-30 20H30", 5: "M24 -48H-18L-22 -6Q28 -20 28 18Q26 50 -4 48Q-20 48 -28 38", 6: "M20 -48Q-28 -30 -28 16Q-28 48 0 48Q28 48 28 18Q26 -10 0 -10Q-20 -10 -27 10", 7: "M-26 -48H28Q4 -8 -6 48", 8: "M0 -4Q-24 -8 -24 -28Q-22 -50 0 -50Q22 -50 24 -28Q24 -8 0 -4Q-28 0 -28 24Q-26 48 0 48Q26 48 28 24Q28 0 0 -4Z", 9: "M-20 48Q28 30 28 -18Q28 -50 0 -50Q-28 -50 -28 -20Q-26 8 0 8Q20 8 27 -10", p: "M0 -26V26M-26 0H26" };
+const digit = (d) => L(DIG[d], INK, 44) + L(DIG[d], "#fff", 26);
+const crown = () => P("M-62 40L-74 -34L-34 -4L0 -56L34 -4L74 -34L62 40Z", "#FFD21F", `stroke="${INK}" stroke-width="9" stroke-linejoin="round"`) + [[-74, -38], [0, -60], [74, -38]].map(([x, y]) => C(x, y, 11, "#FF4F6D", `stroke="${INK}" stroke-width="6"`)).join("");
 // striped straw. 0,0 = the tip that goes in the hole
 const tube = (d, juice) => L(d, INK, 38) + L(d, "#fff", 24) + `<path d="${d}" fill="none" stroke="#FF3B4E" stroke-width="24" stroke-dasharray="20 20"/>` + (juice ? L(d, juice, 13) : "") + L(d, "#fff", 5, 'opacity=".6" transform="translate(-6 0)"');
 const straw = (x, y, { turn = 0, bent = 0, juice = 0, len = 176 } = {}) => G(`translate(${x} ${y}) rotate(${turn})`, bent ? tube("M-34 -14L26 -62L-8 -112L6 -186L60 -212") : tube(`M0 -10V${-len}Q0 ${-len - 28} 26 ${-len - 38}L62 ${-len - 52}`, juice), 'filter="url(#sh)"');
@@ -57,7 +66,7 @@ const S = {
   "6_next": room() + person() + box("berry", HX, HY) + straw(735, UP) + whoosh(735, UP, 1) + G("translate(0 0)", ""),
 };
 const svg = (x, w) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${w * 16 / 9}" viewBox="0 0 1080 1920">${x}</svg>`;
-module.exports = { S, FACE_SPLATS, FACE, HX, HY, UP, INK, tube, whoosh, FLAVOURS, MORE, room, person, box, straw, splat, drop, jet, mark, finger, spark, svg };
+module.exports = { flat, DIG, digit, crown, S, FACE_SPLATS, FACE, HX, HY, UP, INK, tube, whoosh, FLAVOURS, MORE, room, person, box, straw, splat, drop, jet, mark, finger, spark, svg };
 if (require.main === module) (async () => {
   const b = await chromium.launch(), p = await b.newPage();
   const shot = async (w, h, body, f) => { await p.setViewportSize({ width: w, height: h }); await p.setContent(`<style>body{margin:0;background:#15151d}.r{display:flex;flex-wrap:wrap;gap:14px}svg{display:block}</style><svg width="0" height="0" style="position:absolute">${DEFS}${MORE}</svg><div class="r">${body}</div>`); await p.screenshot({ path: `${OUT}/${f}.png` }); };

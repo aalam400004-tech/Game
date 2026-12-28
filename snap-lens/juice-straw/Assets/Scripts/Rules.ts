@@ -8,15 +8,17 @@ export const SWEEP = 190, HOVER = 46;
 /** How far from the hole's middle still counts as in */
 export const HIT = 38;
 /** Speed of the straw, how much each drink adds, and the limit that keeps it playable */
-export const SPEED = { start: 370, step: 1.12, max: 610 };
+export const SPEED = { start: 270, step: 1.13, max: 610 };
 export const TIME = {
     drop: .12, bend: .1, jet: .45, splat: .28, splatGap: .05, splatPop: .16, retry: 1.1, clean: .25,
     cheer: .45, lift: .4, drink: 1.7, gulp: .425, leave: .3, next: .35,
 };
 /** From the hole: up to the back edge of the lid, down to the bottom, and up to the mouth end of the straw. The mouth end is also `side` to the right. */
 export const BOX_UP = 39, BOX_DOWN = 335;
+const SHORTEST = .2; // of the straight part of the straw
 export const STRAW = { side: 62, body: 166, top: 52 };
-const FLOOR = 1430, GAP = 26, SMALLEST = .42;
+/** The box is never smaller than SMALLEST: with a very low chin it rather covers the tip of the chin. TINY only for a drink from a mouth that is so low that the straw would not fit. */
+export const FLOOR = 1430, GAP = 26, SMALLEST = .8, TINY = .42;
 const clamp = (v: number, a: number, b: number): number => Math.max(a, Math.min(b, v));
 const smooth = (u: number): number => { const t = clamp(u, 0, 1); return t * t * (3 - 2 * t); };
 
@@ -48,9 +50,10 @@ export function drinkPlace(mouthX: number, mouthY: number, chin: number): Drink 
     let y = Math.max(natural(scale), chin + GAP + BOX_UP * scale);
     if (y + BOX_DOWN * scale > FLOOR) {
         scale = clamp((FLOOR - chin - GAP) / (BOX_UP + BOX_DOWN), SMALLEST, .86);
+        scale = clamp((FLOOR - mouthY) / (BOX_DOWN + STRAW.top + SHORTEST * STRAW.body), TINY, scale);
         y = Math.min(Math.max(natural(scale), chin + GAP + BOX_UP * scale), FLOOR - BOX_DOWN * scale);
     }
-    return { x: mouthX - STRAW.side * scale, y, scale, stretch: Math.max(.2, ((y - mouthY) / scale - STRAW.top) / STRAW.body) };
+    return { x: mouthX - STRAW.side * scale, y, scale, stretch: Math.max(SHORTEST, ((y - mouthY) / scale - STRAW.top) / STRAW.body) };
 }
 /** Between two places, u from 0 to 1. The box hops a little on the way. */
 export function between(a: Place, b: Place, u: number): Place {
