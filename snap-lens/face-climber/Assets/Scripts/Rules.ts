@@ -14,7 +14,7 @@ export const LEAN = { dead: 3, pull: 18, drag: 4.5, max: 1.4 };
 export const TOUCH = { drop: .23, fly: .25 };
 export const TIME = { hop: .4, top: 1.5, topAgain: .9, goal: 3.2, swap: .3, eaten: .85, spit: .45, fall: .75, hang: 1.9 };
 /** The mouth: where it is, how wide it counts, and how far it must be open (lip to lip) */
-export const MOUTH = { y: 1, x: .34, tall: .24, open: .2, out: .52 };
+export const MOUTH = { y: 1, x: .34, tall: .24, open: .28, out: .52 };
 /** Rope from the chin that saves him: where he hangs */
 export const HANG = { x: 0, y: 2.45, chin: 1.5 };
 
