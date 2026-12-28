@@ -28,7 +28,7 @@ export interface Piece {
 export function pile(boxes: number, room: number, now: number, lean = 0): Piece[] {
     const free = Math.max(PILE.step, room + PILE.seat), scale = Math.max(PILE.least, Math.min(1, free / (Math.max(1, boxes) * PILE.step)));
     const shown = Math.min(boxes, PILE.most, Math.max(1, Math.floor(free / (PILE.step * scale) + .001))), out: Piece[] = [];
-    const sway = Math.sin(now * 2.6) * 1.1 - Math.max(-20, Math.min(20, lean)) * .1;
+    const sway = Math.sin(now * 2.6) * 1.1 - Math.max(-15, Math.min(15, lean)) * .1;
     let x = 0, y = PILE.seat;
     for (let i = 0; i < shown; i++) {
         const box = boxes - shown + i, turn = sway * i * .8 + (box % 2 ? 2.5 : -2.5);
