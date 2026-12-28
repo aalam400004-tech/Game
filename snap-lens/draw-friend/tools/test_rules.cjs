@@ -32,4 +32,6 @@ for (let em = 90; em <= 190; em += 10) for (let x = 340; x <= 740; x += 40) for 
   assert.strictEqual(e.filter((x) => x === "wake").length, 8); step(12); assert.strictEqual(r.state, "show"); assert(e.includes("record") && r.best === r.now.score); assert.strictEqual(r.shown(), r.best);
   assert.strictEqual(r.down([0, 0], e), false); assert.strictEqual(r.state, "wait"); assert(r.last.strokes.length === 8 && r.now.strokes.length === 0);
   r.down([0, 0], e); r.move([.2, 0]); step(13.99); assert(r.now.strokes.length === 1 && r.state === "show"); }
+// a blink at the moment the finger lifts does not stretch the eye
+{ const r = new R.Round(), l = draw(R, 5, 1, 1)[0], e = []; r.down(l[0], e); l.forEach((p) => { r.move(p); r.step(1 / 30, true, f, R.REST); }); r.up(f, { ...R.REST, blinkL: 1 }, e); assert(r.now.strokes[0].half[1] < .17); }
 console.log("ok");

@@ -16,6 +16,8 @@ export interface Stroke { kind: Kind; pts: P[]; loop: boolean; mid: P; half: P; 
 export const PLAY = { draw: 12, lift: .6, count: 1.2, boost: 1.5, eyes: 1.45, gap: .06, most: 600, reach: 1.7 };
 const clamp = (v: number, a: number, b: number): number => Math.max(a, Math.min(b, v));
 const smooth = (u: number): number => { const t = clamp(u, 0, 1); return t * t * (3 - 2 * t); };
+/** 0 .. 1 with a bounce over the end, for things that appear; done after about .45 s */
+export const pop = (t: number): number => t <= 0 ? 0 : t > .6 ? 1 : 1 - Math.exp(-t * 9) * Math.cos(t * 15);
 const dist = (a: P, b: P): number => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
 /** The finger's path with one point every PLAY.gap */
@@ -55,13 +57,13 @@ export function kindOf(pts: P[], f: Face): Kind {
     if (Math.abs(x) < .32 && y > .1 && y < f.mouth - .2 && w < .8) return "nose";
     return d > f.mouth && Math.abs(x) > .5 && h > .5 ? "head" : "free";
 }
-/** Call when the finger lifts (or time ends): the finished line, put back to how it would be on a resting face. */
+/** The finished line, put back to how it would be on a resting face. now: the mean of the face while the line was drawn, not the moment the finger lifts, or a blink then would stretch the eye. */
 export function finish(path: P[], f: Face, now: Live): Stroke {
     let pts = even(path);
     const kind = kindOf(pts, f), long = pts.length * PLAY.gap, size = box(pts);
     const loop = pts.length > 6 && dist(pts[0], pts[pts.length - 1]) < Math.min(.45, long * .22);
     const shut = kind === "eyeL" ? now.blinkL : kind === "eyeR" ? now.blinkR : 0;
-    if (shut > 0) { const k = Math.max(.4, 1 - .9 * shut); pts = pts.map(([x, y]) => [x, y / k] as P); }
+    if (shut > .5) { const k = Math.max(.4, 1 - .9 * shut); pts = pts.map(([x, y]) => [x, y / k] as P); }
     if (kind === "browL" || kind === "browR") pts = pts.map(([x, y]) => [x, y + .2 * now.brow] as P);
     if (kind === "mouth" && size[3] - size[1] > now.open * .6 && now.open > .1) {
         const m = (size[1] + size[3]) / 2, k = Math.max(.35, 1 - now.open / (size[3] - size[1]));
@@ -178,6 +180,8 @@ export class Round {
     last: Sheet | null = null;
     path: P[] = [];
     points = 0;
+    private sum: Live = { ...REST };
+    private seen = 0;
     constructor(public best = 0) { }
     /** The finger, in em. False when the lens does not take this touch as drawing. */
     down(p: P, out: Event[]): boolean {
@@ -186,12 +190,15 @@ export class Round {
         if (Math.abs(p[0]) > PLAY.reach || p[1] < -PLAY.reach || p[1] > 2) return false;
         if (this.state === "wait") { this.go("draw"); out.push("start"); }
         this.path = [p];
+        this.sum = { ...REST };
+        this.seen = 0;
         return true;
     }
     move(p: P): void { if (this.path.length > 0 && this.points + this.path.length < PLAY.most * 3 && dist(p, this.path[this.path.length - 1]) > .015) this.path.push(p); }
     up(f: Face, now: Live, out: Event[]): void {
         if (this.path.length === 0) return;
-        const s = finish(this.path, f, now);
+        const n = this.seen, m = this.sum, mean: Live = n === 0 ? now : { blinkL: m.blinkL / n, blinkR: m.blinkR / n, brow: m.brow / n, open: m.open / n, smile: m.smile / n };
+        const s = finish(this.path, f, mean);
         this.path = [];
         if (this.points + s.pts.length > PLAY.most) return;
         this.points += s.pts.length;
@@ -202,6 +209,7 @@ export class Round {
     step(dt: number, face: boolean, f: Face, now: Live): Event[] {
         const out: Event[] = [];
         this.time += dt;
+        if (this.path.length > 0 && face) { const m = this.sum; m.blinkL += now.blinkL; m.blinkR += now.blinkR; m.brow += now.brow; m.open += now.open; m.smile += now.smile; this.seen++; }
         if (this.state === "draw" && face) {
             const before = Math.ceil(this.left);
             this.left = Math.max(0, this.left - dt);
