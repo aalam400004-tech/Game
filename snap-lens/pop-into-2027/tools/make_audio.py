@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Synthesizes the sounds (44.1 kHz mono 16-bit WAV). Nothing from the internet, the beat is our own."""
+"""Synthesizes the sounds (44.1 kHz mono 16-bit WAV). Nothing from the internet, the music is Jingle Bells (James Lord Pierpont, 1857, public domain), arranged and played here."""
 import os, wave
 import numpy as np
 SR = 44100; OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Assets", "Audio"); rng = np.random.default_rng(2027)
@@ -21,27 +21,30 @@ def crash(d=1.8): t = ax(d); return .3 * noise(len(t), 3000, 14000) * np.exp(-t 
 def bass(m, d): t = ax(d); return low(np.tanh(2.5 * sum(np.sin(2 * np.pi * hz(m) * h * t) / h for h in range(1, 6))), 900) * np.minimum(t / .006, 1) * np.minimum((d - t) / .03, 1)
 def stab(ms, d): t = ax(d); return low(sum(np.sin(2 * np.pi * hz(m) * h * t * (1 + e)) / h for m in ms for h in range(1, 7) for e in (-.003, .003)), 4200) * np.minimum(t / .005, 1) * np.exp(-t * 5) * np.minimum((d - t) / .03, 1) / len(ms)
 def lead(m, d): t = ax(d); return low(sum(np.sin(2 * np.pi * hz(m) * h * t) / h for h in range(1, 8, 2)), 5000) * np.minimum(t / .005, 1) * np.minimum((d - t) / .04, 1) * np.exp(-t * 2)
-def beat():  # 12 beats of half a second; it may play again without a gap
-    b = .5; p = [(0, crash())]
-    for i in range(12): p += [(i * b, kick()), (i * b + b / 2, hat(1.4)), (i * b + b / 4, hat(.6)), (i * b + 3 * b / 4, hat(.6))] + ([(i * b, clap(.9))] if i % 2 else [])
-    for bar, (root, ch) in enumerate(((45, (69, 72, 76)), (41, (69, 72, 77)), (43, (71, 74, 79)))):
-        for j in range(4): p += [((bar * 4 + j + .5) * b, .55 * bass(root, .2)), ((bar * 4 + j + .75) * b, .4 * bass(root + (12 if j % 2 else 0), .11))]
-        p += [((bar * 4 + at) * b, .5 * stab(ch, .3)) for at in (0, .75, 1.5, 2.5, 3.25)]
-    p += [(at * b, .22 * lead(m, d * b)) for at, m, d in ((0, 76, .5), (.5, 81, .5), (1, 84, 1), (2, 83, .5), (2.5, 81, .5), (3, 76, .75), (4, 77, .5), (4.5, 81, .5), (5, 84, 1), (6, 86, .5), (6.5, 84, .5), (7, 81, .75), (8, 83, .5), (8.5, 86, .5), (9, 91, 1), (10, 88, .5), (10.5, 86, .5), (11, 83, .75))]
-    return mix(12 * b, *p)
-def night():  # soft, for the hours before twelve; a loop of 4 seconds with a clock that ticks every second
-    p = []; pad = lambda ms, d: (lambda t: low(sum(np.sin(2 * np.pi * hz(m) * t * (1 + e)) + .3 * np.sin(4 * np.pi * hz(m) * t) for m in ms for e in (-.002, .002)), 1800) * np.sin(np.pi * np.minimum(t / d, 1)) ** .6)(ax(d))
-    for i, (root, ch) in enumerate(((45, (57, 60, 64, 67)), (41, (57, 60, 65, 69)))): p += [(i * 2, .07 * pad(ch, 2)), (i * 2, .5 * bass(root, .45)), (i * 2 + 1.25, .35 * bass(root, .25))]
-    for i in range(4): p += [(i, .45 * kick()), (i + .5, .5 * hat(1.4)), (i, .35 * tick()), (i + .75, .3 * hat())]
-    p += [(i * .25, .11 * bell(m, .5, 7)) for i, m in enumerate((81, 84, 88, 84, 91, 88, 84, 88, 81, 84, 89, 84, 93, 89, 84, 81)) if i % 8 != 7]
-    n = 4 * SR; x = mix(5, *p); x[: len(x) - n] += x[n:]; return x[:n]
+def sleigh(k=1): t = ax(.2); return k * .16 * (noise(len(t), 5200, 12000) * .5 + sum(np.sin(2 * np.pi * f * t) for f in (5230, 6110, 7340, 8420)) * .5) * np.exp(-t * 20)
+def box(m, d=.7): t = ax(d); return (np.sin(2 * np.pi * hz(m) * t) + .35 * np.sin(2 * np.pi * 4 * hz(m) * t) * np.exp(-t * 14) + .12 * np.sin(2 * np.pi * 9.2 * hz(m) * t) * np.exp(-t * 40)) * np.exp(-t * 6) * np.minimum(t / .002, 1)
+# the chorus, one bar is a second: (beat, note, beats)
+JINGLE = [(0, 76, 1), (1, 76, 1), (2, 76, 2), (4, 76, 1), (5, 76, 1), (6, 76, 2), (8, 76, 1), (9, 79, 1), (10, 72, 1.5), (11.5, 74, .5), (12, 76, 4)]
+Q = .25
+def beat():  # "jingle all the way" with the last line of the chorus, 6 seconds; it may play again without a gap
+    p = [(0, crash()), (0, .3 * sum(box(m, 1.4) for m in (72, 76, 88)))]; tune = JINGLE[:-1] + [(12, 76, 3), (15, 76, 1), (16, 79, 1), (17, 79, 1), (18, 77, 1), (19, 74, 1), (20, 72, 3)]
+    for at, m, d in tune: p += [(at * Q, .34 * lead(m, d * Q * .95)), (at * Q, .5 * box(m + 12)), (at * Q, .16 * lead(m - 12, d * Q * .95))]
+    for bar, (root, ch) in enumerate(((48, (67, 72, 76)), (48, (67, 72, 76)), (48, (67, 72, 76)), (45, (69, 72, 76)), (43, (67, 71, 77)), (48, (67, 72, 76)))):
+        for j in range(2): p += [((bar + j / 2) * 1., .8 * kick()), ((bar + j / 2) * 1., .5 * bass(root - (5 if j and root != 43 else 0), .2)), (bar + j / 2 + Q, .5 * stab(ch, .2)), (bar + j / 2 + Q, .55 * clap())]
+        p += [(bar + j / 8, sleigh(1.3 if j % 2 == 0 else .7)) for j in range(8)]
+    p += [(5.5 + i * .125, .35 * box(m)) for i, m in enumerate((84, 88, 91, 96))]
+    n = 6 * SR; x = mix(8, *p); x[: len(x) - n] += x[n:]; return x[:n]
+def night():  # the first line on a music box with soft sleigh bells, for the hours before twelve; a loop of 4 seconds
+    p = [(at * Q, .6 * box(m, 1)) for at, m, d in JINGLE] + [(at * Q, .16 * box(m - 12, 1)) for at, m, d in JINGLE]
+    for bar, (root, ch) in enumerate(((48, (60, 64, 67)), (48, (60, 64, 67)), (48, (60, 64, 67)), (43, (59, 62, 67)))): p += [(bar + j * .25, .17 * box(ch[(0, 1, 2, 1)[j]], .6)) for j in range(4)] + [(bar, .3 * bass(root, .4))] + [(bar + j / 4, sleigh(.7 if j % 2 == 0 else .35)) for j in range(4)]
+    n = 4 * SR; x = mix(6, *p); x[: len(x) - n] += x[n:]; return x[:n]
 def pop(): t = ax(.5); return mix(1.1, (0, 1.4 * noise(len(t), 300, 12000) * np.exp(-t * 60)), (0, np.tanh(2 * osc(60 + 240 * np.exp(-t * 40)) * np.exp(-t * 11))), *[(.05 + i * .05, .3 * bell(m, .7, 6)) for i, m in enumerate((81, 84, 88, 93, 96))])
 def tick(): t = ax(.2); return mix(.25, (0, bell(76, .2, 22)), (0, .5 * noise(len(t), 1500, 7000) * np.exp(-t * 130)), (0, .8 * osc(130 + 80 * np.exp(-t * 50)) * np.exp(-t * 26)))
 def again(): return mix(.35, (0, .6 * bell(72, .2, 14)), (.1, .6 * bell(79, .25, 12)))
 os.makedirs(OUT, exist_ok=True)
 for n, x, peak in [("night", night(), .45), ("tick", tick(), .5), ("pop", pop(), .75), ("beat", beat(), .65), ("again", again(), .35)]:
     x = x / np.abs(x).max()
-    if n in ("beat", "night"): x = np.tanh(1.8 * x) / np.tanh(1.8)
+    if n in ("beat", "night"): x = np.tanh((3.2 if n == "beat" else 1.8) * x) / np.tanh(3.2 if n == "beat" else 1.8)
     x = x * peak
     if n not in ("beat", "night"): k = min(300, len(x) // 8); x[-k:] *= np.linspace(1, 0, k)
     with wave.open(os.path.join(OUT, n + ".wav"), "wb") as w: w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR); w.writeframes((x * 32767).astype("<i2").tobytes())

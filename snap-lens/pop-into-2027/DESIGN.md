@@ -20,7 +20,7 @@
 - الإعادة بعد 3 ثواني بلمسة أو فتحة فم، والفم لازم يكون مقفل قبلها.
 
 ## الأصوات
-`night` حلقة 4 ثواني قبل الصفر، `tick` لكل رقم، `pop`، `beat` ست ثواني (120 ضربة بالدقيقة)، `again`. كلها مولّدة من `tools/make_audio.py`.
+الموسيقى لحن Jingle Bells (1857، حقوقه منتهية) بتوزيعنا. `night` حلقة 4 ثواني قبل الصفر، `tick` لكل رقم، `pop`، `beat` ست ثواني (120 ضربة بالدقيقة)، `again`. كلها مولّدة من `tools/make_audio.py`.
 
 ## إعادة التوليد
 `python3 tools/puff.py font year.npy` ثم `python tools/render3d.py year.npy tools/render 64` (يحتاج bpy) ثم `node tools/make_assets.cjs`.
