@@ -24,7 +24,7 @@ def lathe(prof, n=64):
 def prism(poly, y0, y1, side=.004):
     """An outline in the wheel's plane made solid; y1 (each point its own height) is the outer face"""
     poly = np.array(poly, float); n = len(poly); y1 = np.broadcast_to(y1, n); c = poly.mean(0); top = np.stack([poly[:, 0], y1, poly[:, 1]], 1); low = np.stack([poly[:, 0], np.full(n, y0), poly[:, 1]], 1); v = np.r_[top, top, low]; f = [(0, i, i + 1) for i in range(1, n - 1)] + [t for i in range(n) for j in ((i + 1) % n,) for t in ((n + i, 2 * n + i, 2 * n + j), (n + i, 2 * n + j, n + j))]; f = np.array(f)
-    a = np.cross(v[f[0][1]] - v[f[0][0]], v[f[0][2]] - v[f[0][0]])[1]; return v, f if a > 0 else f[:, ::-1]
+    a = np.cross(v[f[:n - 2, 1]] - v[f[:n - 2, 0]], v[f[:n - 2, 2]] - v[f[:n - 2, 0]])[:, 1].sum(); return v, f if a > 0 else f[:, ::-1]
 def wheel(c, side, R=.326, W=.215, rim=.232, spokes=5, turn=0., style="blade", spread=5.6, fat=1.):
     """One wheel: tyre with grooves, deep rim, brake disc and twisted two-tone spokes. Faces +y; side -1 is its mirror"""
     h = W / 2; P = []; add = lambda part, m: P.append((part[0], part[1], m))

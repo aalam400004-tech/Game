@@ -47,4 +47,4 @@ def parts(s):
     f = top(-1.90, 0); out.append(fin(f, .20, .044, .075) + ("paint",)); out += plate(s.cast("B", [(1350, 556), (1358, 608)]), -1); out += plate(s.cast("F", [(505, 858), (505, 912)]), 1)
     out += both(blob((.01, .955, .435), (.965, .115, .036), 7), "paint"); out += both(blob((.01, .985, .466), (.86, .065, .012), 8), "matt")
     for x in (AX[0] - .49, AX[1] - .49): out += both(box((x, .86, .36), (.026, .25, .27)), "matt")
-    out += pipe((-2.36, .40, .36), .036) + under(AX, ZC, R, s, .37); [out.extend(wheel((x, sd * .845, ZC), sd, R=ZC, W=.265, rim=.278, spokes=6, style="fine", spread=15, fat=1.25)) for x in AX for sd in (1, -1)]; return out
+    out += pipe((-2.36, .40, .36), .036) + under(AX, ZC, R, s, .37); [out.extend(wheel((x, sd * .845, ZC), sd, R=ZC, W=.265, rim=.278, spokes=6, style="fine", spread=15, fat=1.5)) for x in AX for sd in (1, -1)]; return out
