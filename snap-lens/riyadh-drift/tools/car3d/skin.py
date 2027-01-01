@@ -1,0 +1,115 @@
+"""Cuts lamps, windows and gaps into a smooth car skin. Outlines are traced on the catalogue picture and land on the surface through the solved camera"""
+import numpy as np, sys, os
+import os; sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../car")); from fit import project
+from scipy.spatial import cKDTree
+CROP = dict(B=(680, 255), F=(45, 250))
+def bow(pts, n=10):
+    """A smooth line through points; a third number 1 makes a sharp corner"""
+    p = [np.array(q[:2], float) for q in pts]; c = [len(q) > 2 for q in pts]; N = len(p); out = []
+    for i in range(N - 1):
+        a, b = p[i], p[i + 1]; t0 = (b - a) if c[i] or i == 0 else (b - p[i - 1]) / 2; t1 = (b - a) if c[i + 1] or i + 2 == N else (p[i + 2] - a) / 2
+        for j in range(n): t = j / n; out.append((2 * t ** 3 - 3 * t * t + 1) * a + (t ** 3 - 2 * t * t + t) * t0 + (3 * t * t - 2 * t ** 3) * b + (t ** 3 - t * t) * t1)
+    return np.array(out + [p[-1]])
+def ring(pts, n=10):
+    c = [len(q) > 2 for q in pts]; i = c.index(True) if True in c else 0; q = list(pts[i:]) + list(pts[:i]); return bow(q + [q[0]], n)[:-1]
+X2 = lambda a, b: a[..., 0] * b[..., 1] - a[..., 1] * b[..., 0]
+def smooth(a, b, x): t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
+class Skin:
+    def __init__(s, v, n, f, cams):
+        keep = (v[f][:, :, 1] > -1e-6).all(1); f = f[keep]; u, i = np.unique(f, return_inverse=True); s.v, s.n, s.f = v[u].copy(), n[u].copy(), i.reshape(-1, 3); s.v[np.abs(s.v[:, 1]) < 1e-6, 1] = 0; s.m = np.zeros(len(s.f), int); s.mats = ["paint"]; s.cams = cams; s.v0 = s.v.copy(); s.n0 = s.n.copy(); s.f0 = s.f.copy(); s.cache = {}
+    # picture -> surface
+    def screen(s, w):
+        if w not in s.cache: p = np.array(s.cams[w + "_cam"]); k = (1, float(s.cams[w + "_side"]), 1); q, d = project(p, s.v0 * k); s.cache[w] = (q - CROP[w]) * 3, d
+        return s.cache[w]
+    def cast(s, w, pts):
+        q, d = s.screen(w); T = q[s.f0]; lo, hi = T.min(1), T.max(1); out = []
+        for p in np.array(pts, float):
+            i = np.where((lo <= p + .01).all(1) & (hi >= p - .01).all(1))[0]; a, b, c = T[i, 0], T[i, 1], T[i, 2]; D = X2(b - a, c - a); D = np.where(np.abs(D) < 1e-9, 1e-9, D); l1 = X2(c - b, p - b) / D; l2 = X2(a - c, p - c) / D; l3 = 1 - l1 - l2; ok = (l1 > -1e-4) & (l2 > -1e-4) & (l3 > -1e-4)
+            if not ok.any(): out.append(None); continue
+            i, L = i[ok], np.stack([l1, l2, l3], 1)[ok]; z = (L * d[s.f0[i]]).sum(1); k = z.argmin(); out.append(L[k] @ s.v0[s.f0[i[k]]])
+        good = [j for j, o in enumerate(out) if o is not None]
+        if not good: raise SystemExit("line misses the car")
+        return np.array([out[min(good, key=lambda g: abs(g - j))] for j in range(len(out))])
+    def drop(s, plane, pts, side=1):
+        """Points given in metres on a flat view -> surface. plane: side (x,z), top (x,y), back or front (y,z)"""
+        ax = dict(side=(0, 2), top=(0, 1), back=(1, 2), front=(1, 2))[plane]; look = dict(side=(1, 1), top=(2, 1), back=(0, -1), front=(0, 1))[plane]; T = s.v0[s.f0][:, :, ax]; lo, hi = T.min(1), T.max(1); out = []
+        for p in pts:
+            p = np.array((abs(p[0]) if plane in ("back", "front") else p[0], abs(p[1]) if plane == "top" else p[1])); i = np.where((lo <= p + 1e-4).all(1) & (hi >= p - 1e-4).all(1))[0]; a, b, c = T[i, 0], T[i, 1], T[i, 2]; D = X2(b - a, c - a); D = np.where(np.abs(D) < 1e-12, 1e-12, D); l1 = X2(c - b, p - b) / D; l2 = X2(a - c, p - c) / D; L = np.stack([l1, l2, 1 - l1 - l2], 1); ok = (L > -1e-3).all(1)
+            if not ok.any(): out.append(None); continue
+            i, L = i[ok], L[ok]; z = (L * s.v0[s.f0[i]][:, :, look[0]]).sum(1) * look[1]; k = z.argmax(); out.append(L[k] @ s.v0[s.f0[i[k]]])
+        good = [j for j, o in enumerate(out) if o is not None]; return np.array([out[min(good, key=lambda g: abs(g - j))] for j in range(len(out))])
+    # distances on the skin, measured on the untouched surface
+    def dist(s, line, closed=False):
+        L = np.r_[line, line[:1]] if closed else line; t = [L[:1]]
+        for a, b in zip(L[:-1], L[1:]): k = max(1, int(np.linalg.norm(b - a) / .003)); t.append(a + (b - a) * (np.arange(1, k + 1) / k)[:, None])
+        t = np.concatenate(t); d, i = cKDTree(t).query(s.v0, distance_upper_bound=.25); i = np.clip(i, 1, len(t) - 2); a, b = t[i - 1], t[i + 1]; e = b - a; u = np.clip(((s.v0 - a) * e).sum(1) / ((e * e).sum(1) + 1e-12), 0, 1); w = s.v0 - a - e * u[:, None]; d2 = np.linalg.norm(w, axis=1); s.sign = np.where((w * np.cross(e, s.n0)).sum(1) >= 0, 1., -1.); return np.where(d < .2, np.minimum(d, d2), .25)
+    def inside(s, poly, pts):
+        r = np.zeros(len(pts), bool); x, y = pts.T; P = np.r_[poly, poly[:1]]
+        for (a, b), (c, d) in zip(P[:-1], P[1:]): k = (b > y) != (d > y); r ^= k & (x < a + (y - b) * (c - a) / (d - b if d != b else 1e-12))
+        return r
+    def area(s, view, pts, mid=False, plane=None, where=None):
+        """Signed distance to an outline (+ inside). view B/F: traced pixels; else metres. mid: the outline is half of a shape that crosses the middle"""
+        q = bow(pts) if mid else ring(pts)
+        if view in "BF": L = s.cast(view, q); vis = s.seen(view)
+        else: L = s.drop(view, q); plane = view; vis = np.ones(len(s.v0), bool)
+        ax = dict(side=(0, 2), top=(0, 1), back=(1, 2), front=(1, 2))[plane] if plane else None
+        if mid:
+            L[0, 1] = L[-1, 1] = 0; d = s.dist(L)
+            o = L[:, ax].copy(); k = np.array((1, -1)) if plane == "top" else np.array((-1, 1)); poly = np.r_[o, o[::-1] * k]; r = s.inside(poly, s.v0[:, ax])
+        else:
+            d = s.dist(L, True); r = s.inside(L[:, ax], s.v0[:, ax]) if plane else s.inside(q, s.screen(view)[0])
+        N = s.n0; face = dict(side=N[:, 1] > .1, top=N[:, 2] > .1, back=N[:, 0] < -.05, front=N[:, 0] > .05).get(plane, vis); r &= face
+        if where is not None: r &= where(s.v0)
+        return np.where(r, d, -d)
+    def seen(s, w): p = np.array(s.cams[w + "_cam"]); import math; from scipy.spatial.transform import Rotation as Ro; R = Ro.from_rotvec(p[:3]).as_matrix(); c = -R.T @ p[3:6] * (1, float(s.cams[w + "_side"]), 1); return ((c - s.v0) * s.n0).sum(1) > 0
+    def line(s, view, pts, closed=False):
+        q = ring(pts) if closed else bow(pts); return s.dist(s.cast(view, q) if view in "BF" else s.drop(view, q), closed)
+    # cutting
+    def split(s, h, near=None):
+        r = s.split_(h, near); return r
+    def split_(s, h, near=None):
+        """Cuts every triangle along h = 0, so an edge is exactly where it should be. near: cut only where this is under 4 cm"""
+        h = np.where(np.abs(h) < 4e-4, 0, h); g = np.sign(h)[s.f]; cut = (g.min(1) < 0) & (g.max(1) > 0)
+        if near is not None: cut &= near[s.f].min(1) < .04
+        if not cut.any(): return s
+        F = s.f[cut]; mm = s.m[cut]; E = np.sort(np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]), 1); u, inv = np.unique(E, axis=0, return_inverse=True); inv = inv.ravel().reshape(3, -1).T; x = np.sign(h[u[:, 0]]) * np.sign(h[u[:, 1]]) < 0
+        if near is not None: x &= near[u].max(1) < .04
+        ix = np.full(len(u), -1); ix[x] = len(s.v) + np.arange(x.sum()); a, b = u[x].T; t = (h[a] / (h[a] - h[b]))[:, None]; mix = lambda A: np.r_[A, A[a] * (1 - t) + A[b] * t]
+        s.v, s.v0, s.n, s.n0 = mix(s.v), mix(s.v0), mix(s.n), mix(s.n0); s.n0 /= np.linalg.norm(s.n0, axis=1, keepdims=True); X = ix[inv]; c = X >= 0; k = c.sum(1); new, nm = [F[k == 0]], [mm[k == 0]]
+        q = np.where(k == 1)[0]; e = c[q].argmax(1); A, B, C = F[q, e], F[q, (e + 1) % 3], F[q, (e + 2) % 3]; Y = X[q, e]; new += [np.stack([A, Y, C], 1), np.stack([Y, B, C], 1)]; nm += [mm[q]] * 2
+        q = np.where(k == 2)[0]; e = (c[q].argmin(1) + 2) % 3; A, B, C = F[q, e], F[q, (e + 1) % 3], F[q, (e + 2) % 3]; Y, Z = X[q, e], X[q, (e + 2) % 3]; new += [np.stack([A, Y, Z], 1), np.stack([Y, B, C], 1), np.stack([Y, C, Z], 1)]; nm += [mm[q]] * 3
+        s.f = np.r_[s.f[~cut], np.concatenate(new)]; s.m = np.r_[s.m[~cut], np.concatenate(nm)]; s.cache = {}; s.f0 = s.f; return s
+    def mat(s, name):
+        if name not in s.mats: s.mats.append(name)
+        return s.mats.index(name)
+    def side_of(s, h): return h[s.f].sum(1) > 0
+    def push(s, d): s.v = s.v - s.n0 * d[:, None]
+    def region(s, field, name=None, deep=0., wall=.003, soft=0, only=None):
+        """field: a function giving the signed distance. The inside gets the material and sinks by deep (metres) over a small wall"""
+        h = field(); s.split(h, np.abs(h) * .5); h = field()
+        if deep and not soft: s.split(h - wall, np.abs(h) * .5); h = field()
+        if name is not None:
+            k = s.side_of(h); k = k & only(s) if only else k; s.m[k] = s.mat(name)
+        if deep: s.push(deep * (np.clip(h / wall, 0, 1) if not soft else smooth(0, soft, h)))
+        return s
+    def gap(s, field, w=.0022, deep=.008, name="gap"):
+        """A narrow gap between two panels, with softly rolled edges"""
+        for k in (0, w + .003, -w - .003, w, -w, w * .55, -w * .55): d = field(); s.split(d * s.sign - k, d * .75)
+        h = field(); s.push(deep * np.interp(h, (w * .55, w), (1, .12)) + .0009 * np.interp(h, (w, w + .003), (1, 0)) * (h > w)); k = (h[s.f].mean(1) < w * .8); s.m[k] = s.mat(name); return s
+    def strip(s, field, w, high, name):
+        """A moulding that stands a little proud of the skin"""
+        for k in (0, w, -w, w * .6, -w * .6): d = field(); s.split(d * s.sign - k, d * .75)
+        h = field(); s.push(-high * np.interp(h, (w * .6, w), (1, 0))); k = h[s.f].mean(1) < w * .9; s.m[k] = s.mat(name); return s
+    def fold(s, field, high, wide):
+        """A pressed line in the metal: sharp on top, soft to both sides"""
+        d = field(); s.split(d * s.sign, d * .6); d = field(); s.push(-high * np.exp(-d / wide)); return s
+    def fine(s, where, step):
+        """Smaller triangles in one place"""
+        for ax in (1, 2, 0):
+            a = s.v0[where(s.v0)][:, ax]
+            if not len(a) or ax == 0 and np.ptp(a) < .1: continue
+            for c in np.arange(a.min() + step / 2, a.max(), step): s.split(s.v0[:, ax] - c, np.where(where(s.v0), 0., 1.))
+        return s
+    def whole(s):
+        """Both halves"""
+        k = len(s.v); md = np.abs(s.v0[:, 1]) < 1e-6; s.v[md, 1] = 0; ix = np.where(md, np.arange(k), k + np.cumsum(~md) - 1); v = np.r_[s.v, s.v[~md] * (1, -1, 1)]; f = np.r_[s.f, ix[s.f][:, ::-1]]; return v, f, np.r_[s.m, s.m]
