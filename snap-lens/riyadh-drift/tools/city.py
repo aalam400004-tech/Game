@@ -46,8 +46,8 @@ def block(x, y, w, d, h, mat, slope=0): return rings("b", [(0, rect(x, y, w, d))
 def place(o, x, y, turn=0): o.location = (x, y, 0); o.rotation_euler[2] = math.radians(turn); return o
 def kingdom(x, y, turn=0):
     """302 m: two curved faces that lean together, the big opening above and the bridge on top"""
-    M = facade("kt", "#DCE9F0", "#5E93B8", 4, 2.4, .2, .12, .55, on=.3, glow="#CFE8FF", power=1.3); E = bpy.data.objects.new("kingdom", None); link(E); H = 300; Z0 = 186; N, U = 90, 12
-    wide = lambda z: 37 + 5 * math.sin(math.pi * min(1, z / H * 1.05)) - 9 * (z / H) ** 3; deep = lambda z: 19 - 9 * (z / H) ** 1.6; hole = lambda z: 0 if z <= Z0 else (wide(z) - 5) * ((z - Z0) / (H - Z0)) ** .47
+    M = facade("kt", "#DCE9F0", "#5E93B8", 4, 2.4, .2, .12, .55, on=.3, glow="#CFE8FF", power=1.3); E = bpy.data.objects.new("kingdom", None); link(E); H = 300; Z0 = 196; N, U = 90, 12
+    wide = lambda z: 37 + 5 * math.sin(math.pi * min(1, z / H * 1.05)) - 9 * (z / H) ** 3; deep = lambda z: 19 - 9 * (z / H) ** 1.6; hole = lambda z: 0 if z <= Z0 else (wide(z) - 7.5) * ((z - Z0) / (H - Z0)) ** .42
     Y = lambda X, z: deep(z) * (1 - (X / (wide(z) + 1.2)) ** 2) + .4
     zs = sorted([H * j / N for j in range(N + 1)] + [Z0 + .5, Z0 + 1.5, Z0 + 3])
     for s in (1, -1):
@@ -70,11 +70,15 @@ def kingdom(x, y, turn=0):
 def poly(n, r, turn=0, sx=1, sy=1): return [(math.cos(2 * math.pi * i / n + turn) * r * sx, math.sin(2 * math.pi * i / n + turn) * r * sy) for i in range(n)]
 def pif(x, y):
     """385 m: the cut crystal of KAFD"""
-    M = facade("pif", "#C9DDEA", "#3F7099", 4, 3, .14, .1, .6, on=.38, glow="#BFE0FF", power=1.6)
+    M = facade("pif", "#C9DDEA", "#3F7099", 4, 3, .14, .1, .6, on=.42, glow="#9FD4FF", power=1.3)
+    
+    if HAZE["night"]:
+        E = material("led", "#8FD0FF", emit=5); R = [(0, poly(8, 27.3, .2)), (70, poly(8, 34.3, .5)), (190, poly(8, 33.3, .85)), (300, poly(8, 27.3, 1.15)), (372, poly(8, 15.3, 1.4))]
+        for i in range(0, 8, 2): cars.tube(E, [(x + r[i][0], y + r[i][1], z) for z, r in R], .55)
     return place(rings("pif", [(0, poly(8, 27, .2)), (70, poly(8, 34, .5)), (190, poly(8, 33, .85)), (300, poly(8, 27, 1.15)), ((lambda X, Y: 372 + X * .9), poly(8, 15, 1.4))], M), x, y)
 def kafd(x, y, k=1):
     """The group around the PIF tower, in the places the map gives (metres from PIF)"""
-    A = facade("ka", "#E3E6E4", "#5B7F93", 4, 3, .22, .18, .4, glow="#FFE2B0"); B = facade("kb", "#D2BE9E", "#6F8792", 4, 4, .3, .3, .2, glow="#FFD48A"); C = facade("kc", "#AFC4CE", "#33566E", 4, 2.5, .16, .12, .6, glow="#CFE8FF"); pif(x, y)
+    A = facade("ka", "#E3E6E4", "#5B7F93", 4, 3, .22, .18, .4, on=.2, glow="#FFE2B0", power=.9); B = facade("kb", "#D2BE9E", "#6F8792", 4, 4, .3, .3, .2, on=.2, glow="#FFD48A", power=.9); C = facade("kc", "#AFC4CE", "#33566E", 4, 2.5, .16, .12, .6, on=.2, glow="#CFE8FF", power=.9); pif(x, y)
     def t(dx, dy, w, h, mat, turn=0, slope=40, top=.8): place(rings("t", [(0, poly(4, w * .72, math.pi / 4)), (h * .55, poly(4, w * .78, math.pi / 4 + .12)), ((lambda X, Y: h - slope / 2 + slope * (X + w / 2) / w), poly(4, w * .72 * top, math.pi / 4 + .2))], mat), x + dx, y + dy, turn)
     t(-84, -81, 46, 304, C, 20, 46, .7); t(-12, -134, 42, 264, A, -10, 30, .85); t(77, -124, 44, 231, B, 30, 26, .9); t(112, -30, 44, 200, A, 8, 40, .8); t(-154, -48, 40, 135, B, 12, 20, 1)
     t(-37, 153, 40, 105, A, 25, 14); t(-68, 484, 40, 126, B); t(5, 489, 42, 160, C, 10); t(-55, 728, 44, 182, A, 20); t(-125, -215, 44, 102, A, 8, 18); t(-137, -292, 42, 98, B, 15, 14); t(-126, -337, 46, 145, C, 5, 30)
@@ -86,13 +90,14 @@ def faisaliah(x, y):
     bpy.ops.mesh.primitive_uv_sphere_add(radius=10.5, location=(0, 0, 190)); g = bpy.context.object; bpy.ops.object.shade_smooth(); g.data.materials.append(haze(material("gold", "#F2A93B", .2, metal=.7, emit=(1.5 if HAZE["night"] else .15)))); g.parent = E; return place(E, x, y)
 def houses(cells, seed=1, lo=10, hi=34):
     """Sand coloured buildings on [(x, y, w, d)]"""
-    R = random.Random(seed); M = [facade(f"h{i}", w, g, 3.6, 3.4, .45, .7, 0, on=.4, power=1.6) for i, (w, g) in enumerate((("#E9D6B4", "#6C7B85"), ("#DCC19A", "#5D6C76"), ("#F2E7D3", "#7A8C96"), ("#CDB290", "#54626B"), ("#E3DAD0", "#5A7C92")))]
+    R = random.Random(seed); M = [facade(f"h{i}", w, g, 3.6, 3.4, .45, .7, 0, on=.25, power=.8) for i, (w, g) in enumerate((("#E9D6B4", "#6C7B85"), ("#DCC19A", "#5D6C76"), ("#F2E7D3", "#7A8C96"), ("#CDB290", "#54626B"), ("#E3DAD0", "#5A7C92")))]
     for x, y, w, d in cells: h = R.uniform(lo, hi); block(x, y, w, d, h, R.choice(M)); block(x + w * .1, y, w * .4, d * .4, h + 3, M[0])
 def palm_mesh():
     """One palm, used again and again"""
-    T = haze(material("trunk", "#8A6238", .9)); L = haze(material("leaf", "#5E8C3A", .6)); objs = [cars.tube(T, [(0, 0, 0), (.15, 0, 3), (.1, 0, 6.6)], .2)]; v, f = [], []
-    for k in range(17):
-        a = k * 2.4; up = .9 - .1 * k; n = 9; base = len(v)
+    T = haze(material("trunk", "#8A6238", .9)); L = haze(material("leaf", "#4F7A34", .6)); objs = [cars.tube(T, [(0, 0, 0), (.15, 0, 3), (.1, 0, 6.6)], .2)]; v, f = [], []
+    active(objs[0]); bpy.ops.object.convert(target="MESH"); objs = [bpy.context.object]
+    for k in range(22):
+        a = k * 2.4; up = 1.0 - .085 * k; n = 9; base = len(v)
         for i in range(n + 1):
             t = i / n; r = 3.1 * t; z = 6.6 + up * r - 1.5 * t * t * 1.5; w = .42 * math.sin(math.pi * min(1, .12 + t * .9)) + .02
             for s in (-1, 0, 1): v.append((.1 + math.cos(a) * r - math.sin(a) * w * s, math.sin(a) * r + math.cos(a) * w * s, z - abs(s) * .18))
@@ -112,7 +117,7 @@ def flat(pts, w, z, mat):
 def slab(x, y, w, d, z, mat): m = bpy.data.meshes.new("g"); m.from_pydata([(a, b, z) for a, b in rect(x, y, w, d)], [], [(0, 1, 2, 3)]); m.materials.append(mat); return link(bpy.data.objects.new("g", m))
 def asphalt(name="asphalt", col="#4A4A4E"):
     m = material(name, col, .85); t = m.node_tree; n = t.nodes.new("ShaderNodeTexNoise"); n.inputs["Scale"].default_value = .35; n.inputs["Detail"].default_value = 9; p = t.nodes.new("ShaderNodeTexCoord"); t.links.new(p.outputs["Object"], n.inputs["Vector"]); a = rgb(col); t.links.new(mix(t, [c * .75 for c in a[:3]] + [1], [c * 1.3 for c in a[:3]] + [1], n.outputs[0]), t.nodes["Principled BSDF"].inputs["Base Color"]); return haze(m)
-def smoke(puffs, col="#FFFFFF", glow=.35):
+def smoke(puffs, col="#FFFFFF", glow=.12):
     """Round cartoon puffs with soft edges: [(x, y, z, r, how thick)]"""
     for i, (x, y, z, r, k) in enumerate(puffs):
         m = bpy.data.materials.new("puff"); m.use_nodes = True; t = m.node_tree; b = t.nodes["Principled BSDF"]; b.inputs["Base Color"].default_value = rgb(col); b.inputs["Roughness"].default_value = 1; b.inputs["Emission Color"].default_value = rgb(col); b.inputs["Emission Strength"].default_value = glow; w = t.nodes.new("ShaderNodeLayerWeight"); w.inputs[0].default_value = .5; n = t.nodes.new("ShaderNodeTexNoise"); n.inputs["Scale"].default_value = 1.1

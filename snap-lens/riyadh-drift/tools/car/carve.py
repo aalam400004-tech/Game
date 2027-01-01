@@ -28,11 +28,12 @@ def mirror(v, f, n):
 class Sheet:
     """One drawing laid on the car: colour, and how it shines (rough, metal, glow) and how deep it lies"""
     def __init__(s, a0, a1, b0, b1, ppm=900):
-        s.a, s.b, s.p = (a0, a1), (b0, b1), ppm; z = (int((a1 - a0) * ppm), int((b1 - b0) * ppm)); s.c = Image.new("RGBA", z, (0, 0, 0, 0)); s.m = Image.new("RGBA", z, (60, 0, 0, 0)); s.h = Image.new("L", z, 128); s.z = z
+        s.a, s.b, s.p = (a0, a1), (b0, b1), ppm; z = (int((a1 - a0) * ppm), int((b1 - b0) * ppm)); s.c = Image.new("RGBA", z, (0, 0, 0, 0)); s.m = Image.new("RGBA", z, (60, 0, 0, 0)); s.h = Image.new("L", z, 128); s.g = Image.new("L", z, 0); s.z = z
     def xy(s, pts): return [((a - s.a[0]) * s.p, (s.b[1] - b) * s.p) for a, b in pts]
-    def put(s, draw, col, rough=.3, metal=0, glow=0, deep=None):
+    def put(s, draw, col, rough=.3, metal=0, glow=0, deep=None, see=0):
         k = 2; M = Image.new("L", (s.z[0] * k, s.z[1] * k), 0); draw(ImageDraw.Draw(M), k); M = M.resize(s.z, Image.LANCZOS); rgb = tuple(int(col[i:i + 2], 16) for i in (1, 3, 5))
         for im, c in ((s.c, rgb + (255,)), (s.m, (int(rough * 255), int(metal * 255), int(glow * 255), 255))): im.paste(Image.new("RGBA", s.z, c), (0, 0), M)
+        s.g.paste(int(see * 255), (0, 0), M)
         if deep is not None: s.h.paste(int(128 + deep * 127), (0, 0), M)
         return s
     def poly(s, pts, mat, **k): return s.put(lambda d, q: d.polygon([(x * q, y * q) for x, y in s.xy(pts)], fill=255), **{**MAT[mat], **k})
@@ -43,8 +44,8 @@ class Sheet:
         """A shape with a soft edge"""
         def f(d, q): d.polygon([(x * q, y * q) for x, y in s.xy(pts)], fill=255); d._image.paste(d._image.filter(ImageFilter.GaussianBlur(edge * s.p * q)))
         return s.put(f, **{**MAT[mat], **k})
-    def save(s, path): s.c.save(path + "_c.png"); s.m.save(path + "_m.png"); s.h.filter(ImageFilter.GaussianBlur(1.1)).save(path + "_h.png")
-MAT = dict(glass=dict(col="#0B0F13", rough=.03, deep=-.35), black=dict(col="#0A0B0D", rough=.12), matt=dict(col="#16171A", rough=.55), dark=dict(col="#050506", rough=.7, deep=-.6), gap=dict(col="#08090A", rough=.8, deep=-1), chrome=dict(col="#E4E8EC", rough=.08, metal=1, deep=.4), satin=dict(col="#A9AFB6", rough=.25, metal=1, deep=.3), lens=dict(col="#1A2026", rough=.03), lamp=dict(col="#FFFFFF", rough=.05, glow=.35), red=dict(col="#C20812", rough=.04, glow=.10), glow=dict(col="#F0141A", rough=.04, glow=.30), deepred=dict(col="#4C0408", rough=.03), clear=dict(col="#8E959C", rough=.06, metal=.6), amber=dict(col="#F07A12", rough=.05, glow=.08), plate=dict(col="#F4F4F0", rough=.35, deep=.3), silver=dict(col="#BFC5CC", rough=.1, metal=1))
+    def save(s, path): s.c.save(path + "_c.png"); s.m.save(path + "_m.png"); s.g.save(path + "_g.png"); s.h.filter(ImageFilter.GaussianBlur(1.1)).save(path + "_h.png")
+MAT = dict(glass=dict(col="#0B0F13", rough=.03, deep=-.35, see=1), black=dict(col="#0A0B0D", rough=.12), matt=dict(col="#16171A", rough=.55), dark=dict(col="#050506", rough=.7, deep=-.6), gap=dict(col="#08090A", rough=.8, deep=-1), chrome=dict(col="#E4E8EC", rough=.08, metal=1, deep=.4), satin=dict(col="#A9AFB6", rough=.25, metal=1, deep=.3), lens=dict(col="#1A2026", rough=.03), lamp=dict(col="#FFFFFF", rough=.05, glow=.35), red=dict(col="#C20812", rough=.04, glow=.10), glow=dict(col="#F0141A", rough=.04, glow=.30), deepred=dict(col="#4C0408", rough=.03), clear=dict(col="#A4ABB2", rough=.06, metal=.7), amber=dict(col="#F07A12", rough=.05, glow=.08), plate=dict(col="#F4F4F0", rough=.35, deep=.3), silver=dict(col="#BFC5CC", rough=.1, metal=1))
 def bow(*pts, n=14):
     """A curved outline through points (Catmull-Rom); a point given as (x, y, 1) stays a sharp corner"""
     p = [q[:2] for q in pts]; c = [len(q) > 2 for q in pts]; N = len(p); out = []
@@ -67,9 +68,9 @@ def body(k, h=.0105):
         t = (z - top(x) + k["crown"](x) * (y / .9) ** 2) / np.sqrt(1 + np.clip(sl(top, x), -3, 3) ** 2); w = W(x, z); 
         for a in ax: d = np.hypot(x - a, z - R); w = w + k["flare"] * (1 - st(k["arch"] + .01, k["arch"] + .1, d))
         for a, b, l in k["handles"]: w = w + .02 * np.maximum(0, 1 - ((x - a - l / 2) / (l / 2)) ** 4) * np.maximum(0, 1 - ((z - b) / .017) ** 2)
-        s = y - w; f = smax(t, s, k["shoulder"]); front = (x - fx(z) + cf * np.abs(y / .9) ** 2.35 - k["relief"](y, z)) * .9; back = (bx(z) + cb * np.abs(y / .9) ** 3 - x + k["relief_b"](y, z)) * .95
+        s = y - w; f = smax(t, s, k["shoulder"]); dz = k.get("dz", 0); front = (x - fx(z + dz) + cf * np.abs(y / .9) ** 2.35 - k["relief"](y, z + dz)) * .9; back = (bx(z) + cb * np.abs(y / .9) ** 3 - x + k["relief_b"](y, z)) * .95
         f = smax(smax(f, front, k.get("rf", .07)), back, k.get("rb", .04)); f = smax(f, k["floor"](x) - z, .04)
-        g = (z - roof(x + k["bend"] * (y / .7) ** 2 * np.sign(x - k["mid"]) * st(.15, .5, np.abs(x - k["mid"]))) + .05 * (y / .6) ** 2) / np.sqrt(1 + np.clip(sl(roof, x), -2, 2) ** 2); g = smax(g, (y - G(x, z)) * .93, k["edge"]); g = np.maximum(g, .8 - z); g = np.maximum(g, np.maximum(x - k["cabin"][1], k["cabin"][0] - x)); g = smax(g, back, .05); f = smin(f, g, k.get("join", .03))
+        g = (z - roof(x + k["bend"] * (y / .7) ** 2 * np.sign(x - k["mid"]) * st(.15, .5, np.abs(x - k["mid"]))) + k.get("dome", .05) * (y / .6) ** 2) / np.sqrt(1 + np.clip(sl(roof, x), -2, 2) ** 2); g = smax(g, (y - G(x, z)) * .93, k["edge"]); g = np.maximum(g, .8 - z); g = np.maximum(g, np.maximum(x - k["cabin"][1], k["cabin"][0] - x)); g = smax(g, back, .05); f = smin(f, g, k.get("join", .03))
         for a in ax: f = smax(f, -np.maximum(np.hypot(x - a, z - R) - k["arch"], k["well"] - y), .012)
         return f
     v, f, n = mesh(field, (-L - .06, -.02, .1), (L + .06, k["w"] + .09, k["h"] + .05), h); v, f, n = mirror(v, f, n); return v, f, n
