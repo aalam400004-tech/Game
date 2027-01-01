@@ -2,7 +2,6 @@
 import numpy as np, sys, os
 import os; sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../car")); from fit import project
 from scipy.spatial import cKDTree
-CROP = dict(B=(680, 255), F=(45, 250))
 def bow(pts, n=10):
     """A smooth line through points; a third number 1 makes a sharp corner"""
     p = [np.array(q[:2], float) for q in pts]; c = [len(q) > 2 for q in pts]; N = len(p); out = []
@@ -19,7 +18,7 @@ class Skin:
         keep = (v[f][:, :, 1] > -1e-6).all(1); f = f[keep]; u, i = np.unique(f, return_inverse=True); s.v, s.n, s.f = v[u].copy(), n[u].copy(), i.reshape(-1, 3); s.v[np.abs(s.v[:, 1]) < 1e-6, 1] = 0; s.m = np.zeros(len(s.f), int); s.mats = ["paint"]; s.cams = cams; s.v0 = s.v.copy(); s.n0 = s.n.copy(); s.f0 = s.f.copy(); s.cache = {}
     # picture -> surface
     def screen(s, w):
-        if w not in s.cache: p = np.array(s.cams[w + "_cam"]); k = (1, float(s.cams[w + "_side"]), 1); q, d = project(p, s.v0 * k); s.cache[w] = (q - CROP[w]) * 3, d
+        if w not in s.cache: p = np.array(s.cams[w + "_cam"]); k = (1, float(s.cams[w + "_side"]), 1); q, d = project(p, s.v0 * k); s.cache[w] = (q - np.array(s.cams['crop'])['BF'.index(w)]) * 3, d
         return s.cache[w]
     def cast(s, w, pts):
         q, d = s.screen(w); T = q[s.f0]; lo, hi = T.min(1), T.max(1); out = []
@@ -120,3 +119,29 @@ class Skin:
     def whole(s):
         """Both halves"""
         k = len(s.v); md = np.abs(s.v0[:, 1]) < 1e-6; s.v[md, 1] = 0; ix = np.where(md, np.arange(k), k + np.cumsum(~md) - 1); v = np.r_[s.v, s.v[~md] * (1, -1, 1)]; f = np.r_[s.f, ix[s.f][:, ::-1]]; return v, f, np.r_[s.m, s.m]
+
+def honey(y, z, r, wide, bar):
+    """Honeycomb: + inside the holes. r: half the height of a hole, wide: how much longer it is than high"""
+    R = r * 2 / 3 ** .5; a = y / wide; best = np.full(len(y), -1e9)
+    i0 = np.round(a / (1.5 * R))
+    for di in (-1, 0, 1): i = i0 + di; off = r * (i % 2); j = np.round((z - off) / (2 * r)); da = np.abs(a - 1.5 * R * i); db = np.abs(z - off - 2 * r * j); best = np.maximum(best, r - np.maximum(db, db / 2 + da * 3 ** .5 / 2))
+    return best - bar
+def net(s, G, field, step, where, deep=.028, edge=.010, mat="matt"):
+    """Cuts a pattern of holes into an area G"""
+    s.fine(where, step); s.h = np.minimum(field(s.v0), G() - edge); near = lambda: -np.minimum(G(), 0); s.split(s.h, near()); s.split(s.h - .005, near()); h = s.h; k = h[s.f].mean(1) > 0; s.m[k] = s.mat(mat); s.push(deep * np.clip(h / .005, 0, 1))
+def arches(s, xs, zc, r):
+    for x in xs:
+        s.h = np.where(s.v0[:, 1] > .45, r - np.hypot(s.v0[:, 0] - x, s.v0[:, 2] - zc), -1.); s.split(s.h); k = s.side_of(s.h); s.f = s.f[~k]; s.m = s.m[~k]; s.f0 = s.f; s.push(-.006 * np.exp(np.minimum(s.h, 0) / .018) * (s.h < .02))
+def tools(s):
+    """Short names used by every car's details()"""
+    return (lambda *p, **k: (lambda: s.area("B", p, **k))), (lambda *p, **k: (lambda: s.area("F", p, **k))), (lambda *p, **k: (lambda: s.line("B", p, **k))), (lambda *p, **k: (lambda: s.line("F", p, **k))), (lambda *p, where=None: (lambda: s.area("top", p, mid=True, where=where)))
+
+def onside(s, *parts):
+    """An outline on the car's side, each stretch traced in the view that sees it best: ("F", points), ("B", points) -> points in metres"""
+    out = []
+    for w, p in parts: L = s.cast(w, [q[:2] for q in p]); out += [(a[0], a[2], *q[2:]) for a, q in zip(L, p)]
+    return lambda: s.area("side", out)
+def swell(s, pts, high, up, down, a, b, fa=.3, fb=.3):
+    """A long soft rise (high > 0) or hollow along a line (x, z) on the side, fading out at both ends"""
+    from scipy.interpolate import PchipInterpolator as PC
+    x, y, z = s.v0.T; p = sorted(pts); t = z - PC(*zip(*p))(np.clip(x, p[0][0], p[-1][0])); w = np.clip((x - a) / fa, 0, 1) * np.clip((b - x) / fb, 0, 1); w = w * w * (3 - 2 * w); s.push(-high * np.exp(-(t / np.where(t > 0, up, down)) ** 2) * w * np.clip((s.n0[:, 1] - .3) / .3, 0, 1))

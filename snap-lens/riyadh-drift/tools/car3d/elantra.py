@@ -117,8 +117,8 @@ def details(s):
 from bolts import *
 def parts(s):
     out = []; on = lambda x, z: s.drop("side", [(x, z)])[0]
-    for x, z in HANDLES: p = on(x, z); out += both(blob(p + (0, .012, 0), (.105, .012, .014), 3.2), "paint")
+    for x, z in HANDLES: p = on(x, z); out += both(blob(p + (0, .016, 0), (.115, .018, .020), 3.2), "paint")
     out += both(blob((.735, .965, 1.005), (.085, .115, .070), 2.7, lean=(-.25, .12)), "paint"); out += both(blob((.665, .965, 1.004), (.022, .100, .057), 3, lean=(-.25, .12)), "glass"); out += both(blob((.735, .955, .955), (.075, .105, .030), 2.6, lean=(-.25, .1)), "black"); out += both(blob((.755, .85, .955), (.040, .075, .018), 3), "black")
-    f = s.drop("top", [(-1.03, 0)])[0]; out.append(fin(f, .17, .030, .062) + ("paint",))
+    f = s.drop("top", [(-1.03, 0)])[0]; out.append(fin(f, .19, .042, .072) + ("paint",))
     out += plate(s.cast("B", [(1465, 548), (1480, 610)]), -1); out += plate(s.cast("F", [(1467, 578), (1467, 642)]), 1)
     out += under((1.366, -1.345), .33, .378); [out.extend(wheel((x, sd * .80, .326), sd)) for x in (1.366, -1.345) for sd in (1, -1)]; return out

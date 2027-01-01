@@ -9,4 +9,4 @@ s = Skin(v, n, f, np.load(os.path.join(os.path.dirname(os.path.abspath(__file__)
 parts = K.parts(s) if hasattr(K, "parts") else []
 for pv, pf, pm in parts:
     f = np.r_[f, pf + len(v)]; v = np.r_[v, pv]; mats += [pm] if pm not in mats else []; mm = np.r_[mm, np.full(len(pf), mats.index(pm))]
-print(len(f), "triangles", [(a, int((mm == i).sum())) for i, a in enumerate(mats)], "%.0f s" % (time.time() - t)); np.savez(out, v=v, n=normals(v, f), f=f, m=mm, mats=mats)
+print(len(f), "triangles", [(a, int((mm == i).sum())) for i, a in enumerate(mats)], "%.0f s" % (time.time() - t)); np.savez(out, v=v, n=normals(v, f), f=f, m=mm, mats=mats, cam=os.path.abspath(f'cam_{name}.npz'))

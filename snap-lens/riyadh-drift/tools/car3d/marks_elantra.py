@@ -1,5 +1,5 @@
 """Points read from the owner's catalogue picture. name: (guess x, y, z in metres, +y is the side we see), B pixel, F pixel (3x crops)"""
-CROP = dict(B=(680, 255), F=(45, 250)); PP = dict(B=(1008, 385), F=(336, 385)); N = None
+CROP = dict(B=(680, 255), F=(45, 250)); PP = dict(B=(1008, 385), F=(336, 385)); N = None; SIDE = dict(F=-1, B=1)
 M = {
  "fwheel": ((1.36, .89, .325), (131, 535), (838, 690)), "rwheel": ((-1.36, .89, .325), (826, 672), (152, 553)),
  "fground": ((1.36, .80, 0), (180, 683), (905, 881)), "rground": ((-1.36, .80, 0), (892, 857), (200, 704)),
