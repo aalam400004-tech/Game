@@ -80,12 +80,9 @@ import bmesh
 facts = {}
 for o in done:
     b = bmesh.new(); b.from_mesh(o.data); bmesh.ops.triangulate(b, faces=b.faces); bmesh.ops.recalc_face_normals(b, faces=b.faces) if o.name != "palm" else None; b.to_mesh(o.data); b.free(); facts[o.name] = dict(triangles=len(o.data.polygons), size=[round(a, 1) for a in o.dimensions])
-MAT.use_backface_culling = False; bpy.ops.object.select_all(action="SELECT"); bpy.ops.export_scene.gltf(filepath=out + "/city.glb", export_format="GLB", use_selection=True, export_yup=True, export_image_format="NONE"); json.dump(facts, open(out + "/city.json", "w"), indent=1); print("CITY", facts, sum(a["triangles"] for a in facts.values()))
-for k in ("day", "night"):
-    TEX.image = bpy.data.images.load(f"{out}/city_{k}.png"); s = bpy.context.scene; s.cycles.samples = 12; s.render.resolution_x, s.render.resolution_y = 1100, 600; s.render.film_transparent = False; x = 0
-    if k == "day":
-        city.HAZE["night"] = False; world("#2F7FD0", "#A9D3EE", "#E6EFEF", .9, (50, 215), 3, "#FFF3DC"); slab(0, 0, 6000, 6000, -.05, material("sand", "#E2C594", .95))
-        for o, X, Y, Sc in zip(done, (-60, 120, 260, -75, -60, -95, -45, 10, 60, 110, 160), (500, 560, 520, -60, -60, 60, 70, 80, 90, 90, 90), (1,) * 11): o.location = (X, Y, 0)
-        c = bpy.data.cameras.new("c"); c.lens = 30; c.clip_end = 9000; co = link(bpy.data.objects.new("c", c)); s.camera = co; co.location = (20, -110, 14); co.rotation_euler = (V((40, 300, 110)) - co.location).to_track_quat("-Z", "Y").to_euler()
-    else: MAT.node_tree.links.new(TEX.outputs[0], MAT.node_tree.nodes["Principled BSDF"].inputs["Emission Color"]); MAT.node_tree.nodes["Principled BSDF"].inputs["Emission Strength"].default_value = .9; world("#0A1230", "#1E2F60", "#5C5796", .5, (38, 200), .1, "#9DB8FF", 3)
-    render(f"/tmp/city_{k}.png")
+MAT.use_backface_culling = False; bpy.ops.object.select_all(action="SELECT"); bpy.ops.export_scene.gltf(filepath=out + "/city.glb", export_format="GLB", use_selection=True, export_yup=True, export_image_format="NONE"); json.dump(dict(parts=facts, tiles={k: [a + 2, b + 2, c - a - 4, d - b - 4] for k, (a, b, c, d) in T.items()}, note="tiles are x, y, width, height in pixels of the 1024 picture, from its top left. h0 to h5: whole walls, 6 windows wide (h0 24 m x 14 m and so on, see house1 to house6); pod: a low wide wall; roof, sand, trunk, leaf: one plain colour. Parts are real metres on their own origin, y up, front +Z"), open(out + "/city.json", "w"), indent=1); print("CITY", facts, sum(a["triangles"] for a in facts.values()))
+if os.environ.get("LOOK"):
+    s = bpy.context.scene; s.cycles.samples = 10; s.render.resolution_x, s.render.resolution_y = 1100, 600; s.render.film_transparent = False; city.HAZE["night"] = False; world("#2F7FD0", "#A9D3EE", "#E6EFEF", .9, (50, 215), 3, "#FFF3DC"); slab(0, 0, 6000, 6000, -.05, material("sand", "#E2C594", .95)); c = bpy.data.cameras.new("c"); c.clip_end = 9000; co = link(bpy.data.objects.new("c", c)); s.camera = co
+    for k, lens, eye, to, where in (("far", 30, (0, -700, 20), (0, 0, 150), dict(kingdom=(-330, 0), kafd=(0, 0), faisaliah=(330, 0))), ("near", 30, (0, -62, 5), (0, 0, 11), dict(palm=(-4, -35), lamp=(4, -35), house1=(-75, 0), house2=(-45, 0), house3=(-15, 0), house4=(15, 0), house5=(45, 0), house6=(77, 0)))):
+        for o in done: o.location = (*where.get(o.name, (0, 5000)), 0)
+        c.lens = lens if k == "far" else 20; co.location = eye; co.rotation_euler = (V(to) - V(eye)).to_track_quat("-Z", "Y").to_euler(); render(f"{os.environ['LOOK']}/city_{k}.png")

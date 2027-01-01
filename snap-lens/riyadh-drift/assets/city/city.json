@@ -1,0 +1,227 @@
+{
+ "parts": {
+  "kingdom": {
+   "triangles": 506,
+   "size": [
+    210.0,
+    70.0,
+    304.0
+   ]
+  },
+  "kafd": {
+   "triangles": 232,
+   "size": [
+    323.7,
+    550.4,
+    385.3
+   ]
+  },
+  "faisaliah": {
+   "triangles": 142,
+   "size": [
+    50.3,
+    50.3,
+    262.4
+   ]
+  },
+  "palm": {
+   "triangles": 118,
+   "size": [
+    6.0,
+    6.0,
+    7.2
+   ]
+  },
+  "lamp": {
+   "triangles": 26,
+   "size": [
+    0.3,
+    2.5,
+    10.1
+   ]
+  },
+  "house1": {
+   "triangles": 20,
+   "size": [
+    24.0,
+    20.0,
+    17.0
+   ]
+  },
+  "house2": {
+   "triangles": 20,
+   "size": [
+    20.0,
+    22.0,
+    24.0
+   ]
+  },
+  "house3": {
+   "triangles": 20,
+   "size": [
+    26.0,
+    20.0,
+    31.0
+   ]
+  },
+  "house4": {
+   "triangles": 20,
+   "size": [
+    22.0,
+    24.0,
+    20.0
+   ]
+  },
+  "house5": {
+   "triangles": 20,
+   "size": [
+    24.0,
+    22.0,
+    39.0
+   ]
+  },
+  "house6": {
+   "triangles": 20,
+   "size": [
+    28.0,
+    20.0,
+    27.0
+   ]
+  }
+ },
+ "tiles": {
+  "kingdom": [
+   2,
+   2,
+   252,
+   636
+  ],
+  "pif": [
+   258,
+   2,
+   156,
+   636
+  ],
+  "ka": [
+   418,
+   2,
+   156,
+   476
+  ],
+  "kb": [
+   578,
+   2,
+   156,
+   476
+  ],
+  "kc": [
+   738,
+   2,
+   156,
+   476
+  ],
+  "fa": [
+   898,
+   2,
+   124,
+   476
+  ],
+  "pod": [
+   418,
+   482,
+   604,
+   76
+  ],
+  "h0": [
+   2,
+   642,
+   164,
+   252
+  ],
+  "h1": [
+   172,
+   642,
+   164,
+   252
+  ],
+  "h2": [
+   342,
+   642,
+   164,
+   252
+  ],
+  "h3": [
+   512,
+   642,
+   164,
+   252
+  ],
+  "h4": [
+   682,
+   642,
+   164,
+   252
+  ],
+  "h5": [
+   852,
+   642,
+   164,
+   252
+  ],
+  "trunk": [
+   2,
+   906,
+   56,
+   56
+  ],
+  "leaf": [
+   66,
+   906,
+   56,
+   56
+  ],
+  "roof": [
+   130,
+   906,
+   56,
+   56
+  ],
+  "sand": [
+   194,
+   906,
+   56,
+   56
+  ],
+  "bridge": [
+   258,
+   906,
+   56,
+   56
+  ],
+  "gold": [
+   322,
+   906,
+   56,
+   56
+  ],
+  "beam": [
+   386,
+   906,
+   56,
+   56
+  ],
+  "pole": [
+   450,
+   906,
+   56,
+   56
+  ],
+  "bulb": [
+   514,
+   906,
+   56,
+   56
+  ]
+ },
+ "note": "tiles are x, y, width, height in pixels of the 1024 picture, from its top left. h0 to h5: whole walls, 6 windows wide (h0 24 m x 14 m and so on, see house1 to house6); pod: a low wide wall; roof, sand, trunk, leaf: one plain colour. Parts are real metres on their own origin, y up, front +Z"
+}

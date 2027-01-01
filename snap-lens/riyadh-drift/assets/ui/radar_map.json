@@ -1,0 +1,8 @@
+{
+ "middle": [
+  -1279.5,
+  1064.5
+ ],
+ "metres": 16657.6,
+ "note": "metres of data/streets.json (game metres = these x 0.2). u=(x-middle[0])/metres+0.5, v=(y-middle[1])/metres+0.5, v up"
+}
