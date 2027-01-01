@@ -2,7 +2,7 @@
 import sys, bpy, numpy as np
 from studio import COL
 z = np.load(sys.argv[1], allow_pickle=True); v, f, m, mats = z["v"], z["f"], z["m"], [str(a) for a in z["mats"]]; bpy.ops.wm.read_factory_settings(use_empty=True)
-KIND = dict(paint="paint", glass="glass", lights="lights", ruby="lights_dark", clear="lights_clear", amber="lights_amber", lens="lights_clear", black="trim", chrome="chrome", matt="trim_matt", gap="gap", plate="plate", wheel_tyre="wheel_tyre", wheel_rim="wheel_rim", wheel_rimdark="wheel_dark", wheel_disc="wheel_disc"); M = {}
+KIND = dict(paint="paint", glass="glass", lights="lights", ruby="lights_dark", clear="lights_clear", amber="lights_amber", lens="lights_clear", black="trim", chrome="chrome", tyre="trim_matt", rimdark="trim", steel="steel", wheel_steel="wheel_steel", stripe="stripe", stripe_light="stripe_light", silver="chrome", matt="trim_matt", gap="gap", plate="plate", wheel_tyre="wheel_tyre", wheel_rim="wheel_rim", wheel_rimdark="wheel_dark", wheel_disc="wheel_disc"); M = {}
 def mat(a):
     k = KIND[a]
     if k not in M: q = M[k] = bpy.data.materials.new(k); q.use_nodes = True; B = q.node_tree.nodes["Principled BSDF"]; c, r, t = COL[a.replace("wheel_", "")]; B.inputs["Base Color"].default_value = (*((.8, .8, .8) if a == "paint" else c), 1); B.inputs["Roughness"].default_value = .2 if a == "paint" else max(r, .6) if k in ("trim_matt", "wheel_tyre", "gap") else min(r, .25) if k in ("glass", "trim") or k.startswith("lights") else r; B.inputs["Metallic"].default_value = 0 if a == "paint" else t

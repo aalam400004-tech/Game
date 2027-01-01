@@ -1,7 +1,7 @@
 """python fitcage.py camry elantra : bends a finished car's cage until it meets another car's measured points and its outline in both catalogue views"""
 import sys, importlib, numpy as np, cv2; from cc import *; from skin import project, cKDTree; from scipy.interpolate import RBFInterpolator as RBF
 name, base = sys.argv[1:3]; B = importlib.import_module(base); K = importlib.import_module("marks_" + name); P, Q, sharp, tag, m, cap, crease = B.cage(); M, q = surface(len(P), Q, sharp, 3); S = through(M, P); F = np.r_[q[:, [0, 1, 2]], q[:, [0, 2, 3]]]
-ca, cb = [np.load(f"cam_{n}.npz", allow_pickle=True) for n in (name, base)]; names = lambda c: dict(zip([str(x) for x in c["names"]], c["P"])); a, b = names(ca), names(cb); skip = {"flow", "rlow", "fground", "rground"} | set(getattr(K, "SKIP", ())); mir = np.array((1, -1, 1))
+import os; ca = np.load(f"cam_{name}.npz", allow_pickle=True); cb = np.load(f"cam_{base}.npz", allow_pickle=True) if os.path.exists(f"cam_{base}.npz") else dict(names=[], P=[]); names = lambda c: dict(zip([str(x) for x in c["names"]], c["P"])); a, b = names(ca), names(cb); skip = {"flow", "rlow", "fground", "rground"} | set(getattr(K, "SKIP", ())); mir = np.array((1, -1, 1))
 same = [(b[k], a[k]) for k in a if k in b and k not in skip and k not in getattr(K, "OTHER", ())] + [(np.array(x, float), np.array(y, float)) for x, y in getattr(K, "PAIRS", ())]
 pic = cv2.imread(f"../../data/catalogue/{K.PIC}"); half = dict(F=(0, 672), B=(672, 1344)); hsv = None; out = {}
 for w in "BF":
@@ -9,7 +9,7 @@ for w in "BF":
 def nrm(v): g = np.cross(v[F[:, 1]] - v[F[:, 0]], v[F[:, 2]] - v[F[:, 0]]); n = np.zeros_like(v); [np.add.at(n, F[:, i], g) for i in range(3)]; n /= np.linalg.norm(n, axis=1, keepdims=True) + 1e-12; return n if n[v[:, 0].argmax(), 0] > 0 else -n
 STIFF = float(sys.argv[3]) if len(sys.argv) > 3 else getattr(K, "STIFF", .3) # how stiff the metal is: too soft makes waves
 def bend(src, dst, x, smoothing): src, dst = np.r_[src, src * mir], np.r_[dst, dst * mir]; return x + RBF(src, dst - src, kernel="cubic", smoothing=smoothing, degree=1)(x)
-X = bend(*[np.array(t) for t in zip(*same)], P, STIFF); v_ = M @ S
+X = bend(*[np.array(t) for t in zip(*same)], P, STIFF) if len(same) > 4 else P.copy(); v_ = M @ S
 low = getattr(K, "LOW", .45)
 for it in range(24):
     v = M @ through(M, X); n = nrm(v); src, dst, I0 = [], [], []; err = {}

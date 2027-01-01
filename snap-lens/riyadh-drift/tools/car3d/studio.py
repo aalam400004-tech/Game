@@ -2,8 +2,9 @@
 Views: F and B are the two cameras of the catalogue picture (from fit.npz), or az:el:dist"""
 import sys, bpy, numpy as np, os
 from mathutils import Matrix, Vector
-COL = dict(paint=((.010, .022, .25), .30, .6), glass=((.006, .008, .010), .03, 0), black=((.006, .006, .007), .25, 0), disc=((.30, .30, .31), .35, 1), matt=((.012, .012, .013), .55, 0), lights=((.55, .004, .010), .06, 0), lens=((.35, .37, .40), .04, .2), clear=((.34, .25, .26), .07, .4), chrome=((.75, .77, .8), .08, 1), tyre=((.010, .010, .011), .75, 0), rim=((.36, .36, .37), .28, 1), rimdark=((.02, .02, .022), .35, .3), gap=((.004, .004, .005), .6, 0), plate=((.85, .85, .83), .4, 0), amber=((.75, .20, .03), .08, 0), ruby=((.10, .002, .004), .05, 0))
-PAINT = dict(camry=((.40, .002, .007), .36, .3), accord=((.016, .040, .075), .34, .35), cruiser=((.80, .80, .79), .25, 0), shas=((.62, .53, .38), .3, 0))
+COL = dict(paint=((.010, .022, .25), .30, .6), glass=((.006, .008, .010), .03, 0), black=((.006, .006, .007), .25, 0), disc=((.30, .30, .31), .35, 1), matt=((.012, .012, .013), .55, 0), lights=((.55, .004, .010), .06, 0), lens=((.55, .57, .60), .06, .2), clear=((.34, .25, .26), .07, .4), chrome=((.75, .77, .8), .08, 1), tyre=((.010, .010, .011), .75, 0), rim=((.36, .36, .37), .28, 1), rimdark=((.02, .02, .022), .35, .3), gap=((.004, .004, .005), .6, 0), plate=((.85, .85, .83), .4, 0), amber=((.75, .20, .03), .08, 0), silver=((.50, .51, .52), .24, 1), steel=((.15, .15, .145), .42, .6), stripe=((.075, .030, .020), .35, 0), stripe_light=((.26, .15, .085), .35, 0), ruby=((.10, .002, .004), .05, 0))
+TALL = dict(cruiser=.645, shas=.69)
+PAINT = dict(camry=((.40, .002, .007), .36, .3), accord=((.016, .040, .075), .34, .35), cruiser=((.80, .80, .79), .25, 0), shas=((.56, .41, .225), .32, 0))
 def go(src, out, views, w=1100, fit="", spp=24):
     bpy.ops.wm.read_factory_settings(use_empty=True); S = bpy.context.scene; z = np.load(src, allow_pickle=True); COL['paint'] = PAINT.get(os.path.basename(str(z['cam']))[4:-4], COL['paint']); v, n, f, m, names = z["v"], z["n"], z["f"], z["m"], [str(a) for a in z["mats"]]
     me = bpy.data.meshes.new("car"); me.vertices.add(len(v)); me.vertices.foreach_set("co", v.astype("f4").ravel()); me.loops.add(len(f) * 3); me.loops.foreach_set("vertex_index", f.astype("i4").ravel()); me.polygons.add(len(f)); me.polygons.foreach_set("loop_start", np.arange(0, len(f) * 3, 3, dtype="i4")); me.polygons.foreach_set("material_index", m.astype("i4")); me.update(calc_edges=True); me.polygons.foreach_set("use_smooth", np.ones(len(f), bool)); me.set_sharp_from_angle(angle=.6)
@@ -21,7 +22,7 @@ def go(src, out, views, w=1100, fit="", spp=24):
         S.render.resolution_x = w; S.render.resolution_y = int(w * .5)
         if V in "FB":
             z_ = np.load(str(z['cam'])); p = z_[V + "_cam"]; sd = float(z_[V + "_side"]); t_ = float(np.linalg.norm(p[:3])); R = np.array(Matrix.Rotation(t_, 3, Vector(p[:3] / t_))); R4 = np.eye(4); R4[:3, :3] = np.diag((1, -1, -1)) @ R; R4[:3, 3] = np.diag((1, -1, -1)) @ p[3:6]; c.matrix_world = Matrix(np.linalg.inv(R4).tolist())
-            x0, y0 = z_["crop"]["BF".index(V)]; W0 = 620; C.lens = p[6] * 1000 / W0 * 36; C.shift_x = (x0 + W0 / 2 - p[7]) / W0; C.shift_y = -(y0 + W0 * .25 - p[8]) / W0
+            x0, y0 = z_["crop"]["BF".index(V)]; W0 = 620; H0 = W0 * TALL.get(str(z['cam']).split('cam_')[-1][:-4], .5); S.render.resolution_y = int(w * H0 / W0); C.lens = p[6] * 1000 / W0 * 36; C.shift_x = (x0 + W0 / 2 - p[7]) / W0; C.shift_y = -(y0 + H0 / 2 - p[8]) / W0
         else:
             a, e, d = map(float, V.split(":")[:3]); a, e = np.radians(a), np.radians(e); t = Vector((0, 0, .65)); q = t + Vector((np.cos(a) * np.cos(e), np.sin(a) * np.cos(e), np.sin(e))) * d; c.matrix_world = Matrix.Translation(q) @ (t - q).to_track_quat("-Z", "Y").to_matrix().to_4x4(); C.lens = 50; C.shift_x = C.shift_y = 0
         S.render.filepath = out.replace(".png", f"_{i}.png"); bpy.ops.render.render(write_still=True)

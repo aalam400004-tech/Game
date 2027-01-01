@@ -14,6 +14,7 @@ def ring(pts, n=10):
 X2 = lambda a, b: a[..., 0] * b[..., 1] - a[..., 1] * b[..., 0]
 def smooth(a, b, x): t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
 class Skin:
+    ends = (-1.5, 1.5) # how far back / forward the tail and the nose begin
     def __init__(s, v, n, f, cams):
         keep = (v[f][:, :, 1] > -1e-6).all(1); f = f[keep]; u, i = np.unique(f, return_inverse=True); s.v, s.n, s.f = v[u].copy(), n[u].copy(), i.reshape(-1, 3); s.v[np.abs(s.v[:, 1]) < 1e-6, 1] = 0; s.m = np.zeros(len(s.f), int); s.mats = ["paint"]; s.cams = cams; s.v0 = s.v.copy(); s.n0 = s.n.copy(); s.f0 = s.f.copy(); s.cache = {}
     # picture -> surface
@@ -57,7 +58,7 @@ class Skin:
             o = L[:, ax].copy(); k = np.array((1, -1)) if plane == "top" else np.array((-1, 1)); poly = np.r_[o, o[::-1] * k]; r = s.inside(poly, s.v0[:, ax])
         else:
             d = s.dist(L, True); r = s.inside(L[:, ax], s.v0[:, ax]) if plane else s.inside(q, s.screen(view)[0])
-        N = s.n0; face = dict(side=N[:, 1] > .1, top=N[:, 2] > .1, back=(N[:, 0] < -.05) & (s.v0[:, 0] < -1.5), front=(N[:, 0] > .05) & (s.v0[:, 0] > 1.5)).get(plane, vis); r &= face
+        N = s.n0; face = dict(side=N[:, 1] > .1, top=N[:, 2] > .1, back=(N[:, 0] < -.05) & (s.v0[:, 0] < s.ends[0]), front=(N[:, 0] > .05) & (s.v0[:, 0] > s.ends[1])).get(plane, vis); r &= face
         r &= ((s.v0 > L.min(0) - .08) & (s.v0 < L.max(0) + .08)).all(1) # not what merely lies behind it in the picture
         if where is not None: r &= where(s.v0)
         return np.where(r, d, -d)

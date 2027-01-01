@@ -25,7 +25,7 @@ def prism(poly, y0, y1, side=.004):
     """An outline in the wheel's plane made solid; y1 (each point its own height) is the outer face"""
     poly = np.array(poly, float); n = len(poly); y1 = np.broadcast_to(y1, n); c = poly.mean(0); top = np.stack([poly[:, 0], y1, poly[:, 1]], 1); low = np.stack([poly[:, 0], np.full(n, y0), poly[:, 1]], 1); v = np.r_[top, top, low]; f = [(0, i, i + 1) for i in range(1, n - 1)] + [t for i in range(n) for j in ((i + 1) % n,) for t in ((n + i, 2 * n + i, 2 * n + j), (n + i, 2 * n + j, n + j))]; f = np.array(f)
     a = np.cross(v[f[0][1]] - v[f[0][0]], v[f[0][2]] - v[f[0][0]])[1]; return v, f if a > 0 else f[:, ::-1]
-def wheel(c, side, R=.326, W=.215, rim=.232, spokes=5, turn=0., style="blade"):
+def wheel(c, side, R=.326, W=.215, rim=.232, spokes=5, turn=0., style="blade", spread=5.6, fat=1.):
     """One wheel: tyre with grooves, deep rim, brake disc and twisted two-tone spokes. Faces +y; side -1 is its mirror"""
     h = W / 2; P = []; add = lambda part, m: P.append((part[0], part[1], m))
     groove = [(-h * .55, R), (-h * .55, R - .008), (-h * .45, R - .008), (-h * .45, R), (-.006, R + .001), (-.006, R - .008), (.006, R - .008), (.006, R + .001), (h * .45, R), (h * .45, R - .008), (h * .55, R - .008), (h * .55, R)]
@@ -34,7 +34,7 @@ def wheel(c, side, R=.326, W=.215, rim=.232, spokes=5, turn=0., style="blade"):
     pt = lambda r, a: (r * np.cos(a), r * np.sin(a)); d = np.pi / 180
     for k in range(spokes if style == "fine" else 0): # pairs of thin straight spokes
         a = turn + np.pi / 2 + 2 * np.pi * k / spokes; ro = rim - .010
-        for e, w in ((-1, 1), (1, 1)): i, o = a + e * 5.6 * d, a + e * 6.6 * d; add(prism([pt(.050, i - 5.6 * d), pt(.13, i - 4.0 * d), pt(ro, o - 3.7 * d), pt(ro, o + 3.7 * d), pt(.13, i + 4.0 * d), pt(.050, i + 5.6 * d)], h * .45, [h * .74, h * .80, h * .93, h * .93, h * .80, h * .74]), "rim")
+        for e, w in ((-1, 1), (1, 1)): i, o = a + e * spread * d, a + e * (spread + (spread < 10)) * d; add(prism([pt(.050, i - 5.6 * fat * d), pt(.13, i - 4.0 * fat * d), pt(ro, o - 3.7 * fat * d), pt(ro, o + 3.7 * fat * d), pt(.13, i + 4.0 * fat * d), pt(.050, i + 5.6 * fat * d)], h * .45, [h * .74, h * .80, h * .93, h * .93, h * .80, h * .74]), "rim")
     if style == "fine": add(lathe([(h * .4, .064), (h * .76, .060), (h * .79, .034), (h * .77, .030), (h * .77, 0)], 40), "rim")
     for k in range(spokes if style == "split" else 0): # two-tone split spokes: dark middle between two bright edges
         a = turn + np.pi / 2 + 2 * np.pi * k / spokes; ro = rim - .008
@@ -53,13 +53,41 @@ def wheel(c, side, R=.326, W=.215, rim=.232, spokes=5, turn=0., style="blade"):
             g = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]]); q = v[f].mean(1); k = (g * (q * (1, 0, 1))).sum() + g[:, 1].sum() * .0; f = f if (g[:, 1] * (q[:, 1] > h * .6)).sum() > 0 else f[:, ::-1]
         out.append((v * (1, side, 1) + np.array(c), f if side > 0 else f[:, ::-1], "wheel_" + m))
     return out
-def under(ax, zc, r, s=None):
+def under(ax, zc, r, s=None, h=.24):
     """Dark wheel houses and a floor, so nobody looks through the car"""
     P = []
     for x in ax:
         a = np.linspace(-.35, np.pi + .35, 81); arc = lambda y, k: np.stack([x + k * np.cos(a), np.broadcast_to(y, 81), zc + k * np.sin(a)], 1); rim = .85 if s is None else s.drop('side', np.stack([x + (r + .012) * np.cos(a), np.maximum(zc + (r + .012) * np.sin(a), .22)], 1))[:, 1] - .016; v, f = grid(np.array([arc(.50, .01), arc(.50, r + .004), arc(rim, r + .006)])); n = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]]); f = f if n[:, 1].sum() > 0 else f[:, ::-1]; P += both((v, f), "matt")
-    lo, hi = min(ax), max(ax); return P + [(*box((0, 0, .24), (4.2, 1.0, .06)), "matt"), (*box(((lo + hi) / 2, 0, .24), (hi - lo - 2 * r - .02, 1.66, .06)), "matt")]
+    lo, hi = min(ax), max(ax); return P + [(*box((0, 0, h), (4.2, 1.0, .06)), "matt"), (*box(((lo + hi) / 2, 0, h), (hi - lo - 2 * r - .02, 1.66, .06)), "matt")]
 
-def pipe(c, r, l=.10):
-    """A tail pipe that looks backwards"""
-    v, f = lathe([(-l, r), (0, r), (.003, r - .003), (0, r - .006), (-l, r - .006)], 32); g, q = lathe([(-l * .6, r - .004), (-l * .6, 0)], 32); T = lambda v: np.stack([-v[:, 1], v[:, 0], v[:, 2]], 1) + np.array(c); return [(T(v), f, "chrome"), (T(v), f[:, ::-1], "chrome"), (T(g), q, "gap"), (T(g), q[:, ::-1], "gap")]
+def pipe(c, r, l=.10, m="black"):
+    """A tail pipe that looks backwards: one closed bar with a dark mouth"""
+    c = np.array(c, float); return [(*tube([c + (l, 0, 0), c + (l / 2, 0, 0), c], r, 20), m), (*tube([c, c + (-.002, 0, 0), c + (-.004, 0, 0)], r * .72, 20), "gap")]
+def tube(P, r, n=14, flat=1.):
+    """A bar along a line of points, closed at both ends. flat: how wide against how high"""
+    P = np.array(P, float); T = np.gradient(P, axis=0); T /= np.linalg.norm(T, axis=1, keepdims=True); up = np.where(np.abs(T[:, 2:]) > .9, (1., 0, 0), (0, 0, 1.)); a = np.cross(T, up); a /= np.linalg.norm(a, axis=1, keepdims=True); b = np.cross(a, T); t = np.linspace(0, 2 * np.pi, n + 1)[:-1]; r = np.broadcast_to(r, len(P))[:, None, None]
+    R = P[:, None] + r * (np.cos(t)[None, :, None] * a[:, None] * flat + np.sin(t)[None, :, None] * b[:, None]); R = np.r_[np.repeat(P[:1, None], n, 1), R, np.repeat(P[-1:, None], n, 1)]; v, f = grid(R, close_v=True); q = v[f]; g = np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]); c = np.repeat(np.r_[P[:1], P, P[-1:]], n, 0); w = ((q - c[f]) * g[:, None]).sum(); return v, f if w > 0 else f[:, ::-1]
+
+def ears(p):
+    """Triangles of a flat outline that may also bend inwards"""
+    p = np.array(p, float); i = list(range(len(p))); X = lambda a, b, c: (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]); w = sum(p[j - 1][0] * p[j][1] - p[j][0] * p[j - 1][1] for j in i); i = i if w > 0 else i[::-1]; out = []
+    while len(i) > 3:
+        for k in range(len(i)):
+            a, b, c = i[k - 1], i[k], i[(k + 1) % len(i)]
+            if X(p[a], p[b], p[c]) > 1e-12 and not any(X(p[a], p[b], p[j]) >= 0 and X(p[b], p[c], p[j]) >= 0 and X(p[c], p[a], p[j]) >= 0 for j in i if j not in (a, b, c)): out.append((a, b, c)); i.pop(k); break
+        else: i.pop(0)
+    return out + [tuple(i)]
+def slab(poly, lo, hi, axis="y"):
+    """A plate cut to an outline, from lo to hi along an axis. outline in the other two axes (x,z / y,z / x,y)"""
+    poly = np.array(poly, float); n = len(poly); t = np.array(ears(poly)); k = "xyz".index(axis); o = [j for j in range(3) if j != k]
+    def put(h): v = np.zeros((n, 3)); v[:, o] = poly; v[:, k] = h; return v
+    a, b = put(lo), put(hi); j = np.roll(np.arange(n), -1); i = np.arange(n); side = np.stack([a[i], a[j], b[j], a[i], b[j], b[i]], 1).reshape(-1, 3); v = np.r_[b, a, side]; m = np.arange(2 * n, 2 * n + len(side)).reshape(-1, 3); g = np.cross(b[t[:, 1]] - b[t[:, 0]], b[t[:, 2]] - b[t[:, 0]])[:, k].sum(); top = t if (g > 0) == (hi > lo) else t[:, ::-1]; f = np.r_[top, top[:, ::-1] + n, m]; q = v[m]; nn = np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]); mid = q.mean(1); e = poly[j] - poly[i]; area = sum(poly[r - 1][0] * poly[r][1] - poly[r][0] * poly[r - 1][1] for r in range(n)); out = np.stack([e[:, 1], -e[:, 0]], 1) * np.sign(area); flip = (nn[:, o] * np.repeat(out, 2, 0)).sum(1) < 0; f[2 * len(t):][flip] = f[2 * len(t):][flip][:, ::-1]; return v, f
+def turned(part, R, c=(0, 0, 0)): v, f = part; return v @ np.array(R, float).T + np.array(c), f
+def steel(c, side, R=.40, W=.235, rim=.225):
+    """A working wheel: chunky tyre, pressed steel dish with round holes, dark hub. Faces +y"""
+    h = W / 2; out = []; prof = [(-h * .9, rim - .012), (-h * 1.0, rim + .03), (-h * 1.04, rim + .08), (-h * .98, R - .030), (-h * .82, R - .004), (-h * .5, R), (-h * .5, R - .011), (-h * .40, R - .011), (-h * .40, R), (-.012, R), (-.012, R - .011), (.012, R - .011), (.012, R), (h * .40, R), (h * .40, R - .011), (h * .5, R - .011), (h * .5, R), (h * .82, R - .004), (h * .98, R - .030), (h * 1.04, rim + .08), (h * 1.0, rim + .03), (h * .92, rim + .004), (h * .9, rim - .012)]
+    P = [(lathe(prof, 72), "tyre"), (lathe([(h * .90, rim + .004), (h * .96, rim), (h * .94, rim - .010), (h * .55, rim - .022), (h * .40, rim - .045), (h * .55, .135), (h * .62, .115), (h * .60, .085), (h * .60, 0)], 64), "steel"), (lathe([(-h * .8, rim - .014), (-h * .8, 0)], 48), "rimdark"), (lathe([(h * .55, .062), (h * 1.02, .055), (h * 1.06, .040), (h * 1.06, 0)], 28), "rimdark")]
+    for k in range(16): a = 2 * np.pi * k / 16; v, f = lathe([(h * .44, .0155), (h * .50 + .006, .0155), (h * .50 + .006, 0)], 14); P.append(((v + (.160 * np.cos(a), 0, .160 * np.sin(a)), f), "rimdark"))
+    for k in range(5): a = 2 * np.pi * (k + .25) / 5; v, f = lathe([(h * .5, .012), (h * .74, .011), (h * .74, 0)], 8); P.append(((v + (.088 * np.cos(a), 0, .088 * np.sin(a)), f), "rimdark"))
+    for (v, f), m in P: q = v[f]; g = np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]); k = (g[:, 1] * (q[:, :, 1].mean(1) > h * .42)).sum(); f = f if k > 0 else f[:, ::-1]; out.append((v * (1, side, 1) + np.array(c), f if side > 0 else f[:, ::-1], "wheel_" + m))
+    return out

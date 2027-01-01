@@ -1,7 +1,7 @@
 """python make.py elantra out.npz : the whole car"""
 import sys, os, importlib, numpy as np; from cc import *; from skin import *; import time
 name, out = sys.argv[1:3]; K = importlib.import_module(name); P, Q, sharp, tag, m, cap, crease = K.cage(); getattr(K, "creases", lambda *a: 0)(cap, tag, crease)
-M, q = surface(len(P), Q, sharp, 4); v = M @ through(M, P); f = np.r_[q[:, [0, 1, 2]], q[:, [0, 2, 3]]]
+M, q = surface(len(P), Q, sharp, 4); C = through(M, P); e = getattr(K, "EASE", 1.); v = M @ (P + (C - P) * e); f = np.r_[q[:, [0, 1, 2]], q[:, [0, 2, 3]]]
 def normals(v, f): a = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]]); n = np.zeros_like(v); [np.add.at(n, f[:, i], a) for i in range(3)]; return n / (np.linalg.norm(n, axis=1, keepdims=True) + 1e-12)
 n = normals(v, f); i = np.argmax(v[:, 0])
 if n[i, 0] < 0: f = f[:, ::-1]; n = -n
