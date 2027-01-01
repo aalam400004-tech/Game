@@ -44,9 +44,9 @@ def rings(name, rs, mat, top=True, flat=True):
 rect = lambda x, y, w, d: [(x - w / 2, y - d / 2), (x + w / 2, y - d / 2), (x + w / 2, y + d / 2), (x - w / 2, y + d / 2)]
 def block(x, y, w, d, h, mat, slope=0): return rings("b", [(0, rect(x, y, w, d)), ((lambda X, Y: h + slope * (X - x) / w), rect(x, y, w, d))], mat)
 def place(o, x, y, turn=0): o.location = (x, y, 0); o.rotation_euler[2] = math.radians(turn); return o
-def kingdom(x, y, turn=0):
+def kingdom(x, y, turn=0, N=90, U=12):
     """302 m: two curved faces that lean together, the big opening above and the bridge on top"""
-    M = facade("kt", "#DCE9F0", "#5E93B8", 4, 2.4, .2, .12, .55, on=.3, glow="#CFE8FF", power=1.3); E = bpy.data.objects.new("kingdom", None); link(E); H = 300; Z0 = 196; N, U = 90, 12
+    M = facade("kt", "#DCE9F0", "#5E93B8", 4, 2.4, .2, .12, .55, on=.3, glow="#CFE8FF", power=1.3); E = bpy.data.objects.new("kingdom", None); link(E); H = 300; Z0 = 196
     wide = lambda z: 37 + 5 * math.sin(math.pi * min(1, z / H * 1.05)) - 9 * (z / H) ** 3; deep = lambda z: 19 - 9 * (z / H) ** 1.6; hole = lambda z: 0 if z <= Z0 else (wide(z) - 7.5) * ((z - Z0) / (H - Z0)) ** .42
     Y = lambda X, z: deep(z) * (1 - (X / (wide(z) + 1.2)) ** 2) + .4
     zs = sorted([H * j / N for j in range(N + 1)] + [Z0 + .5, Z0 + 1.5, Z0 + 3])

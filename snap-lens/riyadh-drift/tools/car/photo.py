@@ -22,6 +22,10 @@ def area(shapes, o):
         if isinstance(s, tuple): cv2.ellipse(m, tuple(int(q) for q in z(s[:2])), (int(s[2] / 1.5), int(s[3] / 1.5)), 0, 0, 360, 255, -1)
         else: cv2.fillPoly(m, [np.round(z(s)).astype(np.int32)], 255, cv2.LINE_AA)
     return cv2.resize(m, (1344, 756), interpolation=cv2.INTER_AREA).astype(np.float32) / 255
+# things that stand in front of the body in a photo; they are parts of their own, so the body behind them is filled in
+FRONT = {("shas", "F"): [[(600, 130), (640, 72), (695, 72), (722, 130), (705, 200), (742, 465), (905, 555), (905, 622), (790, 598), (680, 552), (672, 470), (635, 200)], [(528, 328), (618, 328), (648, 410), (648, 498), (600, 498), (532, 448)]], ("shas", "B"): [[(254, 284), (330, 284), (345, 430), (305, 435), (254, 395)]]}
+# pale roofs are paint too
+ROOF = {("camry", "F"): [(715, 97), (770, 62), (900, 50), (1200, 50), (1400, 65), (1190, 92), (1130, 118), (930, 103)], ("camry", "B"): [(445, 122), (560, 80), (700, 62), (1000, 62), (1180, 78), (1000, 105), (905, 148), (870, 145), (650, 128)], ("elantra", "F"): [(618, 88), (560, 47), (680, 40), (900, 52), (1040, 72), (1080, 90), (870, 77)], ("elantra", "B"): [(925, 118), (760, 66), (900, 50), (1150, 62), (1325, 88), (1130, 88), (1000, 100)]}
 def paint_mask(name, im, d, w):
     """Where the photo shows painted metal (not lamps, glass, grille, plates or wheels)"""
     lab = cv2.cvtColor(im.astype(np.float32) / 255, cv2.COLOR_BGR2LAB); L, a, b = lab[..., 0], lab[..., 1], lab[..., 2]; o = V[name, w]["o"]
@@ -30,6 +34,7 @@ def paint_mask(name, im, d, w):
     s = {"camry": st(5, 11, C) * ((H > -30) & (H < 60)), "elantra": st(5, 11, C) * ((H < -35) & (H > -115)), "accord": st(.8, 2, C) * ((H < -40) & (H > -170)) * st(2, 6, L) * car, "shas": st(5, 10, C) * ((H > 55) & (H < 110)) * st(22, 32, L), "cruiser": st(48, 62, L) * (C < 12) * area([CAR[w]], o)}[name]
     s = cv2.GaussianBlur(s.astype(np.float32), (0, 0), .6)
     if (name, w) in NOT: s = s * (1 - area(NOT[name, w], o))
+    if (name, w) in ROOF: s = np.maximum(s, area([ROOF[name, w]], o))
     return np.clip(s, 0, 1)
 def st(a, b, x): t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
 def eye(p): R = cv2.Rodrigues(p[:3])[0]; return -R.T @ p[3:6]
@@ -57,6 +62,7 @@ def cut(name, d, K, fit, info, im):
         lab_ = cv2.cvtColor(im.astype(np.float32) / 255, cv2.COLOR_BGR2LAB); pale = ((lab_[..., 0] > (70 if name == "accord" else 80)) & (np.hypot(lab_[..., 1], lab_[..., 2]) < 4)).astype(np.uint8); n_, l_ = cv2.connectedComponents(pale); m = np.where(l_ == l_[5, 5], 0, m).astype(np.uint8) if name != "cruiser" else m
     if name == "cruiser": m = M | (area(TYRES, K["o"]) > .5).astype(np.uint8)
     m = cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((5, 5), np.uint8)); m = __import__('scipy.ndimage').ndimage.binary_fill_holes(m).astype(np.uint8); n, lab, st_, _ = cv2.connectedComponentsWithStats(m); m = (lab == 1 + np.argmax(st_[1:, 4])).astype(np.uint8) if n > 1 else m; A = cv2.GaussianBlur(cv2.resize(m * 255., None, fx=2, fy=2, interpolation=cv2.INTER_CUBIC), (0, 0), 1.6); A = np.clip((A - 110) * 2.2, 0, 255); y, x = np.where(m); y0, y1, x0, x1 = y.min() * 2 - 6, y.max() * 2 + 8, x.min() * 2 - 6, x.max() * 2 + 8
+    pm = np.load(f"{d}/paint_F.npy"); pm = cv2.resize(pm, None, fx=2, fy=2)[max(y0, 0):y1, max(x0, 0):x1]; cv2.imwrite(f"{d}/cut_mask.png", (np.clip(pm, 0, 1) * 255).astype(np.uint8))
     for i in ["own"] + list(range(8)): z = cv2.imread(f"{d}/flat_F_{i}.png").astype(np.float32); z = np.where(cv2.erode(m, np.ones((3, 3), np.uint8))[..., None] > 0, z, spread(z, cv2.erode(m, np.ones((5, 5), np.uint8)))); z = cv2.resize(z, None, fx=2, fy=2, interpolation=cv2.INTER_CUBIC); z = np.clip(z * 1.6 - cv2.GaussianBlur(z, (0, 0), 1.6) * .6, 0, 255); cv2.imwrite(f"{d}/cut_{i}.png", np.dstack([z, A])[max(y0, 0):y1, max(x0, 0):x1].astype(np.uint8))
 if __name__ == "__main__":
     name, out, cat = sys.argv[1:4]; d = f"{out}/{name}"; fit = np.load(d + "/fit.npz"); info = np.load(d + "/mesh.npz")["info"]; im = cv2.imread(f"{cat}/i-00{NUM[name]}.jpg").astype(np.float32)
@@ -64,6 +70,7 @@ if __name__ == "__main__":
         K = V[name, w]; mask = cv2.imread(f"{d}/mask_{w}.png", 0); u = project(fit[w + "_cam"], fit["v"] * (1, K["side"], 1))[0]; pm = paint_mask(name, im, d, w); np.save(f"{d}/paint_{w}.npy", pm.astype(np.float32)); cv2.imwrite(f"{d}/paint_{w}.png", (pm * 255).astype(np.uint8)); inner = cv2.erode(mask, np.ones((5, 5), np.uint8)); allow = inner.copy()
         if name in ("shas", "cruiser"): g = cv2.cvtColor(im.astype(np.uint8), cv2.COLOR_BGR2GRAY); allow = np.maximum(allow, cv2.erode(((g < (238 if name == "shas" else 205)) * 255).astype(np.uint8), np.ones((3, 3), np.uint8)))
         if name == "cruiser": allow = cv2.erode((area([CAR[w]], K["o"]) > .9).astype(np.uint8) * 255, np.ones((5, 5), np.uint8))
+        if (name, w) in FRONT: allow = np.where(area(FRONT[name, w], K["o"]) > .05, 0, allow).astype(np.uint8)
         # the wheels and their dark arches leave no trace on the paint around them
         from fit import bend_at
         for x in info[3:5]: t = np.linspace(0, 2 * np.pi, 48); a = bend_at(fit, np.array([[x, info[1] * .97, info[5]]]))[0]; k = (.415 if name in "camry elantra accord" else .52); c_ = project(fit[w + "_cam"], np.stack([a[0] + k * np.cos(t), np.full(48, a[1]), a[2] + k * np.sin(t)], 1) * (1, K["side"], 1))[0]; cv2.fillPoly(allow, [np.round(c_).astype(np.int32)], 0)

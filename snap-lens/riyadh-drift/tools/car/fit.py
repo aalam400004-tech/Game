@@ -46,7 +46,7 @@ if __name__ == "__main__":
         for i, w in ((0, "F"), (7, "B")):
             if mids[w]: c = np.r_[p[i:i + 7], centre[w]]; s_ = k(p[14:], sets[w][0]); e.append((project(c, np.array([m[0] for m in mids[w]]) * s_)[0] - mid_to(w, c, sets[w][1] * s_)).ravel())
         return np.concatenate(e)
-    def full(p): return np.r_[err(p), 4 * err_mid(p), 25 * np.log(p[[5, 12]] / 12), 60 * (p[14:] - 1)]
+    def full(p): return np.r_[err(p), 4 * err_mid(p), 25 * np.log(p[[5, 12]] / 12), (400 if name == "cruiser" else 60) * (p[14:] - 1)]
     p0 = np.r_[start(sets["F"][0]["side"], "F", 0), start(sets["B"][0]["side"], "B", 0), 1, 1]; r = least_squares(full, p0, loss="soft_l1", f_scale=8, x_scale=np.r_[np.tile(np.r_[.05, .05, .05, .1, .1, .5, .1], 2), .05, .05], max_nfev=4000); E = err(r.x).reshape(-1, 2); print(name, "length x%.3f width x%.3f" % tuple(r.x[14:])); i = 0
     for j, w in ((0, "F"), (7, "B")):
         K, P3, P2 = sets[w]; e = E[i:i + len(P2)]; i += len(P2); d = np.hypot(*e.T); p = np.r_[r.x[j:j + 7], centre[w]]; print(" ", w, "zoom %.2f depth %.1f mean %.1f worst %.1f px" % (p[6], p[5], d.mean(), d.max()), "|", *[f"{(K['m'][t][:-2] if t < len(K['m']) else 'rim')} {np.round(e[t])}" for t in np.argsort(-d)[:4]])

@@ -155,7 +155,7 @@ def copy(name, key="own"):
     for q in [o] + loose: b = len(P); P += verts(q); F_ += [[b + i for i in p.vertices] for p in q.data.polygons]
     tree = BVHTree.FromPolygons(P, F_); wear(name, d, key, o, tree, fit); o.data.materials.clear(); o.data.materials.append(suit(name, d, key, col, metal, True))
     for q in dress:
-        if name == "shas" or mat(q) is M["body"]: wear(name, d, key, q, tree, fit); base = tuple(mat(q).node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value); q.data.materials[0] = suit(name, d, key, base, 0, False)
+        if mat(q) is M["body"] or (name == "shas" and mat(q) in (M["gun"], M["red"], M["amber"], M["white"], M["plate"], M["glass2"], M["steel"])): wear(name, d, key, q, tree, fit); base = tuple(mat(q).node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value); q.data.materials[0] = suit(name, d, key, base, 0, False)
     E = link(bpy.data.objects.new(name + "_car", None))
     for q in set(bpy.data.objects) - had - {E}:
         if q.parent is None: q.parent = E
