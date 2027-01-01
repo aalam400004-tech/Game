@@ -21,14 +21,12 @@ def scene(n_samples, w, h, pc):
     for o in [o for o in bpy.data.objects if o.type == "LIGHT"]: bpy.data.objects.remove(o)
     studio(); floor()
 if __name__ == "__main__":
+    import numpy as np
+    from mathutils import Matrix
     for n in names:
-        scene(N, 1200, 700, PC); E = cars.build(n); k = 1.1 if n in ("shas", "cruiser") else 1; at = (0, 0, .86 if k > 1 else .66)
-        if "colors" in sys.argv:
-            for i, (_, c, metal) in enumerate(cars.PALETTE):
-                for m in [m for m in bpy.data.materials if m.name.startswith(("paint_", "body"))]:
-                    for q in m.node_tree.nodes:
-                        if q.label == "paint": q.outputs[0].default_value = rgb(c)
-                        if q.label == "metal": q.outputs[0].default_value = metal
-                look(38, 8, 14.5 * k, at, 92); render(os.path.join(out, f"{n}_c{i}.png"))
-            continue
-        for side, a in (("front", 38), ("back", 142)): look(a, 8, 14.5 * k, at, 92); render(os.path.join(out, f"{n}_{side}.png"))
+        scene(N, 1344, 756, PC); E = cars.build(n); d = np.load(f"{cars.CACHE}/{n}/fit.npz"); s = bpy.context.scene; L = -2.3
+        for w in "FB":
+            # the very place of the catalogue's camera
+            p = d[w + "_cam"]; c = bpy.data.cameras.new("c"); o = link(bpy.data.objects.new("c", c)); s.camera = o; c.sensor_width = 36; c.lens = p[6] * 1000 / 1344 * 36; c.shift_x = -(p[7] - 672) / 1344; c.shift_y = (p[8] - 378) / 1344; R = cars.rot(p[:3]); o.matrix_world = Matrix.Translation(V(cars.eye(p))) @ Matrix((R.T * (1, -1, -1)).tolist()).to_4x4(); render(os.path.join(out, f"{n}_{w}.png"))
+        k = 1.15 if n in ("shas", "cruiser") else 1; at = (0, 0, .8 if k > 1 else .6)
+        for side, a in (("rear", 172), ("quarter", 205), ("left", 90)): look(a, 12, 15 * k, at, 88); render(os.path.join(out, f"{n}_{side}.png"))
