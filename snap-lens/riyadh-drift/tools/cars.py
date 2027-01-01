@@ -52,10 +52,10 @@ def knobs(m, col, metal):
 def rot(r): a = float(np.linalg.norm(r)); return np.array(__import__("mathutils").Matrix.Rotation(a, 3, V(r / a)))
 def eye(p): return -rot(p[:3]).T @ p[3:6]
 def shot(p, q): c = q @ rot(p[:3]).T + p[3:6]; u = c[:, :2] / c[:, 2:] * p[6] * 1000 + p[7:9]; return np.stack([u[:, 0] / 1344, 1 - u[:, 1] / 756], 1)
-def bend(fit, q):
-    """The smooth bend found by car/fit.py"""
+def bend(fit, q, fine=1):
+    """The smooth bend found by car/fit.py. fine=0 keeps only its broad part: the photo's proportions without small waves"""
     half = lambda a: np.stack([a[:, 0], np.abs(a[:, 1]), a[:, 2]], 1); soft = lambda a: np.clip(np.abs(a[:, 1]) / .35, 0, 1); q = q * fit["scale3"]; P = half(fit["at"]); out = np.zeros_like(q)
-    for c in range(0, len(q), 20000): z = q[c:c + 20000]; d = ((half(z)[:, None] - P[None]) ** 2).sum(-1); out[c:c + 20000] = ((.10 ** 2 * np.exp(-d / 2 / .9 ** 2) + .035 ** 2 * np.exp(-d / 2 / .32 ** 2)) @ fit["pull"]) * np.stack([np.ones(len(z)), soft(z) * np.where(z[:, 1] < 0, -1, 1), np.ones(len(z))], 1)
+    for c in range(0, len(q), 20000): z = q[c:c + 20000]; d = ((half(z)[:, None] - P[None]) ** 2).sum(-1); out[c:c + 20000] = ((.10 ** 2 * np.exp(-d / 2 / .9 ** 2) + fine * .035 ** 2 * np.exp(-d / 2 / .32 ** 2)) @ fit["pull"]) * np.stack([np.ones(len(z)), soft(z) * np.where(z[:, 1] < 0, -1, 1), np.ones(len(z))], 1)
     return q + out
 GLOW = float(os.environ.get("GLOW", ".22")) # the photo's own light stays a little in any weather
 SEAM = dict(camry=.95, elantra=.95, accord=.95, cruiser=1.05, shas=.95)
@@ -130,7 +130,7 @@ def copy(name, key="own", straight=False):
         elif mat(q) in seat or (name != "shas" and abs(c.y) < .6 and info[3] > c.x > info[4] and c.z < 1.3): gone.append(q)
         elif name == "shas" and abs(c.y) < .6 and c.x > -.45 and c.x < 1.4 and .7 < c.z < 1.5: gone.append(q)
         else: loose.append(q)
-    W = np.array([(x, s * info[1] * .97, r) for x in (x0, x1) for s in (1, -1)]); W = W if straight else bend(fit, W); back0 = []; k = .68 if name not in ("shas", "cruiser") else .56 if name == "shas" else .66; keep = []
+    W = np.array([(x, s * info[1] * .97, r) for x in (x0, x1) for s in (1, -1)]); W = bend(fit, W, 0 if straight else 1); back0 = []; k = .68 if name not in ("shas", "cruiser") else .56 if name == "shas" else .66; keep = []
     for q in tyres:
         m = q.matrix_world.copy(); q.parent = None; q.matrix_world = m; c = sum(verts(q), V()) / len(q.data.vertices); i = (0 if abs(c.x - x0) < .4 else 2) + (0 if c.y > 0 else 1); keep.append(q); tar = W[i]; q.location += V((tar[0] - (x0 if i < 2 else x1), 0, 0)); q.scale = (q.scale[0], q.scale[1], q.scale[2])
         bpy.context.view_layer.update(); far = max(abs(p.y) for p in verts(q)); body_y = np.abs(W[i][1]); q.location.y += (1 if c.y > 0 else -1) * (body_y - .004 - far); K = __import__("json"); rim(d, float(tar[0]), float(body_y - .012), float(r), k, 1 if c.y > 0 else -1, 0 if i < 2 else 1, None)
@@ -141,13 +141,12 @@ def copy(name, key="own", straight=False):
     for q in loose:
         m = q.matrix_world.copy(); q.parent = None; q.matrix_world = m
         if q in spare:
-            if not straight: q.location = V(bend(fit, np.array([list(q.location)]))[0])
+            q.location = V(bend(fit, np.array([list(q.location)]), 0 if straight else 1)[0])
             continue
         active(q)
         for mod in list(q.modifiers): bpy.ops.object.modifier_apply(modifier=mod.name)
         bpy.ops.object.transform_apply(location=True, rotation=True, scale=True); cen = sum((p.co for p in q.data.vertices), V()) / len(q.data.vertices); mirror_ = mat(q) in (M["glass"],) or (name != "shas" and abs(cen.y) > .8 and .5 < cen.x < 1.3 and cen.z > .8)
-        if mirror_ and straight: continue
-        if mirror_: s = bend(fit, np.array([list(cen)]))[0] - np.array(cen); q.data.transform(__import__("mathutils").Matrix.Translation(V(s))); continue
+        if mirror_: s = bend(fit, np.array([list(cen)]), 0 if straight else 1)[0] - np.array(cen); q.data.transform(__import__("mathutils").Matrix.Translation(V(s))); continue
         bm = bmesh.new(); bm.from_mesh(q.data)
         for _ in range(7):
             e = [e for e in bm.edges if e.calc_length() > .06]
@@ -160,8 +159,8 @@ def copy(name, key="own", straight=False):
     for q in dress:
         if mat(q) is M["body"] or (name == "shas" and mat(q) in (M["gun"], M["red"], M["amber"], M["white"], M["plate"], M["glass2"], M["steel"])): wear(name, d, key, q, tree, fit); base = tuple(mat(q).node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value); q.data.materials[0] = suit(name, d, key, base, 0, False)
     if straight: # the photos found their places on the bent shape; the car itself keeps its clean carved lines
-        z = np.load(f"{d}/mesh.npz"); me.vertices.foreach_set("co", z["v"].astype(np.float32).ravel()); me.update(); me.normals_split_custom_set_from_vertices(z["n"].tolist())
-        for q, a in back0: q.data.vertices.foreach_set("co", a.astype(np.float32).ravel()); q.data.update()
+        z = np.load(f"{d}/mesh.npz"); me.normals_split_custom_set_from_vertices([(0, 0, 0)] * len(co)); nv0 = np.zeros(len(co) * 3, np.float32); me.vertices.foreach_set("co", z["v"].astype(np.float32).ravel()); me.update(); nv0 = np.array([tuple(p.vector) for p in me.vertex_normals]); me.vertices.foreach_set("co", bend(fit, z["v"].astype(float), 0).astype(np.float32).ravel()); me.update(); nv = np.array([tuple(p.vector) for p in me.vertex_normals]) - nv0 + z["n"]; nv /= np.linalg.norm(nv, axis=1, keepdims=True) + 1e-9; me.normals_split_custom_set_from_vertices(nv.tolist())
+        for q, a in back0: q.data.vertices.foreach_set("co", bend(fit, a, 0).astype(np.float32).ravel()); q.data.update()
     E = link(bpy.data.objects.new(name + "_car", None))
     for q in set(bpy.data.objects) - had - {E}:
         if q.parent is None: q.parent = E
@@ -201,6 +200,9 @@ def real(name, col="#DADAD6", metal=0):
             well = attr("well")
         else: glass = well = 0.0; ink = None
         if q is not o and name != "shas": other, fine = 0.0, 1.0
+        # for the phone pictures: the catalogue photo itself, how well it sees this spot, and where it shows paint
+        e1, e2 = N.new("ShaderNodeEmission"), N.new("ShaderNodeEmission"); e1.name, e2.name = "ps_ph", "ps_phw"; L(duo("photo", False), e1.inputs[0]); cw = N.new("ShaderNodeCombineColor"); gn = N.new("ShaderNodeNewGeometry"); sz = N.new("ShaderNodeSeparateXYZ"); L(gn.outputs["Normal"], sz.inputs[0]); trust = op("MULTIPLY", seen, op("SUBTRACT", 1.0, step(sz.outputs[2], .84, .93)))
+        trust = op("MULTIPLY", trust, op("SUBTRACT", 1.0, attr("well"))) if q is o else trust; L(trust, cw.inputs[0]); L(op("SUBTRACT", 1.0, tr.outputs[0]), cw.inputs[1]); L(tr.outputs[1], cw.inputs[2]); L(cw.outputs[0], e2.inputs[0])
         f3 = N.new("ShaderNodeCombineColor"); [L(fine, f3.inputs[j]) if hasattr(fine, "links") else setattr(f3.inputs[j], "default_value", fine) for j in range(3)]; c = mix(1.0, pc.outputs[0], f3.outputs[0], how="MULTIPLY"); c = mix(other, c, duo("photo", False)); c = mix(inked, c, ink) if ink is not None else c; c = mix(glass, c, rgb("#06080B")); c = mix(well, c, rgb("#050506")); L(c, b.inputs["Base Color"])
         r = mix(other, .28, .30, "FLOAT"); r = mix(glass, r, .04, "FLOAT"); r = mix(well, r, .9, "FLOAT"); L(r, b.inputs["Roughness"]); coat = mix(other, 1.0, .5, "FLOAT"); coat = mix(well, coat, 0.0, "FLOAT"); L(coat, b.inputs["Coat Weight"]); b.inputs["Coat Roughness"].default_value = .03; b.inputs["Metallic"].default_value = 0; q.data.materials[0] = m
     plate(name, E); return E

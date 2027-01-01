@@ -38,13 +38,14 @@ def passes(m, kind):
     if e: return e
     e = N.new("ShaderNodeEmission"); e.name = "ps_" + kind; g = N.new("ShaderNodeNewGeometry")
     if kind == "ro": b = N.get("Principled BSDF"); R = b.inputs["Roughness"]; L(R.links[0].from_socket, e.inputs[0]) if R.links else setattr(e.inputs[0], "default_value", (R.default_value,) * 3 + (1,))
+    elif kind[:2] == "ph": e.inputs[0].default_value = (0, 0, 0, 1)
     else: v = N.new("ShaderNodeVectorMath"); v.operation = "MULTIPLY_ADD"; v.inputs[1].default_value = (.5,) * 3 if kind == "nrm" else (.1,) * 3; v.inputs[2].default_value = (.5,) * 3; L(g.outputs["Normal" if kind == "nrm" else "Position"], v.inputs[0]); L(v.outputs[0], e.inputs[0])
     return e
 def emit(m, kind):
     t = m.node_tree; b = t.nodes.get("Principled BSDF"); o = next(n for n in t.nodes if n.type == "OUTPUT_MATERIAL")
     if not b: return
     if kind == "lit": b.inputs["Coat Weight"].default_value = 0; [t.links.remove(l) for l in list(b.inputs["Coat Weight"].links)]; b.inputs["Metallic"].default_value = 0; [t.links.remove(l) for l in list(b.inputs["Metallic"].links)]; t.links.new(b.outputs[0], o.inputs[0])
-    elif kind in ("nrm", "pos", "ro"): t.links.new(passes(m, kind).outputs[0], o.inputs[0])
+    elif kind in ("nrm", "pos", "ro", "ph", "phw"): t.links.new(passes(m, kind).outputs[0], o.inputs[0])
     else: # the mask: how much the colour changes when the paint turns from white to black
         e = t.nodes.get("mk") or t.nodes.new("ShaderNodeEmission"); e.name = "mk"; s = b.inputs["Base Color"]; paint = next((n for n in t.nodes if n.label == "paint"), None); [t.links.remove(l) for l in list(e.inputs[0].links)]
         if paint: t.links.new(s.links[0].from_socket, e.inputs[0]); paint.outputs[0].default_value = (1, 1, 1, 1) if kind == "m1" else (0, 0, 0, 1)
@@ -66,8 +67,8 @@ if __name__ == "__main__":
         hi = joined(rest, "high"); bpy.ops.object.transform_apply(location=True, rotation=True, scale=True); mats = {m for m in hi.data.materials if m}; lo = hi.copy(); lo.data = hi.data.copy(); link(lo); lo.name = "body"; active(lo); [lo.data.uv_layers.remove(u) for u in list(lo.data.uv_layers)]; lo.data.materials.clear()
         bm = bmesh.new(); bm.from_mesh(lo.data); bm.normal_update(); bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.normal.z < -.5 and f.calc_center_median().z < (.8 if n in ("shas", "cruiser") else .5)], context="FACES"); bm.to_mesh(lo.data); bm.free(); w = lo.modifiers.new("w", "WELD"); w.merge_threshold = .003; bpy.ops.object.modifier_apply(modifier="w"); k = lo.modifiers.new("d", "DECIMATE"); k.ratio = 8000 / sum(len(p.vertices) - 2 for p in lo.data.polygons); bpy.ops.object.modifier_apply(modifier="d"); lo.data.normals_split_custom_set([(0, 0, 0)] * len(lo.data.loops)) if lo.data.has_custom_normals else None; bpy.ops.object.shade_smooth(); unwrap(lo)
         s = bpy.context.scene; sky(s); bpy.ops.mesh.primitive_plane_add(size=14); road = bpy.context.object; road.data.materials.append(material("road", "#4A4640", .9)); s.render.bake.use_selected_to_active = True; s.render.bake.cage_extrusion = .03; s.render.bake.max_ray_distance = .08; s.render.bake.margin = 10; B = bpy.data.materials.new("bake"); B.use_nodes = True; lo.data.materials.append(B); T = B.node_tree.nodes.new("ShaderNodeTexImage"); B.node_tree.nodes.active = T; pics = {}; lo.hide_render = False
-        for kind in ("nrm", "pos", "ro", "lit", "m1", "m0"):
-            [emit(m, kind) for m in mats]; z = 2048 if kind in ("lit", "m1", "m0") else 1024; im = bpy.data.images.new(kind, z, z, float_buffer=True); im.colorspace_settings.name = "Non-Color" if kind != "lit" else "Linear Rec.709"; T.image = im; s.cycles.samples = 24 if kind == "lit" else 2; bpy.ops.object.select_all(action="DESELECT"); hi.select_set(True); lo.select_set(True); bpy.context.view_layer.objects.active = lo
+        for kind in ("nrm", "pos", "ro", "ph", "phw", "lit", "m1", "m0"):
+            [emit(m, kind) for m in mats]; z = 2048 if kind in ("lit", "m1", "m0", "ph", "phw") else 1024; im = bpy.data.images.new(kind, z, z, float_buffer=True); im.colorspace_settings.name = "Non-Color" if kind != "lit" else "Linear Rec.709"; T.image = im; s.cycles.samples = 24 if kind == "lit" else 2; bpy.ops.object.select_all(action="DESELECT"); hi.select_set(True); lo.select_set(True); bpy.context.view_layer.objects.active = lo
             if kind == "lit": s.render.bake.use_pass_direct = s.render.bake.use_pass_indirect = s.render.bake.use_pass_color = True; bpy.ops.object.bake(type="DIFFUSE")
             else: bpy.ops.object.bake(type="EMIT")
             a = np.zeros(z * z * 4, np.float32); im.pixels.foreach_get(a); pics[kind] = a.reshape(z, z, 4)

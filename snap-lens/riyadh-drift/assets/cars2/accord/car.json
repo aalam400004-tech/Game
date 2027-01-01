@@ -1,0 +1,37 @@
+{
+ "hubs": {
+  "front_left": [
+   1.415,
+   0.801,
+   0.34
+  ],
+  "front_right": [
+   1.415,
+   -0.801,
+   0.34
+  ],
+  "back_left": [
+   -1.415,
+   0.801,
+   0.34
+  ],
+  "back_right": [
+   -1.415,
+   -0.801,
+   0.34
+  ]
+ },
+ "radius": 0.34,
+ "tyre_width": 0.23,
+ "size": [
+  4.95,
+  2.17,
+  1.28
+ ],
+ "triangles": {
+  "body": 7999,
+  "wheel": 312
+ },
+ "catalogue_colour": "#22384B",
+ "up": "z here; in car.glb y is up, so a hub [x, y, z] is [x, z, -y]"
+}
