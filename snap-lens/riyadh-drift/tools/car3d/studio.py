@@ -12,8 +12,8 @@ def go(src, out, views, w=1100, fit="/tmp/v3/cam.npz", spp=24):
         me.materials.append(M)
     o = bpy.data.objects.new("car", me); S.collection.objects.link(o)
     bpy.ops.mesh.primitive_plane_add(size=60); g = bpy.context.object; M = bpy.data.materials.new("g"); M.use_nodes = True; M.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (.75, .75, .76, 1); M.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = .7; g.data.materials.append(M)
-    W = bpy.data.worlds.new("w"); S.world = W; W.use_nodes = True; W.node_tree.nodes["Background"].inputs[0].default_value = (.80, .82, .85, 1); W.node_tree.nodes["Background"].inputs[1].default_value = .55
-    for p, r, sx, sy, e in (((0, 0, 5), (0, 0, 0), 5, 2.2, 260), ((-3, 6, 3.2), (-1.05, 0, .4), 5, 1.2, 160), ((-7, 0, 3), (0, -1.1, 0), 1.2, 4, 110), ((3, -6, 3.2), (1.05, 0, .4), 5, 1.2, 160)):
+    W = bpy.data.worlds.new("w"); S.world = W; W.use_nodes = True; W.node_tree.nodes["Background"].inputs[0].default_value = (.80, .82, .85, 1); W.node_tree.nodes["Background"].inputs[1].default_value = .62
+    for p, r, sx, sy, e in (((0, 0, 5), (0, 0, 0), 5, 2.2, 150), ((-3, 6, 3.2), (-1.05, 0, .4), 5, 1.2, 110), ((-7, 0, 3), (0, -1.1, 0), 1.2, 4, 70), ((3, -6, 3.2), (1.05, 0, .4), 5, 1.2, 110)):
         L = bpy.data.lights.new("a", "AREA"); L.shape = "RECTANGLE"; L.size = sx; L.size_y = sy; L.energy = e; q = bpy.data.objects.new("a", L); q.location = p; q.rotation_euler = r; S.collection.objects.link(q)
     S.render.engine = "CYCLES"; S.cycles.samples = spp; S.cycles.use_denoising = True; S.cycles.max_bounces = 5; S.view_settings.view_transform = "Standard"; C = bpy.data.cameras.new("c"); c = bpy.data.objects.new("c", C); S.collection.objects.link(c); S.camera = c; C.sensor_fit = "HORIZONTAL"; C.sensor_width = 36
     for i, V in enumerate(views):

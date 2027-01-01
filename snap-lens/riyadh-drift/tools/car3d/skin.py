@@ -42,7 +42,7 @@ class Skin:
     def dist(s, line, closed=False):
         L = np.r_[line, line[:1]] if closed else line; t = [L[:1]]
         for a, b in zip(L[:-1], L[1:]): k = max(1, int(np.linalg.norm(b - a) / .003)); t.append(a + (b - a) * (np.arange(1, k + 1) / k)[:, None])
-        t = np.concatenate(t); d, i = cKDTree(t).query(s.v0, distance_upper_bound=.25); i = np.clip(i, 1, len(t) - 2); a, b = t[i - 1], t[i + 1]; e = b - a; u = np.clip(((s.v0 - a) * e).sum(1) / ((e * e).sum(1) + 1e-12), 0, 1); w = s.v0 - a - e * u[:, None]; d2 = np.linalg.norm(w, axis=1); s.sign = np.where((w * np.cross(e, s.n0)).sum(1) >= 0, 1., -1.); return np.where(d < .2, np.minimum(d, d2), .25)
+        t = np.concatenate(t); d, i = cKDTree(t).query(s.v0, distance_upper_bound=.25); i = np.clip(i, 1, len(t) - 2); a, b = t[i - 1], t[i + 1]; e = b - a; u = np.clip(((s.v0 - a) * e).sum(1) / ((e * e).sum(1) + 1e-12), 0, 1); w = s.v0 - a - e * u[:, None]; d2 = np.linalg.norm(w, axis=1); past = (d2 > .004) & (((i <= 1) & (((s.v0 - t[0]) * (t[1] - t[0])).sum(1) < 0)) | ((i >= len(t) - 2) & (((s.v0 - t[-1]) * (t[-1] - t[-2])).sum(1) > 0))) & (not closed); s.sign = np.where(((w * np.cross(e, s.n0)).sum(1) >= 0) | past, 1., -1.); return np.where(d < .2, np.minimum(d, d2), .25)
     def inside(s, poly, pts):
         r = np.zeros(len(pts), bool); x, y = pts.T; P = np.r_[poly, poly[:1]]
         for (a, b), (c, d) in zip(P[:-1], P[1:]): k = (b > y) != (d > y); r ^= k & (x < a + (y - b) * (c - a) / (d - b if d != b else 1e-12))
@@ -58,12 +58,15 @@ class Skin:
             o = L[:, ax].copy(); k = np.array((1, -1)) if plane == "top" else np.array((-1, 1)); poly = np.r_[o, o[::-1] * k]; r = s.inside(poly, s.v0[:, ax])
         else:
             d = s.dist(L, True); r = s.inside(L[:, ax], s.v0[:, ax]) if plane else s.inside(q, s.screen(view)[0])
-        N = s.n0; face = dict(side=N[:, 1] > .1, top=N[:, 2] > .1, back=N[:, 0] < -.05, front=N[:, 0] > .05).get(plane, vis); r &= face
+        N = s.n0; face = dict(side=N[:, 1] > .1, top=N[:, 2] > .1, back=(N[:, 0] < -.05) & (s.v0[:, 0] < -1.5), front=(N[:, 0] > .05) & (s.v0[:, 0] > 1.5)).get(plane, vis); r &= face
+        r &= ((s.v0 > L.min(0) - .08) & (s.v0 < L.max(0) + .08)).all(1) # not what merely lies behind it in the picture
         if where is not None: r &= where(s.v0)
         return np.where(r, d, -d)
     def seen(s, w): p = np.array(s.cams[w + "_cam"]); import math; from scipy.spatial.transform import Rotation as Ro; R = Ro.from_rotvec(p[:3]).as_matrix(); c = -R.T @ p[3:6] * (1, float(s.cams[w + "_side"]), 1); return ((c - s.v0) * s.n0).sum(1) > 0
     def line(s, view, pts, closed=False):
-        q = ring(pts) if closed else bow(pts); return s.dist(s.cast(view, q) if view in "BF" else s.drop(view, q), closed)
+        q = ring(pts) if closed else bow(pts); L = s.cast(view, q) if view in "BF" else s.drop(view, q)
+        if not closed and abs(L[-1, 1]) < .05: L = np.r_[L[:-1], [L[-1] * (1, 0, 1)], (L[-6:-1] * (1, -1, 1))[::-1]] # runs on over the middle
+        return s.dist(L, closed)
     # cutting
     def split(s, h, near=None):
         r = s.split_(h, near); return r
@@ -75,7 +78,7 @@ class Skin:
         F = s.f[cut]; mm = s.m[cut]; E = np.sort(np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]), 1); u, inv = np.unique(E, axis=0, return_inverse=True); inv = inv.ravel().reshape(3, -1).T; x = np.sign(h[u[:, 0]]) * np.sign(h[u[:, 1]]) < 0
         if near is not None: x &= near[u].max(1) < .04
         ix = np.full(len(u), -1); ix[x] = len(s.v) + np.arange(x.sum()); a, b = u[x].T; t = (h[a] / (h[a] - h[b]))[:, None]; mix = lambda A: np.r_[A, A[a] * (1 - t) + A[b] * t]
-        s.v, s.v0, s.n, s.n0 = mix(s.v), mix(s.v0), mix(s.n), mix(s.n0); s.n0 /= np.linalg.norm(s.n0, axis=1, keepdims=True); X = ix[inv]; c = X >= 0; k = c.sum(1); new, nm = [F[k == 0]], [mm[k == 0]]
+        s.v, s.v0, s.n, s.n0 = mix(s.v), mix(s.v0), mix(s.n), mix(s.n0); s.h = mix(s.h[:, None])[:, 0] if getattr(s, 'h', None) is not None and len(s.h) == len(h) else None; s.n0 /= np.linalg.norm(s.n0, axis=1, keepdims=True); X = ix[inv]; c = X >= 0; k = c.sum(1); new, nm = [F[k == 0]], [mm[k == 0]]
         q = np.where(k == 1)[0]; e = c[q].argmax(1); A, B, C = F[q, e], F[q, (e + 1) % 3], F[q, (e + 2) % 3]; Y = X[q, e]; new += [np.stack([A, Y, C], 1), np.stack([Y, B, C], 1)]; nm += [mm[q]] * 2
         q = np.where(k == 2)[0]; e = (c[q].argmin(1) + 2) % 3; A, B, C = F[q, e], F[q, (e + 1) % 3], F[q, (e + 2) % 3]; Y, Z = X[q, e], X[q, (e + 2) % 3]; new += [np.stack([A, Y, Z], 1), np.stack([Y, B, C], 1), np.stack([Y, C, Z], 1)]; nm += [mm[q]] * 3
         s.f = np.r_[s.f[~cut], np.concatenate(new)]; s.m = np.r_[s.m[~cut], np.concatenate(nm)]; s.cache = {}; s.f0 = s.f; return s
@@ -86,23 +89,27 @@ class Skin:
     def push(s, d): s.v = s.v - s.n0 * d[:, None]
     def region(s, field, name=None, deep=0., wall=.003, soft=0, only=None):
         """field: a function giving the signed distance. The inside gets the material and sinks by deep (metres) over a small wall"""
-        h = field(); s.split(h, np.abs(h) * .5); h = field()
-        if deep and not soft: s.split(h - wall, np.abs(h) * .5); h = field()
+        wall = min(wall, max(abs(deep) * .7, .0008))
+        s.h = field(); s.split(s.h, np.abs(s.h) * .5) # the distance travels with the new points, so every edge stays one clean line
+        if deep and not soft: s.split(s.h - wall, np.abs(s.h) * .5)
+        h = s.h
         if name is not None:
             k = s.side_of(h); k = k & only(s) if only else k; s.m[k] = s.mat(name)
         if deep: s.push(deep * (np.clip(h / wall, 0, 1) if not soft else smooth(0, soft, h)))
         return s
     def gap(s, field, w=.0022, deep=.008, name="gap"):
         """A narrow gap between two panels, with softly rolled edges"""
-        for k in (0, w + .003, -w - .003, w, -w, w * .55, -w * .55): d = field(); s.split(d * s.sign - k, d * .75)
-        h = field(); s.push(deep * np.interp(h, (w * .55, w), (1, .12)) + .0009 * np.interp(h, (w, w + .003), (1, 0)) * (h > w)); k = (h[s.f].mean(1) < w * .8); s.m[k] = s.mat(name); return s
+        d = field(); s.h = d * s.sign
+        for k in (0, w, -w, w * .55, -w * .55): s.split(s.h - k, np.abs(s.h) * .75)
+        h = np.abs(s.h); s.push(deep * np.interp(h, (w * .55, w), (1, 0))); k = (h[s.f].mean(1) < w * .8); s.m[k] = s.mat(name); return s
     def strip(s, field, w, high, name):
         """A moulding that stands a little proud of the skin"""
-        for k in (0, w, -w, w * .6, -w * .6): d = field(); s.split(d * s.sign - k, d * .75)
-        h = field(); s.push(-high * np.interp(h, (w * .6, w), (1, 0))); k = h[s.f].mean(1) < w * .9; s.m[k] = s.mat(name); return s
+        d = field(); s.h = d * s.sign
+        for k in (0, w, -w, w * .6, -w * .6): s.split(s.h - k, np.abs(s.h) * .75)
+        h = np.abs(s.h); s.push(-high * np.interp(h, (w * .6, w), (1, 0))); k = h[s.f].mean(1) < w * .9; s.m[k] = s.mat(name); return s
     def fold(s, field, high, wide):
         """A pressed line in the metal: sharp on top, soft to both sides"""
-        d = field(); s.split(d * s.sign, d * .6); d = field(); s.push(-high * np.exp(-d / wide)); return s
+        s.push(-high * np.exp(-(field() / wide) ** 2)); return s
     def fine(s, where, step):
         """Smaller triangles in one place"""
         for ax in (1, 2, 0):

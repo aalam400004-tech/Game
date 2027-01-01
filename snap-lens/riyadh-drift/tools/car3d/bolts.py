@@ -48,5 +48,5 @@ def under(ax, zc, r):
     """Dark wheel houses and a floor, so nobody looks through the car"""
     P = []
     for x in ax:
-        a = np.linspace(-.35, np.pi + .35, 33); arc = lambda y, k: np.stack([x + k * np.cos(a), np.full(33, y), zc + k * np.sin(a)], 1); v, f = grid(np.array([arc(.50, .01), arc(.50, r + .004), arc(.862, r + .004)])); n = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]]); f = f if n[:, 1].sum() > 0 else f[:, ::-1]; P += both((v, f), "matt")
+        a = np.linspace(-.35, np.pi + .35, 81); arc = lambda y, k: np.stack([x + k * np.cos(a), np.full(81, y), zc + k * np.sin(a)], 1); v, f = grid(np.array([arc(.50, .01), arc(.50, r + .004), arc(.85, r + .006)])); n = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]]); f = f if n[:, 1].sum() > 0 else f[:, ::-1]; P += both((v, f), "matt")
     lo, hi = min(ax), max(ax); return P + [(*box((0, 0, .24), (4.2, 1.0, .06)), "matt"), (*box(((lo + hi) / 2, 0, .24), (hi - lo - 2 * r - .02, 1.66, .06)), "matt")]

@@ -71,15 +71,17 @@ def details(s):
     s.fold(LF((800, 312), (900, 338), (1050, 385), (1140, 425)), .007, .05); s.fold(LF((1120, 300), (1290, 352), (1420, 430)), .004, .06)
     # wheel arches
     for x in (1.366, -1.345):
-        arch = lambda x=x: np.where(s.v0[:, 1] > .45, .378 - np.hypot(s.v0[:, 0] - x, s.v0[:, 2] - .33), -1.); s.split(arch()); h = arch(); k = s.side_of(h); s.f = s.f[~k]; s.m = s.m[~k]; s.f0 = s.f
-        h = arch(); s.push(-.006 * np.exp(h / .018) * (h <= 1e-4))
+        arch = lambda x=x: np.where(s.v0[:, 1] > .45, .378 - np.hypot(s.v0[:, 0] - x, s.v0[:, 2] - .33), -1.); s.h = arch(); s.split(s.h); h = s.h; k = s.side_of(h); s.f = s.f[~k]; s.m = s.m[~k]; s.f0 = s.f
+        s.push(-.006 * np.exp(np.minimum(s.h, 0) / .018) * (s.h < .02))
     # side windows
     s.region(B((318, 268, 1), (365, 205), (440, 143), (520, 103), (615, 83), (740, 88), (835, 122), (885, 180), (937, 260, 1), (700, 262), (540, 264)), "black", .004)
     s.region(B((345, 262, 1), (385, 200), (460, 133), (530, 106), (595, 93, 1), (533, 250, 1)), "glass", .004); s.region(B((580, 248, 1), (636, 95, 1), (730, 95), (816, 122, 1), (803, 246, 1)), "glass", .004)
     # rear glass and windscreen
-    s.region(B((1145, 80), (1040, 88), (932, 108, 1), (965, 140), (1060, 190), (1203, 243, 1), (1310, 241), (1430, 236), mid=True, plane="top", where=lambda v: v[:, 0] < -.7), "black", .004)
-    s.region(B((1145, 90), (1060, 96), (968, 112, 1), (1010, 145), (1100, 190), (1165, 209, 1), (1280, 207), (1390, 204), mid=True, plane="top", where=lambda v: v[:, 0] < -.7), "glass", .0015)
-    s.region(F((895, 86), (770, 90), (655, 97, 1), (690, 165), (735, 240), (782, 298, 1), (920, 292), (1090, 284), mid=True, plane="top", where=lambda v: v[:, 0] > 0), "glass", .004)
+    back = lambda *p: (lambda: s.area("top", p, mid=True, where=lambda v: v[:, 0] < -.7))
+    s.region(back((-.985, 0), (-.995, .32), (-1.045, .50, 1), (-1.45, .585), (-1.88, .575, 1), (-1.95, .33), (-1.965, 0)), "black", .004)
+    s.region(back((-1.012, 0), (-1.022, .32), (-1.072, .468, 1), (-1.45, .548), (-1.73, .535, 1), (-1.79, .30), (-1.80, 0)), "glass", .0015)
+    s.region(lambda: s.area("top", ((.205, 0), (.215, .35), (.245, .545, 1), (.60, .635), (.90, .70, 1), (1.05, .42), (1.115, 0)), mid=True, where=lambda v: v[:, 0] > 0), "black", .004)
+    s.region(lambda: s.area("top", ((.235, 0), (.245, .34), (.275, .515, 1), (.60, .600), (.83, .655, 1), (.965, .40), (1.03, 0)), mid=True, where=lambda v: v[:, 0] > 0), "glass", .0015)
     s.region(lambda: s.area("top", ((.13, 0), (.13, .30), (.11, .36), (-.40, .36), (-.44, .30), (-.44, 0)), mid=True), "glass", .002)
     s.strip(LB((318, 270), (420, 267), (540, 263), (700, 260), (937, 262)), .006, .004, "chrome")
     # boot lid: the panel under the lamps lies deeper, with a shelf below it; the plate has its own hollow
@@ -97,14 +99,13 @@ def details(s):
     s.region(G, "black", .012, .006); s.fine(lambda v: (v[:, 0] > 1.9) & (v[:, 1] < .78) & (v[:, 2] > .30) & (v[:, 2] < .70), .016)
     def net():
         y, z = s.v0[:, 1], s.v0[:, 2]; p = .050; zz = z + .16 * y * y; k = np.floor(zz / p); fz = zz / p - k; cw = .105 + .05 * y; a = y / cw + .5 * (k % 2) + .28 * fz; fa = a - np.floor(a); return np.minimum(np.minimum(np.minimum(fz, 1 - fz) * p, np.minimum(fa, 1 - fa) * cw * .9) - .0065, G() - .010)
-    s.split(net(), -np.minimum(G(), 0)); s.split(net() - .006, -np.minimum(G(), 0)); h = net(); k = h[s.f].mean(1) > 0; s.m[k] = s.mat("matt"); s.push(.028 * np.clip(h / .006, 0, 1))
+    s.h = net(); s.split(s.h, -np.minimum(s.h * 0 + G(), 0)); s.split(s.h - .006, -np.minimum(G(), 0)); h = s.h; k = h[s.f].mean(1) > 0; s.m[k] = s.mat("matt"); s.push(.028 * np.clip(h / .006, 0, 1))
     s.region(F((1092, 618, 1), (1112, 692, 1), (1022, 752, 1)), "matt", .025, .008)
     s.region(F((1580, 712), (1410, 717), (1250, 715), (1112, 697, 1), (1024, 755, 1), (1200, 757), (1400, 757), (1580, 745), mid=True, plane="front"), "matt", .018, .010)
-    s.strip(LF((1024, 757), (1200, 760), (1400, 760), (1580, 748)), .008, .010, "black")
     # diffuser
     s.region(B((1580, 625), (1370, 640), (1180, 650), (1060, 690), (985, 722, 1), (960, 800, 1), (1580, 800), mid=True, plane="back"), "black", .006)
     s.region(B((1152, 714, 1), (1200, 657, 1), (1392, 650, 1), (1350, 692, 1)), "matt", .030, .008); s.region(B((1580, 645), (1420, 655, 1), (1385, 690, 1), (1580, 676), mid=True, plane="back"), "matt", .030, .008)
-    for q in (((1185, 690), (1370, 682)), ((1195, 672), (1380, 666))): s.strip(LB(*q), .006, .016, "black")
+    for q in (((1195, 690), (1345, 683)), ((1208, 672), (1360, 667))): s.strip(LB(*q), .005, .012, "black")
     s.region(B((1195, 652, 1), (1245, 631), (1352, 631, 1), (1330, 640), (1200, 655)), "lights", .002)
     # hollows behind the door handles
     for c in HANDLES: s.region(lambda c=c: .045 - np.hypot((s.v0[:, 0] - c[0]) * .5, s.v0[:, 2] - c[1]) * np.where(s.n0[:, 1] > .3, 1, 9), None, .010, soft=.04)
