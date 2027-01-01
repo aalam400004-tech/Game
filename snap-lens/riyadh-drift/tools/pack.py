@@ -12,7 +12,7 @@ for n, (w, q) in JPG.items():
     if os.path.exists(f"{T}/{n}.png"):
         im = fit(Image.open(f"{T}/{n}.png"), w)
         im = bleed(im) if im.mode == "RGBA" else im; im.convert("RGB").save(f"{street}/{n}.jpg", quality=q, optimize=True)
-for n, w in PNG.items(): im = fit(bleed(Image.open(f"{T}/{n}.png")), w); im = im.quantize(256, Image.Quantize.FASTOCTREE); im.save(f"{street}/{n}.png", optimize=True)
+for n, w in PNG.items(): im = fit(bleed(Image.open(f"{T}/{n}.png")), w); im = Image.fromarray((np.array(im) // (16, 16, 16, 4) * (16, 16, 16, 4) + (8, 8, 8, 0) * (np.array(im)[..., 3:] > 0)).astype(np.uint8)) if n == "smoke" else im.quantize(256, Image.Quantize.FASTOCTREE); im.save(f"{street}/{n}.png", optimize=True)
 for n in ("elantra", "camry", "accord", "shas", "cruiser"):
     if not os.path.exists(f"{C}/{n}/body.png"): continue
     o = f"{cars}/{n}"; os.makedirs(o, exist_ok=True); [shutil.copy(f"{C}/{n}/{f}", o) for f in ("car.glb", "car.json")]; [Image.open(f"{C}/{n}/{f}.png").convert("RGB").save(f"{o}/{f}.jpg", quality=q, optimize=True) for f, q in (("body", 88), ("gloss", 84), ("wheel", 88))]; Image.open(f"{C}/{n}/mask.png").convert("L").save(f"{o}/mask.png", optimize=True)
