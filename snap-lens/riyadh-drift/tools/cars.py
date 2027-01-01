@@ -115,7 +115,7 @@ def rim(d, x, y, r, k, side, ax, w):
     if not m: m = material(key, "#888888", .35, coat=.3, metal=.25); i = m.node_tree.nodes.new("ShaderNodeTexImage"); i.image = image(f"{d}/rim{ax}.png"); m.node_tree.links.new(i.outputs[0], m.node_tree.nodes["Principled BSDF"].inputs["Base Color"])
     me.materials.append(m); o = link(bpy.data.objects.new("rim", me)); [setattr(p, "use_smooth", True) for p in me.polygons]; return o
 def verts(o): m = o.matrix_world; return [m @ q.co for q in o.data.vertices]
-def copy(name, key="own"):
+def copy(name, key="own", straight=False):
     """One catalogue car. key: "own" or the number of a colour in PALETTE"""
     import bmesh; from mathutils.bvhtree import BVHTree; d = f"{CACHE}/{name}"; fit = dict(np.load(d + "/fit.npz")); had = set(bpy.data.objects); col = COLOR[name][0] if key == "own" else PALETTE[int(key)][1]; metal = 0
     o, info = skin(name, d); M = mats(col, metal); EXTRA[name](M, info); bpy.context.view_layer.update(); new = [q for q in set(bpy.data.objects) - had if q is not o]
@@ -130,7 +130,7 @@ def copy(name, key="own"):
         elif mat(q) in seat or (name != "shas" and abs(c.y) < .6 and info[3] > c.x > info[4] and c.z < 1.3): gone.append(q)
         elif name == "shas" and abs(c.y) < .6 and c.x > -.45 and c.x < 1.4 and .7 < c.z < 1.5: gone.append(q)
         else: loose.append(q)
-    W = bend(fit, np.array([(x, s * info[1] * .97, r) for x in (x0, x1) for s in (1, -1)])); k = .68 if name not in ("shas", "cruiser") else .56 if name == "shas" else .66; keep = []
+    W = np.array([(x, s * info[1] * .97, r) for x in (x0, x1) for s in (1, -1)]); W = W if straight else bend(fit, W); back0 = []; k = .68 if name not in ("shas", "cruiser") else .56 if name == "shas" else .66; keep = []
     for q in tyres:
         m = q.matrix_world.copy(); q.parent = None; q.matrix_world = m; c = sum(verts(q), V()) / len(q.data.vertices); i = (0 if abs(c.x - x0) < .4 else 2) + (0 if c.y > 0 else 1); keep.append(q); tar = W[i]; q.location += V((tar[0] - (x0 if i < 2 else x1), 0, 0)); q.scale = (q.scale[0], q.scale[1], q.scale[2])
         bpy.context.view_layer.update(); far = max(abs(p.y) for p in verts(q)); body_y = np.abs(W[i][1]); q.location.y += (1 if c.y > 0 else -1) * (body_y - .004 - far); K = __import__("json"); rim(d, float(tar[0]), float(body_y - .012), float(r), k, 1 if c.y > 0 else -1, 0 if i < 2 else 1, None)
@@ -140,22 +140,28 @@ def copy(name, key="own"):
     spare = [q for q in loose if name == "shas" and any(p.name.startswith("spare") for p in [q.parent] if p)]; dress = []
     for q in loose:
         m = q.matrix_world.copy(); q.parent = None; q.matrix_world = m
-        if q in spare: q.location = V(bend(fit, np.array([list(q.location)]))[0]); continue
+        if q in spare:
+            if not straight: q.location = V(bend(fit, np.array([list(q.location)]))[0])
+            continue
         active(q)
         for mod in list(q.modifiers): bpy.ops.object.modifier_apply(modifier=mod.name)
         bpy.ops.object.transform_apply(location=True, rotation=True, scale=True); cen = sum((p.co for p in q.data.vertices), V()) / len(q.data.vertices); mirror_ = mat(q) in (M["glass"],) or (name != "shas" and abs(cen.y) > .8 and .5 < cen.x < 1.3 and cen.z > .8)
+        if mirror_ and straight: continue
         if mirror_: s = bend(fit, np.array([list(cen)]))[0] - np.array(cen); q.data.transform(__import__("mathutils").Matrix.Translation(V(s))); continue
         bm = bmesh.new(); bm.from_mesh(q.data)
         for _ in range(7):
             e = [e for e in bm.edges if e.calc_length() > .06]
             if not e or len(bm.verts) > 30000: break
             bmesh.ops.subdivide_edges(bm, edges=e, cuts=1, use_grid_fill=True)
-        bm.to_mesh(q.data); bm.free(); a = np.array([p.co for p in q.data.vertices]); q.data.vertices.foreach_set("co", bend(fit, a).astype(np.float32).ravel()); q.data.update(); dress.append(q)
+        bm.to_mesh(q.data); bm.free(); a = np.array([p.co for p in q.data.vertices]); back0.append((q, a)); q.data.vertices.foreach_set("co", bend(fit, a).astype(np.float32).ravel()); q.data.update(); dress.append(q)
     bpy.context.view_layer.update(); P, F_ = [], []
     for q in [o] + loose: b = len(P); P += verts(q); F_ += [[b + i for i in p.vertices] for p in q.data.polygons]
     tree = BVHTree.FromPolygons(P, F_); wear(name, d, key, o, tree, fit); o.data.materials.clear(); o.data.materials.append(suit(name, d, key, col, metal, True))
     for q in dress:
         if mat(q) is M["body"] or (name == "shas" and mat(q) in (M["gun"], M["red"], M["amber"], M["white"], M["plate"], M["glass2"], M["steel"])): wear(name, d, key, q, tree, fit); base = tuple(mat(q).node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value); q.data.materials[0] = suit(name, d, key, base, 0, False)
+    if straight: # the photos found their places on the bent shape; the car itself keeps its clean carved lines
+        z = np.load(f"{d}/mesh.npz"); me.vertices.foreach_set("co", z["v"].astype(np.float32).ravel()); me.update(); me.normals_split_custom_set_from_vertices(z["n"].tolist())
+        for q, a in back0: q.data.vertices.foreach_set("co", a.astype(np.float32).ravel()); q.data.update()
     E = link(bpy.data.objects.new(name + "_car", None))
     for q in set(bpy.data.objects) - had - {E}:
         if q.parent is None: q.parent = E
@@ -163,3 +169,47 @@ def copy(name, key="own"):
 def build(name, color=None, metal=None):
     """One car under one empty, so it can be moved. color: None (its own) or one of PALETTE"""
     f = lambda h: np.array([int(h[i:i + 2], 16) for i in (1, 3, 5)]); return copy(name, "own" if color is None else int(np.argmin([np.abs(f(c) - f(color)).sum() for _, c, _ in PALETTE])))
+
+def real(name, col="#DADAD6", metal=0):
+    """The car of the game: clean carved lines and one clean coat of paint. Gaps, handles, lamps, window frames, grille, plate and black trim come from the owner's catalogue photos (car/clean.py)"""
+    d = f"{CACHE}/{name}"; E = copy(name, "own", True); o = max((q for q in bpy.data.objects if q.type == "MESH"), key=lambda q: len(q.data.vertices)); parts = [q for q in bpy.data.objects if q.type == "MESH" and q.data.materials and q.data.materials[0] and q.data.materials[0].name.startswith("suit_")]
+    for q in parts:
+        m = bpy.data.materials.new("real_" + name); m.use_nodes = True; t = m.node_tree; N, L = t.nodes, t.links.new; b = N["Principled BSDF"]
+        def attr(a, c="Fac"): k = N.new("ShaderNodeAttribute"); k.attribute_name = a; return k.outputs[c]
+        def mix(f, a, c, kind="RGBA", how="MIX"):
+            k = N.new("ShaderNodeMix"); k.data_type = kind; k.blend_type = how; i = (0, 6, 7, 2) if kind == "RGBA" else (0, 2, 3, 0)
+            for j, z in zip(i, (f, a, c)): L(z, k.inputs[j]) if hasattr(z, "links") else setattr(k.inputs[j], "default_value", z)
+            return k.outputs[i[3]]
+        def op(o_, a, c, clamp=True):
+            k = N.new("ShaderNodeMath"); k.operation = o_; k.use_clamp = clamp
+            for j, z in enumerate((a, c)): L(z, k.inputs[j]) if hasattr(z, "links") else setattr(k.inputs[j], "default_value", z)
+            return k.outputs[0]
+        def pic(path, uv, data=False, ext="EXTEND"): u = N.new("ShaderNodeUVMap"); u.uv_map = uv; k = N.new("ShaderNodeTexImage"); k.image = image(path); k.extension = ext; k.interpolation = "Cubic"; k.image.colorspace_settings.name = "Non-Color" if data else "sRGB"; L(u.outputs[0], k.inputs[0]); return k.outputs[0]
+        def step(x, a, c): return op("DIVIDE", op("SUBTRACT", x, a), c - a) if c > a else op("DIVIDE", op("SUBTRACT", a, x), a - c)
+        duo = lambda f, data: mix(wf, pic(f"{d}/{f}_B{'_own' if f == 'photo' else ''}.png", "phB", data), pic(f"{d}/{f}_F{'_own' if f == 'photo' else ''}.png", "phF", data)); wf = step(attr("wf"), .3, .7); seen = step(attr("ok"), .3, .8)
+        tr = N.new("ShaderNodeSeparateColor"); L(duo("trim", True), tr.inputs[0]); other, pane = op("MULTIPLY", step(tr.outputs[0], .35, .65), seen), op("MULTIPLY", tr.outputs[1], seen)
+        pc = N.new("ShaderNodeRGB"); pc.label = "paint"; pc.outputs[0].default_value = rgb(col); fine = op("MULTIPLY", duo("line", True), 2.0, False); fine = mix(seen, 1.0, fine, "FLOAT")
+        if q is o:
+            s = N.new("ShaderNodeSeparateXYZ"); L(attr("nn", "Vector"), s.inputs[0]); up = step(s.outputs[2], .40, .50); ny = op("ABSOLUTE", s.outputs[1], 0); pz, px = attr("pz"), attr("px"); z0, hi, far = BACK[name]; info = np.load(d + "/mesh.npz")["info"]; side = step(ny, .45, .50); up = op("MULTIPLY", up, op("SUBTRACT", 1.0, side))
+            # lamps and bumpers wrap round the corners: there the photo speaks, on the doors our drawing does
+            ends = op("MAXIMUM", step(px, info[4] - far, info[4] - far - .06), step(px, info[3] + .42, info[3] + .48)); ends = op("MULTIPLY", ends, op("SUBTRACT", 1.0, op("MULTIPLY", side, step(pz, .50, .44)))) if name != "shas" else ends; ends = op("MULTIPLY", ends, op("SUBTRACT", 1.0, op("MULTIPLY", side, step(pz, BELT[name] - .02, BELT[name] + .02)))); drawn = op("MULTIPLY", side, op("SUBTRACT", 1.0, ends)); nx = s.outputs[0]
+            low = op("MULTIPLY", step(nx, -.25, -.35), step(pz, z0 + .01, z0 - .01)); flat = op("MULTIPLY", up, step(pz, .70, .76)); keep = op("MULTIPLY", op("SUBTRACT", 1.0, flat), op("MULTIPLY", op("SUBTRACT", 1.0, drawn), op("SUBTRACT", 1.0, low))); keep = op("MULTIPLY", keep, op("SUBTRACT", 1.0, op("MULTIPLY", step(nx, -.2, -.3), step(pz, hi - .01, hi + .01))))
+            other = op("MULTIPLY", other, keep); fine = mix(keep, 1.0, fine, "FLOAT"); glass, ink, inked, gap = 0.0, None, 0.0, 0.0
+            for part, k in (("side", drawn), ("back", op("MAXIMUM", low, op("MULTIPLY", step(nx, -.2, -.3), step(pz, hi - .01, hi + .01)))), ("top", flat if name != "shas" else 0.0)):
+                if not hasattr(k, "links"): continue
+                cn = N.new("ShaderNodeTexImage"); cn.image = image(f"{d}/{part}_c.png"); cn.extension = "CLIP"; cn.interpolation = "Cubic"; u = N.new("ShaderNodeUVMap"); u.uv_map = part; L(u.outputs[0], cn.inputs[0]); A = op("MULTIPLY", cn.outputs[1], k); ink = cn.outputs[0] if ink is None else mix(step(A, .3, .7), ink, cn.outputs[0]); inked = op("MAXIMUM", inked, A); glass = op("MAXIMUM", glass, op("MULTIPLY", pic(f"{d}/{part}_g.png", part, True, "CLIP"), k))
+            well = attr("well")
+        else: glass = well = 0.0; ink = None
+        if q is not o and name != "shas": other, fine = 0.0, 1.0
+        f3 = N.new("ShaderNodeCombineColor"); [L(fine, f3.inputs[j]) if hasattr(fine, "links") else setattr(f3.inputs[j], "default_value", fine) for j in range(3)]; c = mix(1.0, pc.outputs[0], f3.outputs[0], how="MULTIPLY"); c = mix(other, c, duo("photo", False)); c = mix(inked, c, ink) if ink is not None else c; c = mix(glass, c, rgb("#06080B")); c = mix(well, c, rgb("#050506")); L(c, b.inputs["Base Color"])
+        r = mix(other, .28, .30, "FLOAT"); r = mix(glass, r, .04, "FLOAT"); r = mix(well, r, .9, "FLOAT"); L(r, b.inputs["Roughness"]); coat = mix(other, 1.0, .5, "FLOAT"); coat = mix(well, coat, 0.0, "FLOAT"); L(coat, b.inputs["Coat Weight"]); b.inputs["Coat Roughness"].default_value = .03; b.inputs["Metallic"].default_value = 0; q.data.materials[0] = m
+    plate(name, E); return E
+BELT = dict(camry=.97, elantra=.94, accord=.95, shas=1.12, cruiser=1.10)
+BACK = dict(camry=(0, 2, .62), elantra=(0, 2, .58), accord=(0, 2, .62), shas=(0, 9, 9), cruiser=(.84, 1.12, .55)) # where the rear photo is used: from, to (height), and how far round the corner (from the rear axle)
+PLATE = dict(camry=(.77, 0), elantra=(.50, 0), accord=(.74, 0), shas=(.56, -.60), cruiser=(.90, 0))
+def plate(name, E):
+    """A made-up plate, flat on the tail"""
+    o = max((q for q in bpy.data.objects if q.type == "MESH"), key=lambda q: len(q.data.vertices)); z, y = PLATE[name]; x = -9; bpy.context.view_layer.update()
+    hits = [o.ray_cast(V((-6, y + a, z + b)), V((1, 0, 0))) for a in (-.24, 0, .24) for b in (-.05, .05)]; up = min([h[1].x for h in hits[1::2] if h[0]] + [0]); dn = min([h[1].x for h in hits[0::2] if h[0]] + [0]); m = bpy.data.meshes.new("plate"); w, h = .26, .055
+    if name == "shas": up = dn = -2.715
+    m.from_pydata([(dn - .012, y + w, z - h), (dn - .012, y - w, z - h), (up - .012, y - w, z + h), (up - .012, y + w, z + h)], [], [(0, 1, 2, 3)]); u = m.uv_layers.new(name="u"); [setattr(u.data[i], "uv", c) for i, c in enumerate(((0, 0), (1, 0), (1, 1), (0, 1)))]; k = material("plate_ksa", "#FFFFFF", .4); i = k.node_tree.nodes.new("ShaderNodeTexImage"); i.image = image(os.path.join(HERE, "../data/plate.png")); uq = k.node_tree.nodes.new("ShaderNodeUVMap"); uq.uv_map = "u"; k.node_tree.links.new(uq.outputs[0], i.inputs[0]); k.node_tree.links.new(i.outputs[0], k.node_tree.nodes["Principled BSDF"].inputs["Base Color"]); m.materials.append(k); p = link(bpy.data.objects.new("plate", m)); p.parent = E; return p

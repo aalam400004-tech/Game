@@ -1,0 +1,21 @@
+"""python3 shine.py carsdir [names] : mixes the passes of game_cars.py into body.png, mask.png and gloss.png. Quick, so the paint can be tuned by eye"""
+import sys, os, numpy as np, cv2
+from PIL import Image
+D = sys.argv[1]; names = sys.argv[2].split(",") if len(sys.argv) > 2 else [n for n in os.listdir(D) if os.path.exists(f"{D}/{n}/raw.npz")]
+enc = lambda x: np.where(x < .0031308, x * 12.92, 1.055 * np.clip(x, 1e-6, None) ** (1 / 2.4) - .055).clip(0, 1); half = lambda a: a.reshape(a.shape[0] // 2, 2, a.shape[1] // 2, 2, -1).mean((1, 3)); st = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
+def noise(seed, n=512, hi=9): g = np.random.default_rng(seed); F = np.fft.fft2(g.normal(size=(n, n))); f = np.hypot(np.fft.fftfreq(n)[:, None] * n, np.fft.fftfreq(n)[None] * n); F *= np.where(f > 0, np.maximum(f, 1) ** -1.35, 0) * np.exp(-(f / hi / 4) ** 2); x = np.fft.ifft2(F).real; return ((x - x.mean()) / x.std()).astype(np.float32)
+C = noise(4)
+def env(n, p):
+    """What a surface facing n sees: road, a bright line at the horizon with the street's buildings in it, blue sky with clouds"""
+    z = n[..., 2]; e = 2 * z * np.clip(z, 0, 1) - 0 if False else z; az = np.arctan2(n[..., 1], n[..., 0]); k = lambda *q: np.stack([np.interp(e, [a for a, _ in q], [c[i] for _, c in q]) for i in range(3)], -1)
+    c = k((-1, (.0, .0, .0)), (-.05, (.012, .011, .010)), (.06, (.020, .019, .018)), (.13, (.26, .25, .235)), (.24, (.19, .20, .215)), (.42, (.085, .115, .165)), (.75, (.05, .085, .145)), (1, (.06, .10, .17)))
+    u = cv2.remap(C, (np.mod(p[..., 0] * 62 + n[..., 0] * 150, 512)).astype(np.float32), (np.mod(p[..., 1] * 80 + n[..., 1] * 150, 512)).astype(np.float32), cv2.INTER_LINEAR, borderMode=cv2.BORDER_WRAP); cl = st(.1, 1.5, u) * st(.35, .7, e); c += cl[..., None] * np.array((.17, .165, .155)); return c
+def sun(n, d, w): d = np.array(d) / np.linalg.norm(d); return np.clip((n * d).sum(-1), 0, 1) ** w
+for n in names:
+    z = {k: v.astype(np.float32) for k, v in np.load(f"{D}/{n}/raw.npz").items()}; N = z["nrm"] * 2 - 1; N /= np.linalg.norm(N, axis=-1, keepdims=True) + 1e-6; P = (z["pos"] - .5) * 10; ro = z["ro"][..., 0]; up = lambda a: cv2.resize(a, (1024, 1024), interpolation=cv2.INTER_LINEAR)
+    lit = half(z["lit"][..., :3]); al = half(z["lit"][..., 3:])[..., 0]; pa = half((z["m1"] - z["m0"]).clip(0, 1)).mean(-1) * .70; re = half(z["m0"]).mean(-1); mask = pa / (pa + re + 1e-4)
+    q = np.percentile(lit[al > .9].max(-1), 96); b = (lit / q).clip(0, 1.15); form = np.interp(N[..., 2], (-.6, -.1, .15, .45, .8, 1), (.30, .62, .82, .93, 1.04, 1.10)) * np.interp(P[..., 2], (.1, .45, .8), (.66, .90, 1.04)); m3 = mask[..., None]; bl = cv2.GaussianBlur(b.mean(-1) * (al > .5), (0, 0), 5) / (cv2.GaussianBlur((al > .5).astype(np.float32), (0, 0), 5) + 1e-3); b *= np.clip((b.mean(-1) + .01) / (bl + .01), .05, 1)[..., None] ** 1.6 # gaps between the panels read from far away
+    b[(ro < .03) & (mask < .1)] *= .25; b = b * (1 - m3) + (b * form[..., None]) * m3 # deeper sides, so the shape reads
+    shine = np.interp(ro, (.02, .10, .30, .42, .7), (1, 1, .80, .25, 0)); glass = st(.14, .07, ro) if False else 1 - st(.07, .16, ro); g = env(N, P) * shine[..., None]; lum = g.mean(-1, keepdims=True); g = g * (.10 + .85 * st(.10, .28, lum)) * (1 - glass[..., None] * .62); # only the bright parts of the street show in the paint, so its colour stays deep
+    g *= np.interp(mask, (0, .5), (.75, 1))[..., None]; s = .75 * sun(N, (-.50, .20, .84), 420) + .07 * sun(N, (-.50, .20, .84), 40) + .30 * sun(N, (-.80, -.35, .48), 300); g += (s * shine)[..., None] * np.array((1, .97, .90)); g[al < .5] = 0
+    Image.fromarray((enc(b) * 255).astype(np.uint8)[::-1]).save(f"{D}/{n}/body.png", optimize=True); Image.fromarray((mask * 255).astype(np.uint8)[::-1]).save(f"{D}/{n}/mask.png", optimize=True); Image.fromarray((enc(half(g)) * 255).astype(np.uint8)[::-1]).save(f"{D}/{n}/gloss.png", optimize=True); w = f"{D}/{n}/wheel_lit.png"; os.path.exists(w) or os.rename(f"{D}/{n}/wheel.png", w); a = np.array(Image.open(w).convert("RGBA")).astype(np.float32); a[..., :3] *= .68 + .12 * a[..., :3] / 255; Image.fromarray(a.astype(np.uint8)).save(f"{D}/{n}/wheel.png"); print("SHINE", n)
