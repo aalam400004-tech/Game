@@ -154,6 +154,12 @@ def shot_spin(c="accord", col="night"):
 def shot_show(c="camry", col="red"):
     """The same view as the catalogue's rear photo, to compare"""
     s = bpy.context.scene; s.render.resolution_x, s.render.resolution_y = 1180, 800; t = -38 if c == "camry" else 38; eye = camera(6.4, 20, 90, 8.6, 2.35, 11, 35); R = street(3, cross=(150, 0)); far(eye); scars(R); palms(R, range(40, 300, 12), eye); parked(R, 40, 140); car(c, 6.4, 20, 90 + t, COLS[col])
+def shot_menu():
+    """The street behind the start and result screens"""
+    eye = camera(6.4, 0); R = street(3, cross=(90, 0)); far(eye); scars(R); palms(R, range(4, 66, 12), eye); palms(R, range(118, 330, 14), eye); poles((10, 46, 126, 170, 214, 260)); signal(109, 1); signal(109, -1); sign(1, 62, 0); parked(R, 4, 66)
+def shot_look(c="camry", col="red", t=None):
+    """A car alone, big, to judge it"""
+    s = bpy.context.scene; s.render.resolution_x, s.render.resolution_y = 1000, 620; t = float(t) if t else (-38 if c == "camry" else 38); eye = camera(0, 0, 90, 7.2, 2.0, 11, 35); floor(-30, 30, -20, 60, 0, mat("road", "road"), 10); car(c, 0, 0, 90 + t, COLS[col])
 def cross_road(R, y):
     W = mat("line", "road", tint=(4.4, 4.3, 4.0)); [floor(x, x + .5, y + s * 18 - 1.4, y + s * 18 + 1.4, .009, W, 10) for s in (-1, 1) for x in range(-16, 16, 1)]
     for s in (-1, 1): floor(s * 60 if s < 0 else 17, -17 if s < 0 else 60, y - 17, y + 17, .004, mat("road", "road"), 10)

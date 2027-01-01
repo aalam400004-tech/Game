@@ -208,7 +208,7 @@ def real(name, col="#DADAD6", metal=0):
     plate(name, E); return E
 BELT = dict(camry=.97, elantra=.94, accord=.95, shas=1.12, cruiser=1.10)
 BACK = dict(camry=(0, 2, .62), elantra=(0, 2, .58), accord=(0, 2, .62), shas=(0, 9, 9), cruiser=(.84, 1.12, .55)) # where the rear photo is used: from, to (height), and how far round the corner (from the rear axle)
-PLATE = dict(camry=(.77, 0), elantra=(.50, 0), accord=(.74, 0), shas=(.56, -.60), cruiser=(.90, 0))
+PLATE = dict(camry=(.715, 0), elantra=(.55, 0), accord=(.74, 0), shas=(.56, -.60), cruiser=(.90, 0))
 def plate(name, E):
     """A made-up plate, flat on the tail"""
     o = max((q for q in bpy.data.objects if q.type == "MESH"), key=lambda q: len(q.data.vertices)); z, y = PLATE[name]; x = -9; bpy.context.view_layer.update()
