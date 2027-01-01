@@ -11,7 +11,7 @@ export const NONE: Face = { x: 540, y: 740, em: 145 };
 
 // ---------- the track: over one shoulder, over the head, down to the other shoulder ----------
 /** In em from the eyes: how high it goes over the hair, where it lies on the shoulders, half the width of the hill. high: never above this line. */
-export const HILL = { over: 1.78, under: 2.3, half: 3, high: 425, low: 1180 };
+export const HILL = { over: 1.78, under: 2.3, half: 3.2, high: 425, low: 1180 };
 export interface Spot { x: number; y: number; turn: number; }
 export class Track {
     private p: [number, number, number][] = [];
@@ -22,18 +22,18 @@ export class Track {
         const f = face === null ? NONE : face, top = Math.max(HILL.high, f.y - HILL.over * f.em), low = Math.min(HILL.low, f.y + HILL.under * f.em), half = Math.min(HILL.half * f.em, 520);
         let s = 0; this.p = [];
         for (let i = 0; i <= 90; i++) {
-            const x = -120 + i * 1320 / 90, u = clamp(Math.abs(x - f.x) / half, 0, 1) ** 1.3, y = top + (low - top) * u * u * (3 - 2 * u);
+            const x = -120 + i * 1320 / 90, u = clamp(Math.abs(x - f.x) / half, 0, 1) ** 1.55, y = top + (low - top) * u * u * (3 - 2 * u);
             if (i) { const [a, b] = this.p[i - 1]; s += Math.hypot(x - a, y - b); }
             this.p.push([x, y, s]);
         }
         this.length = s;
     }
-    /** u: 0 at the left end (outside the screen) .. 1 at the right one. off: pixels away from the track, outwards. */
+    /** u: 0 at the left end (outside the screen) .. 1 at the right one. off: pixels away from the track; on a slope this goes half outwards, half straight up, so nobody jumps out of the picture. */
     at(u: number, off = 0): Spot {
         const s = clamp(u, 0, 1) * this.length, p = this.p; let a = 0, b = p.length - 1;
         while (b - a > 1) { const m = (a + b) >> 1; if (p[m][2] <= s) a = m; else b = m; }
         const k = (s - p[a][2]) / Math.max(1e-6, p[b][2] - p[a][2]), g = (i: number): number => { const q = p[Math.min(p.length - 1, i + 1)], r = p[Math.max(0, i - 1)]; return Math.atan2(q[1] - r[1], q[0] - r[0]); }, t = g(a) * (1 - k) + g(b) * k;
-        return { x: p[a][0] + (p[b][0] - p[a][0]) * k + Math.sin(t) * off, y: p[a][1] + (p[b][1] - p[a][1]) * k - Math.cos(t) * off, turn: t * 180 / Math.PI };
+        return { x: p[a][0] + (p[b][0] - p[a][0]) * k + Math.sin(t * .5) * off, y: p[a][1] + (p[b][1] - p[a][1]) * k - Math.cos(t * .5) * off, turn: t * 180 / Math.PI };
     }
     /** The points for the mesh of the track */
     get points(): [number, number, number][] { return this.p; }
@@ -41,11 +41,11 @@ export class Track {
 
 // ---------- the race ----------
 /** What stands in the way: picture, half of its width, its height (as it counts, a little smaller than the picture) */
-export const THINGS = [{ pic: "pencil", half: 20, high: 78 }, { pic: "eraser", half: 46, high: 50 }, { pic: "pins", half: 40, high: 60 }];
+export const THINGS = [{ pic: "pencil", half: 22, high: 84 }, { pic: "eraser", half: 50, high: 56 }, { pic: "pins", half: 44, high: 66 }];
 /** Height of the runner with its legs, and the half width that counts */
-export const RUNNER = { high: 175, half: 30 };
+export const RUNNER = { high: 200, half: 32 };
 /** speed in pixels a second: in lap 0, more for every lap, at most. air: how long a jump takes at the slowest and at the fastest. rise: how high. early: a jump asked for so long before landing still counts. */
-export const RUN = { speed: 520, more: 44, most: 1180, air: [.66, .47], rise: 158, early: .16 };
+export const RUN = { speed: 520, more: 44, most: 1180, air: [.66, .47], rise: 165, early: .16 };
 export const speedOf = (lap: number): number => Math.min(RUN.most, RUN.speed + RUN.more * lap);
 export const airOf = (lap: number): number => RUN.air[0] + (RUN.air[1] - RUN.air[0]) * (speedOf(lap) - RUN.speed) / (RUN.most - RUN.speed);
 /** The mouth: opens, closes (gap between the lips in em) */
