@@ -169,10 +169,17 @@ else:
         for x, wd in ((-1.10, .12), (-2.02, .22)): grid([[(x - dx, s * y, z) for dx in (0, wd * .3, wd * .7, wd)] for y, z in ((SX, SILL - .01), (lerp(SX, TOPY, .5), (SILL + RAIL) / 2), (TOPY + .01, RAIL))], "roof", G, .8, at=(0, 0, 0))
         grid([[(x, s * (SX - .005), SILL), (x, s * (SX - .06), SILL - .03), (x, s * (SX - .07), -.99)] for x in (-1.10, -1.7, E + .02)], "pad", G, .6, at=(0, 0, 0)); grid([[(E + .06, s * SX, SILL), (E + .01, s * .66, SILL)], [(E + .12, s * TOPY, RAIL + .01), (E + .09, s * .60, RAIL + .01)]], "roof", G, .8, at=(0, 0, 0))
     yy = np.linspace(-SX, SX, 5); grid([[(E + .01, y, -.99) for y in yy], [(E + .02, y, SILL + .10) for y in yy]], "pad", G, .6, at=(0, 0, 0)); yy = np.linspace(-TOPY, TOPY, 7); grid([[(E + .10, y, RAIL - .03) for y in yy], [(E + .13, y, ROOF - .035 * (y / TOPY) ** 2) for y in yy]], "roof", G, .8, at=(0, 0, 0))
-    G = "rear_pickup"; X = BP - .115; roof(BP - .07, X - .005, 2, G); [rail(BP - .07, X - .012, 2, G) for s in both]; yy = np.linspace(-SX + .01, SX - .01, 7); grid([[(X, y, -1.0) for y in yy], [(X, y, SILL - .0) for y in yy], [(X - .01, y * .97, -.13) for y in yy]], ["leather2"] * 6, G, .8, at=(0, 0, 0))
-    yt = np.linspace(-TOPY - .02, TOPY + .02, 7); grid([[(X - .01, y, .15) for y in yt], [(X, y, ROOF - .03 * (y / TOPY) ** 2) for y in yt]], "roof", G, .9, at=(0, 0, 0))
-    for s in both: grid([[(X - .01, s * SX * .96, -.13), (X - .01, s * .56, -.13)], [(X - .01, s * (TOPY + .03), .15), (X - .01, s * .52, .15)]], "roof", G, .9, at=(0, 0, 0)); tube([(X + .008, s * .56, -.125), (X + .008, s * .525, .145)], .010, "dark", 4, G)
-    for z, y in ((-.128, .56), (.147, .525)): tube([(X + .008, -y, z), (X + .008, y, z)], .010, "dark", 4, G)
+    G = "rear_pickup"; X = BP - .115; roof(BP - .07, X - .005, 2, G); yy = np.linspace(-SX + .01, SX - .01, 7); lo, hi, wl, wh = -.185, .165, .68, .60
+    grid([[(X, y, -1.0) for y in yy], [(X, y, SILL - .0) for y in yy], [(X - .01, y * .97, lo) for y in yy]], ["leather2"] * 6, G, .8, at=(0, 0, 0))
+    yt = np.linspace(-TOPY - .02, TOPY + .02, 7); grid([[(X - .01, y, hi) for y in yt], [(X, y, ROOF - .03 * (y / TOPY) ** 2) for y in yt]], "roof", G, .9, at=(0, 0, 0))
+    for s in both:
+        rail(BP - .065, X - .014, 2, G); grid([[(X - .01, s * SX * .97, lo), (X - .01, s * wl, lo)], [(X - .01, s * (TOPY + .03), hi), (X - .01, s * wh, hi)]], "roof", G, .9, at=(0, 0, 0)); tube([(X + .004, s * wl, lo), (X + .004, s * wh, hi)], .009, "dark", 4, G)
+        # the upper part of the two seat backs stands against the wall, with pleats and a low head rest
+        y0 = s * .375; box((X + .035, y0, -.50), (.07, .60, .50), "leather", .03, 2, None, G, 1.1); box((X + .055, y0, -.205), (.07, .27, .115), "leather", .03, 2, None, G, 1.1)
+        for dy in (-.20, .20): box((X + .068, y0 + dy, -.50), (.05, .10, .44), "leather2", .02, 1, None, G, 1.1)
+        for dy in (-.07, 0, .07): tube([(X + .0705, y0 + dy, -.72), (X + .0705, y0 + dy, -.28)], .0025, "leather2", 3, G, 1.1)
+        for dy in (-.05, .05): tube([(X + .05, y0 + dy, -.28), (X + .05, y0 + dy, -.24)], .006, "trim", 4, G)
+    for z, y in ((lo, wl), (hi, wh)): tube([(X + .004, -y, z), (X + .004, y, z)], .009, "dark", 4, G)
 # ---- steering wheel, built at zero, x = the axis, then tilted
 Wp = len(parts); n = 28; flat = lambda a: WR * (1 if math.sin(a) > -.80 or T else .80 / -math.sin(a))
 ring = [(0, flat(a) * math.cos(a), flat(a) * math.sin(a)) for a in np.arange(n) * 2 * math.pi / n]; tube(ring, .0155, "rim", 6, "wheel", 2.4, loop=True)

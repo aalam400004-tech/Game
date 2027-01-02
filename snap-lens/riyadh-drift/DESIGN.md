@@ -56,7 +56,7 @@ Made by `tools/online.cjs` and `tools/online.py`.
 |---|---|---|
 | `cockpit_sedan` | `front` `rear` `wheel` | 5864 |
 | `cockpit_truck`, Land Cruiser | `front` `rear_jeep` `wheel` | 5970 |
-| `cockpit_truck`, Shas | `front` `rear_pickup` `wheel` | 5276 |
+| `cockpit_truck`, Shas | `front` `rear_pickup` `wheel` | 5952 |
 
 `wheel` stands at its own middle and turns about its local x. Looking 7 degrees down shows the wheel and the bonnet; near plane .06.
 
