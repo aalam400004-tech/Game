@@ -12,6 +12,5 @@ export const WORDS = {
     clean: { en: "Clean drift", ar: "لفة نظيفة" }, strong: { en: "Big drift", ar: "تفحيطة قوية" }, full: { en: "Full spin", ar: "لفة كاملة" }, combo: { en: "Combo", ar: "كومبو" }, crash: { en: "Combo lost", ar: "راح الكومبو" }, start: { en: "Hold DRIFT and turn", ar: "اضغط جلنط ولف" },
     combos: { en: "Best combo", ar: "أعلى كومبو" }, record: { en: "Your best", ar: "أعلى رقم لك" }, angles: { en: "Best angle", ar: "أعلى زاوية" }, dare: { en: "Share it and dare a friend", ar: "صوّرها وتحدّ ربعك" }, fresh: { en: "New record", ar: "رقم جديد" },
     again: { en: "Play again", ar: "مرة ثانية" }, cars: { en: "Change car", ar: "غيّر السيارة" }, colour: { en: "Colour", ar: "اللون" },
-    map: { en: "Streets © OpenStreetMap contributors", ar: "Streets © OpenStreetMap contributors" },
 };
 export type Word = keyof typeof WORDS;

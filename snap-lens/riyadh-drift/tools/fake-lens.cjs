@@ -3,7 +3,7 @@
 const path = require("path"), fs = require("fs"), zlib = require("zlib"), ST = "Component.ScreenTransform";
 const cache = {};
 function png(file) { // 8 bits, not interlaced -> RGBA, rows from the bottom like Texture pixels
-  if (cache[file]) return cache[file]; const b = fs.readFileSync(file), w = b.readUInt32BE(16), h = b.readUInt32BE(20), depth = b[24], type = b[25]; let o = 8, D = [], pal = null, tr = null;
+  if (cache[file]) return cache[file]; const b = file.endsWith(".jpg") ? require("child_process").execFileSync("python3", ["-c", "import sys,io;from PIL import Image;o=io.BytesIO();Image.open(sys.argv[1]).convert('RGB').save(o,'PNG',compress_level=1);sys.stdout.buffer.write(o.getvalue())", file], { maxBuffer: 1 << 26 }) : fs.readFileSync(file), w = b.readUInt32BE(16), h = b.readUInt32BE(20), depth = b[24], type = b[25]; let o = 8, D = [], pal = null, tr = null;
   while (o < b.length) { const n = b.readUInt32BE(o), t = b.toString("latin1", o + 4, o + 8), d = b.slice(o + 8, o + 8 + n); if (t === "IDAT") D.push(d); if (t === "PLTE") pal = d; if (t === "tRNS") tr = d; o += n + 12; }
   const r = zlib.inflateSync(Buffer.concat(D)), ch = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 }[type], bpp = Math.max(1, (ch * depth) >> 3), st = Math.ceil((w * ch * depth) / 8), out = new Uint8Array(w * h * 4); let prev = Buffer.alloc(st);
   for (let y = 0; y < h; y++) { const f = r[y * (st + 1)], l = Buffer.from(r.slice(y * (st + 1) + 1, (y + 1) * (st + 1))); for (let x = 0; x < st; x++) { const a = x >= bpp ? l[x - bpp] : 0, u = prev[x], c = x >= bpp ? prev[x - bpp] : 0, p = a + u - c, pa = Math.abs(p - a), pb = Math.abs(p - u), pc = Math.abs(p - c); l[x] = (l[x] + [0, a, u, (a + u) >> 1, pa <= pb && pa <= pc ? a : pb <= pc ? u : c][f]) & 255; } prev = l;
@@ -52,7 +52,7 @@ exports.boot = function boot(buildDir, { aspect = 9 / 16, numbers = false, store
   });
   globalThis.global = globalThis;
   const file = path.resolve(buildDir, "Assets/Scripts/DriftKSA.js"); delete require.cache[file];
-  const lens = new (require(file).DriftKSA)(); Object.assign(lens, { ui, font: {}, numbers }); lens.onAwake(); W.lens = lens;
+  const lens = new (require(file).DriftKSA)(); Object.assign(lens, { ui, font: {}, testNumbers: numbers }); lens.onAwake(); W.lens = lens;
   W.step = (dt = 1 / 30) => { globalThis.getTime = () => W.now; W.now += dt; W.events.UpdateEvent(); }; W.run = (s) => { for (let i = 0; i < Math.round(s * 30); i++) W.step(); };
   const touch = (n) => (x, y, id = 1) => W.events[n]({ getTouchPosition: () => toScreen(x, y), getTouchId: () => id });
   W.down = touch("TouchStartEvent"); W.move = touch("TouchMoveEvent"); W.up = touch("TouchEndEvent"); W.tap = (x, y) => { W.down(x, y); W.up(x, y); W.step(); };

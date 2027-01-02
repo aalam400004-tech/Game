@@ -101,6 +101,21 @@ export function hit(car: Car, b: Wall): number {
     return Math.max(0, into);
 }
 
+/** A car caught between a palm and another car: when it tries for a second and does not get away, palms and posts let it through for a moment */
+export class Free {
+    private x = 0;
+    private y = 0;
+    private caught = 0;
+    private open = 0;
+    step(dt: number, car: Car, h: Hands): void {
+        this.open -= dt;
+        if (Math.hypot(car.x - this.x, car.y - this.y) > 1.5 || !(h.gas || h.brake)) { this.x = car.x; this.y = car.y; this.caught = 0; }
+        else if ((this.caught += dt) > 1) { this.caught = 0; this.open = 2; }
+    }
+    /** true: this thing is not solid now */
+    passes(b: Wall): boolean { return this.open > 0 && b.w < 1; }
+}
+
 export class Round {
     left = RULES.round;
     points = 0;

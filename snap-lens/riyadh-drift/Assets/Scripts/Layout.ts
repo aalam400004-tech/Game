@@ -9,7 +9,7 @@ export const DROP = 134;
 export const NEAR = 10;
 export const SPEED = [270, 106, 230, 150], ANGLE = [290, 268, 190, 62], POINTS = [740, 106, 300, 96], LEFT = [815, 262, 150, 58], MINI = [138, 280, 92], CHEER = [540, 430];
 /** The start screen, between 230 and 1440 */
-export const TITLE = [540, 300], UNDER = [540, 386], LANG = [950, 470, 180, 68], TIMES = [[130, 470], [320, 470], [510, 470]], TIME_SIZE = [176, 68];
+export const TITLE = [540, 300], UNDER = [540, 386], LANG = [950, 470, 180, 68], TIMES = [[226, 470], [412, 470], [598, 470]] /* right of the buttons of Snapchat, which reach x = 120 */, TIME_SIZE = [176, 68];
 export const CAR = { x: 540, foot: 940, wide: 890, high: 450 }, CARDS = { x: 40, y: 985, w: 190, h: 122, step: 202 }, COLOURS = { x: 136, y: 1200, step: 115, r: 33 }, GO = [140, 1270, 800, 142];
 /** The result */
 export const RESULT = { word: [540, 274], points: [540, 424], record: [370, 514, 340, 68], size: 0.87, foot: 960, cells: [[50, 1000, 300, 140], [390, 1000, 300, 140], [730, 1000, 300, 140]], dare: [540, 1196], again: [370, 1250, 660, 142], cars: [50, 1250, 290, 130] };

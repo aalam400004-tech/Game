@@ -4,15 +4,14 @@
 //   Ui   : a Screen Image (Lens Studio makes the Orthographic Camera for it). Used as a template, then hidden.
 //   Font : Assets/Fonts/QamoosTajawal-ExtraBold
 // Everything else is made here: the camera of the city, the streets, the cars, the buttons. Keep the folder names: Scripts, Textures, Audio.
-// Driving and points: Drive.ts. The city: World.ts, Roads.ts. The cars and towers: Models.ts. Another paint: Paint.ts. Words: Words.ts. Places: Layout.ts.
+// Driving and points: Drive.ts. The city: World.ts. The cars: Models.ts. Another paint on a photo: Paint.ts. Words: Words.ts. Places: Layout.ts.
 
-import { Car, CAR as FEEL, DEG, Hands, hit, Round, Said, wrap } from "./Drive";
+import { Car, CAR as FEEL, DEG, Free, Hands, hit, Round, Said, wrap } from "./Drive";
 import { ANGLE, CAR, CARDS, CHEER, COLOURS, DROP, GO, GOLD, HOT, INK, LANG, LEFT, LIFT, MINI, NEAR, PADS, PAINT, POINTS, RESULT, SAND, SPEED, TIMES, TIME_SIZE, TITLE, UNDER, WHITE } from "./Layout";
-import { INFO, MODELS } from "./Models";
+import { INFO, MODELS, PARTS } from "./Models";
 import { hex, repaint, stretch } from "./Paint";
-import { ARENAS, TOWERS } from "./Roads";
 import { FIRST, Lang, Word, WORDS } from "./Words";
-import { BLOCK, drive, Driver, edge, enter, GROVE, GROVES, houses, indoors, lines, Marks, near, palms, plazas, sand, small, Smoke, Solid, Soup, streets } from "./World";
+import { asphalt, dome, drive, Driver, edge, enter, FACES, ground, GROUPS, horizon, indoors, KINDS, lines, Marks, near, palms, seen, small, Smoke, Solid, Soup, standing, STRETCHES, town, walks } from "./World";
 
 function load(get: () => any, name: string): any {
   try {
@@ -24,38 +23,37 @@ function load(get: () => any, name: string): any {
 }
 
 const TEX: { [k: string]: Texture } = {
-  accord_body: load(() => requireAsset("../Textures/accord_body.png"), "accord_body.png") as Texture,
-  accord_body_mask: load(() => requireAsset("../Textures/accord_body_mask.png"), "accord_body_mask.png") as Texture,
+  accord_body: load(() => requireAsset("../Textures/accord_body.jpg"), "accord_body.jpg") as Texture,
+  accord_coat: load(() => requireAsset("../Textures/accord_coat.png"), "accord_coat.png") as Texture,
   accord_cut: load(() => requireAsset("../Textures/accord_cut.png"), "accord_cut.png") as Texture,
   accord_cut_mask: load(() => requireAsset("../Textures/accord_cut_mask.png"), "accord_cut_mask.png") as Texture,
   accord_shade: load(() => requireAsset("../Textures/accord_shade.png"), "accord_shade.png") as Texture,
   accord_wheel: load(() => requireAsset("../Textures/accord_wheel.png"), "accord_wheel.png") as Texture,
-  asphalt: load(() => requireAsset("../Textures/asphalt.png"), "asphalt.png") as Texture,
   brake: load(() => requireAsset("../Textures/brake.png"), "brake.png") as Texture,
   brake_on: load(() => requireAsset("../Textures/brake_on.png"), "brake_on.png") as Texture,
-  camry_body: load(() => requireAsset("../Textures/camry_body.png"), "camry_body.png") as Texture,
-  camry_body_mask: load(() => requireAsset("../Textures/camry_body_mask.png"), "camry_body_mask.png") as Texture,
+  camry_body: load(() => requireAsset("../Textures/camry_body.jpg"), "camry_body.jpg") as Texture,
+  camry_coat: load(() => requireAsset("../Textures/camry_coat.png"), "camry_coat.png") as Texture,
   camry_cut: load(() => requireAsset("../Textures/camry_cut.png"), "camry_cut.png") as Texture,
   camry_cut_mask: load(() => requireAsset("../Textures/camry_cut_mask.png"), "camry_cut_mask.png") as Texture,
   camry_shade: load(() => requireAsset("../Textures/camry_shade.png"), "camry_shade.png") as Texture,
   camry_wheel: load(() => requireAsset("../Textures/camry_wheel.png"), "camry_wheel.png") as Texture,
   card: load(() => requireAsset("../Textures/card.png"), "card.png") as Texture,
   card_on: load(() => requireAsset("../Textures/card_on.png"), "card_on.png") as Texture,
-  city: load(() => requireAsset("../Textures/city.png"), "city.png") as Texture,
-  city_night: load(() => requireAsset("../Textures/city_night.png"), "city_night.png") as Texture,
-  cruiser_body: load(() => requireAsset("../Textures/cruiser_body.png"), "cruiser_body.png") as Texture,
-  cruiser_body_mask: load(() => requireAsset("../Textures/cruiser_body_mask.png"), "cruiser_body_mask.png") as Texture,
+  cruiser_body: load(() => requireAsset("../Textures/cruiser_body.jpg"), "cruiser_body.jpg") as Texture,
+  cruiser_coat: load(() => requireAsset("../Textures/cruiser_coat.png"), "cruiser_coat.png") as Texture,
   cruiser_cut: load(() => requireAsset("../Textures/cruiser_cut.png"), "cruiser_cut.png") as Texture,
   cruiser_cut_mask: load(() => requireAsset("../Textures/cruiser_cut_mask.png"), "cruiser_cut_mask.png") as Texture,
   cruiser_shade: load(() => requireAsset("../Textures/cruiser_shade.png"), "cruiser_shade.png") as Texture,
   cruiser_wheel: load(() => requireAsset("../Textures/cruiser_wheel.png"), "cruiser_wheel.png") as Texture,
   dot: load(() => requireAsset("../Textures/dot.png"), "dot.png") as Texture,
-  elantra_body: load(() => requireAsset("../Textures/elantra_body.png"), "elantra_body.png") as Texture,
-  elantra_body_mask: load(() => requireAsset("../Textures/elantra_body_mask.png"), "elantra_body_mask.png") as Texture,
+  elantra_body: load(() => requireAsset("../Textures/elantra_body.jpg"), "elantra_body.jpg") as Texture,
+  elantra_coat: load(() => requireAsset("../Textures/elantra_coat.png"), "elantra_coat.png") as Texture,
   elantra_cut: load(() => requireAsset("../Textures/elantra_cut.png"), "elantra_cut.png") as Texture,
   elantra_cut_mask: load(() => requireAsset("../Textures/elantra_cut_mask.png"), "elantra_cut_mask.png") as Texture,
   elantra_shade: load(() => requireAsset("../Textures/elantra_shade.png"), "elantra_shade.png") as Texture,
   elantra_wheel: load(() => requireAsset("../Textures/elantra_wheel.png"), "elantra_wheel.png") as Texture,
+  far: load(() => requireAsset("../Textures/far.png"), "far.png") as Texture,
+  floor: load(() => requireAsset("../Textures/floor.png"), "floor.png") as Texture,
   garage: load(() => requireAsset("../Textures/garage.png"), "garage.png") as Texture,
   gas: load(() => requireAsset("../Textures/gas.png"), "gas.png") as Texture,
   gas_on: load(() => requireAsset("../Textures/gas_on.png"), "gas_on.png") as Texture,
@@ -64,30 +62,33 @@ const TEX: { [k: string]: Texture } = {
   hand_on: load(() => requireAsset("../Textures/hand_on.png"), "hand_on.png") as Texture,
   left: load(() => requireAsset("../Textures/left.png"), "left.png") as Texture,
   left_on: load(() => requireAsset("../Textures/left_on.png"), "left_on.png") as Texture,
-  lines: load(() => requireAsset("../Textures/lines.png"), "lines.png") as Texture,
   mark: load(() => requireAsset("../Textures/mark.png"), "mark.png") as Texture,
   me: load(() => requireAsset("../Textures/me.png"), "me.png") as Texture,
   mini: load(() => requireAsset("../Textures/mini.png"), "mini.png") as Texture,
+  mirror: load(() => requireAsset("../Textures/mirror.png"), "mirror.png") as Texture,
+  mirror_night: load(() => requireAsset("../Textures/mirror_night.png"), "mirror_night.png") as Texture,
+  palm: load(() => requireAsset("../Textures/palm.png"), "palm.png") as Texture,
+  parked: load(() => requireAsset("../Textures/parked.jpg"), "parked.jpg") as Texture,
   pill: load(() => requireAsset("../Textures/pill.png"), "pill.png") as Texture,
   plate: load(() => requireAsset("../Textures/plate.png"), "plate.png") as Texture,
   right: load(() => requireAsset("../Textures/right.png"), "right.png") as Texture,
   right_on: load(() => requireAsset("../Textures/right_on.png"), "right_on.png") as Texture,
   ring: load(() => requireAsset("../Textures/ring.png"), "ring.png") as Texture,
-  road2: load(() => requireAsset("../Textures/road2.png"), "road2.png") as Texture,
-  road3: load(() => requireAsset("../Textures/road3.png"), "road3.png") as Texture,
-  sand: load(() => requireAsset("../Textures/sand.png"), "sand.png") as Texture,
+  road: load(() => requireAsset("../Textures/road.jpg"), "road.jpg") as Texture,
   shade: load(() => requireAsset("../Textures/shade.png"), "shade.png") as Texture,
   shadow: load(() => requireAsset("../Textures/shadow.png"), "shadow.png") as Texture,
-  shas_body: load(() => requireAsset("../Textures/shas_body.png"), "shas_body.png") as Texture,
-  shas_body_mask: load(() => requireAsset("../Textures/shas_body_mask.png"), "shas_body_mask.png") as Texture,
+  shas_body: load(() => requireAsset("../Textures/shas_body.jpg"), "shas_body.jpg") as Texture,
+  shas_coat: load(() => requireAsset("../Textures/shas_coat.png"), "shas_coat.png") as Texture,
   shas_cut: load(() => requireAsset("../Textures/shas_cut.png"), "shas_cut.png") as Texture,
   shas_cut_mask: load(() => requireAsset("../Textures/shas_cut_mask.png"), "shas_cut_mask.png") as Texture,
   shas_shade: load(() => requireAsset("../Textures/shas_shade.png"), "shas_shade.png") as Texture,
   shas_wheel: load(() => requireAsset("../Textures/shas_wheel.png"), "shas_wheel.png") as Texture,
-  sky_day: load(() => requireAsset("../Textures/sky_day.png"), "sky_day.png") as Texture,
-  sky_night: load(() => requireAsset("../Textures/sky_night.png"), "sky_night.png") as Texture,
-  sky_sunset: load(() => requireAsset("../Textures/sky_sunset.png"), "sky_sunset.png") as Texture,
+  sky_day: load(() => requireAsset("../Textures/sky_day.jpg"), "sky_day.jpg") as Texture,
+  sky_night: load(() => requireAsset("../Textures/sky_night.jpg"), "sky_night.jpg") as Texture,
+  sky_sunset: load(() => requireAsset("../Textures/sky_sunset.jpg"), "sky_sunset.jpg") as Texture,
   smoke: load(() => requireAsset("../Textures/smoke.png"), "smoke.png") as Texture,
+  town: load(() => requireAsset("../Textures/town.jpg"), "town.jpg") as Texture,
+  town_night: load(() => requireAsset("../Textures/town_night.jpg"), "town_night.jpg") as Texture,
 };
 const SND: { [k: string]: AudioTrackAsset } = {
   brake: load(() => requireAsset("../Audio/brake.wav"), "brake.wav") as AudioTrackAsset,
@@ -103,34 +104,37 @@ const SND: { [k: string]: AudioTrackAsset } = {
   tap: load(() => requireAsset("../Audio/tap.wav"), "tap.wav") as AudioTrackAsset,
 };
 
-interface Sprite { obj: SceneObject; st: ScreenTransform; img: Image; on: boolean; tex: Texture; }
-interface Label { text: Text; st: ScreenTransform; on: boolean; }
+/** at, look: what it has now. Lens Studio is only asked when something changes: that saves much time in every frame. */
+interface Sprite { obj: SceneObject; st: ScreenTransform; img: Image; on: boolean; tex: Texture; at: string; look: string; }
+interface Label { text: Text; st: ScreenTransform; on: boolean; at: string; look: string; }
 /** One mesh. alpha and light are the ones it has now. */
 interface Piece { obj: SceneObject; builder: MeshBuilder; mat: Material; look: string; }
-interface Body { root: Piece; wheels: Piece[]; shade: Piece; }
+/** coat: a second layer with everything that is not paint. mirror: the street and the sky in the paint and the glass, see reflect() */
+interface Body { root: Piece; coat: Piece; mirror: Piece; wheels: Piece[]; shade: Piece; }
+/** A part of the city: made when the player comes near. far: how far its edge is seen; x, y: its middle; r: half of its length */
+interface Part { piece: Piece; make: () => Soup; x: number; y: number; turn: number; r: number; far: number; kind: "floor" | "town" | "cars"; side: boolean; }
 
 const CARS = ["elantra", "accord", "camry", "shas", "cruiser"];
 type Time = "day" | "sunset" | "night";
 const DAYS: Time[] = ["day", "sunset", "night"];
-/** sky picture, picture of the city, light on the ground, on the city, on the cars, smoke */
+/** sky picture, picture of the houses, light on the ground, on the palms and the other cars, on the player's car, far away, smoke */
 const LIGHT = {
-  day: { sky: "sky_day", city: "city", ground: [1, 1, 1], town: [1, 1, 1], car: [1, 1, 1], smoke: [1, 1, 1] },
-  sunset: { sky: "sky_sunset", city: "city", ground: [0.92, 0.76, 0.68], town: [1, 0.84, 0.7], car: [1, 0.9, 0.82], smoke: [1, 0.88, 0.78] },
-  night: { sky: "sky_night", city: "city_night", ground: [0.36, 0.38, 0.5], town: [0.62, 0.66, 0.85], car: [0.78, 0.8, 0.92], smoke: [0.62, 0.68, 0.85] },
+  day: { sky: "sky_day", town: "town", ground: [1, 1, 1], things: [1, 1, 1], car: [1, 1, 1], far: [1, 1, 1], smoke: [1, 1, 1] },
+  sunset: { sky: "sky_sunset", town: "town", ground: [0.94, 0.8, 0.74], things: [1, 0.86, 0.74], car: [1, 0.92, 0.85], far: [1, 0.82, 0.74], smoke: [1, 0.9, 0.8] },
+  night: { sky: "sky_night", town: "town_night", ground: [0.42, 0.44, 0.55], things: [0.5, 0.54, 0.68], car: [0.8, 0.82, 0.92], far: [0.34, 0.38, 0.56], smoke: [0.6, 0.65, 0.8] },
 };
-/** Where a round begins: by the tower at sunset, by KAFD at night, on King Fahd Road by day. x, y, degrees */
-const BEGIN = { sunset: [ARENAS[1][0] - 45, ARENAS[1][1] - 8, 15], night: [ARENAS[0][0] - 45, ARENAS[0][1] - 25, 13], day: [-172, 260, -67] };
+/** A round begins on King Fahd Road, 90 m before a crossing, and looks north to the Kingdom tower. x, y, degrees */
+const BEGIN = [6.4, 310, 90];
 const STAGE_W = 1080, STAGE_H = 1920;
 const PX_TO_SIZE = 0.465; // design pixels -> Lens text size, measured in Lens Studio
 const STORE = "driftksa_best", STORE_CAR = "driftksa_car";
 const STEP = 1 / 60;
-const VIEW = { back: 7.6, high: 3.1, wide: (55 * Math.PI) / 180, pitch: 5.3 / DEG, far: 1600 };
-const FOG = { near: 260, far: 950, palms: 230 };
-const TRAFFIC = 5, MARKS = 260, PUFFS = 46, BUSY = 2;
-/** The towers are smaller than the real ones, like the map, so the whole of them is in the picture */
-const TOWER = [["kingdom", 0.45, Math.PI / 2], ["kafd", 0.27, 0], ["faisaliah", 0.45, 0]];
-const HOUSES = [0, 1, 2, 3, 4, 5].map((k) => [(2 + 170 * k) / 1024, 642 / 1024, (166 + 170 * k) / 1024, 894 / 1024]); // assets/city/city.json: h0 to h5
-const ROOF = [202 / 1024, 914 / 1024, 242 / 1024, 954 / 1024]; // sand
+/** The camera of tools/play.py: 7.3 m behind, 3.3 m up, 19 degrees down, 55 degrees wide */
+const VIEW = { back: 7.3, high: 3.3, wide: 55 / DEG, pitch: 19 / DEG, far: 1600 };
+const SEEN = { floor: 230, town: 560, cars: 62, palms: 260, fade: 380 };
+/** how much of the street shows in the paint */
+const MIRROR = { day: 0.62, sunset: 0.6, night: 0.95 };
+const TRAFFIC = 4, MARKS = 280, PUFFS = 54, BUSY = 2;
 
 const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const mix = (a: number, b: number, u: number) => a + (b - a) * u;
@@ -153,9 +157,72 @@ function solid(name: string): Solid {
   if (solids[name]) return solids[name];
   const [size, a, b] = MODELS[name], p = bytes(a), q = bytes(b), v: number[] = [], i: number[] = [];
   for (let k = 0; k < p.length; k += 2) { let n = p[k] | (p[k + 1] << 8); if (n > 32767) n -= 65536; v.push((k / 2) % 5 < 3 ? n * size : n / 32000); }
-  for (let k = 0; k < q.length; k += 2) i.push(q[k] | (q[k + 1] << 8));
+  let top = 0;
+  for (let k = 0; k < q.length; k++) { let d = q[k]; if (d === 255) { d = q[k + 1] | (q[k + 2] << 8); k += 2; } i.push(top - d); if (!d) top++; } // how far back from the newest corner
   return (solids[name] = { v, i });
 }
+
+/** The body a few millimetres larger: the coat lies on it */
+function lifted(car: string): Solid {
+  const key = car + "_coat";
+  if (solids[key]) return solids[key];
+  const { v, i } = solid(car + "_body"), n = new Float32Array((v.length / 5) * 3), out: number[] = Array.from(v), same: { [k: string]: number } = {}, first: number[] = [];
+  for (let k = 0; k < v.length / 5; k++) { const a = [0, 1, 2].map((e) => Math.round(v[k * 5 + e] * 500)).join(); if (same[a] === undefined) same[a] = k; first.push(same[a]); } // corners that were cut apart for the picture move together
+  for (let t = 0; t < i.length; t += 3) {
+    const [a, b, c] = [i[t] * 5, i[t + 1] * 5, i[t + 2] * 5], x = v[b] - v[a], y = v[b + 1] - v[a + 1], z = v[b + 2] - v[a + 2], X = v[c] - v[a], Y = v[c + 1] - v[a + 1], Z = v[c + 2] - v[a + 2], N = [y * Z - z * Y, z * X - x * Z, x * Y - y * X];
+    for (let q = 0; q < 3; q++) for (let e = 0; e < 3; e++) n[first[i[t + q]] * 3 + e] += N[e];
+  }
+  for (let k = 0; k < first.length; k++) { const q = first[k] * 3, l = Math.hypot(n[q], n[q + 1], n[q + 2]) || 1; for (let e = 0; e < 3; e++) out[k * 5 + e] += (n[q + e] / l) * 0.006; }
+  return (solids[key] = { v: out, i: chosen(car, 0, i) });
+}
+/** The triangles of a car that have this mark: 0 something else than paint, 1 it shines */
+function chosen(car: string, mark: number, i: number[] | ArrayLike<number>): number[] {
+  const all = i as number[], p = PARTS[car] && bytes(PARTS[car][mark]);
+  return p ? all.filter((_, k) => { const t = Math.floor(k / 3); return (p[t >> 3] >> (t & 7)) & 1; }) : mark ? [] : all;
+}
+
+/** What every corner of a car sees in its paint. The picture tools/mirror.py makes is the whole street round the car: middle = straight up, edge = LOW away from it */
+class Mirror {
+  s: Solid; private n: number[] = []; private was = "";
+  constructor(car: string) {
+    const { v, i } = solid(car + "_body"), spot: { [k: string]: number } = {}, at: number[] = [], face: number[] = [], round: number[][] = [], V: number[] = [], I: number[] = [], made: { [k: string]: number } = {};
+    for (let k = 0; k < v.length; k += 5) { const a = Math.round(v[k] * 1000) + "," + Math.round(v[k + 1] * 1000) + "," + Math.round(v[k + 2] * 1000); if (spot[a] === undefined) { spot[a] = round.length; round.push([]); } at.push(spot[a]); }
+    for (let t = 0; t < i.length; t += 3) { // the way every triangle looks, x east, y north, z up; longer for a larger one
+      const [a, b, c] = [i[t] * 5, i[t + 1] * 5, i[t + 2] * 5], x = v[b] - v[a], y = v[a + 2] - v[b + 2], z = v[b + 1] - v[a + 1], X = v[c] - v[a], Y = v[a + 2] - v[c + 2], Z = v[c + 1] - v[a + 1];
+      face.push(y * Z - z * Y, z * X - x * Z, x * Y - y * X); for (let q = 0; q < 3; q++) round[at[i[t + q]]].push(t);
+    }
+    const q = chosen(car, 1, Array.from(i, (_, k) => k)), ways = PARTS[car][2] ? bytes(PARTS[car][2]) : null; // where they begin in i; the way every corner of the heavy model looks
+    for (let k = 0; k < q.length; k += 3) {
+      const t = q[k], a = face[t], b = face[t + 1], c = face[t + 2], l = Math.hypot(a, b, c);
+      if (l < 1e-9) continue;
+      for (let e = 0; e < 3; e++) { // neighbours on the same smooth piece share one direction, over an edge they do not
+        const p = i[t + e]; let x = 0, y = 0, z = 0;
+        if (ways) { x = (ways[p * 2] - 128) / 127; y = (ways[p * 2 + 1] - 128) / 127; z = 1 - Math.abs(x) - Math.abs(y); if (z < 0) { const o = x; x = (1 - Math.abs(y)) * (x < 0 ? -1 : 1); y = (1 - Math.abs(o)) * (y < 0 ? -1 : 1); } } else for (const f of round[at[p]]) { const A = face[f], B = face[f + 1], C = face[f + 2]; if (A * a + B * b + C * c > 0.79 * l * Math.hypot(A, B, C)) { x += A; y += B; z += C; } }
+        const m = Math.hypot(x, y, z) || 1; x /= m; y /= m; z /= m;
+        const key = at[p] + "," + Math.round(x * 24) + "," + Math.round(y * 24) + "," + Math.round(z * 24);
+        if (made[key] === undefined) { made[key] = V.length / 5; V.push(v[p * 5] + x * 0.012, v[p * 5 + 1] + z * 0.012, v[p * 5 + 2] - y * 0.012, 0, 0); this.n.push(x, y, z); }
+        I.push(made[key]);
+      }
+    }
+    this.s = { v: V, i: I };
+  }
+  /** turn: of the car; x, y, z: from the car to the camera, in the city. false: nothing moved */
+  look(turn: number, x: number, y: number, z: number): boolean {
+    const key = [turn * 200, x * 25, y * 25, z * 25].map(Math.round).join();
+    if (key === this.was) return false;
+    this.was = key;
+    const C = Math.cos(turn), S = Math.sin(turn), ex = x * C + y * S, ey = y * C - x * S, v = this.s.v as number[], n = this.n;
+    for (let k = 0, o = 0; k < v.length; k += 5, o += 3) {
+      const a = n[o], b = n[o + 1], c = n[o + 2]; let p = v[k] - ex, q = -v[k + 2] - ey, r = v[k + 1] - z; // corners are kept as x, z, -y
+      const l = 1 / Math.sqrt(p * p + q * q + r * r); p *= l; q *= l; r *= l;
+      const d = 2 * (p * a + q * b + r * c); p -= d * a; q -= d * b; r -= d * c;
+      const h = Math.sqrt(p * p + q * q) + 1e-6, f = (0.5 * Math.min(1, Math.acos(Math.max(-1, Math.min(1, r))) / 2.2)) / h;
+      v[k + 3] = 0.5 + (p * C - q * S) * f; v[k + 4] = 0.5 + (p * S + q * C) * f;
+    }
+    return true;
+  }
+}
+const mirrors: { [car: string]: Mirror } = {};
 
 @component
 export class DriftKSA extends BaseScriptComponent {
@@ -169,7 +236,7 @@ export class DriftKSA extends BaseScriptComponent {
 
   @input
   @hint("للتجربة بس: يكتب معلومات اللعبة على الشاشة")
-  numbers: boolean = false;
+  testNumbers: boolean = false; // a new name: the tick of an older version is not taken over
 
   private template: Image;
   private order = 1;
@@ -187,28 +254,27 @@ export class DriftKSA extends BaseScriptComponent {
   private worst = 99;
 
   private sky: Piece;
-  private sandPiece: Piece;
-  private ground: Piece[] = [];
-  private town: { [key: string]: Piece } = {};
-  private groves: { [key: string]: Piece } = {};
-  private towers: Piece[] = [];
+  private farPiece: Piece;
+  private asphaltPiece: Piece;
+  private parts: Part[] = [];
+  private palmsPiece: Piece;
   private marksPiece: Piece;
   private smokePiece: Piece;
   private mine: Body;
-  private traffic: { d: Driver; body: Body }[] = [];
-  private sandAt = "";
+  private traffic: { d: Driver; root: Piece; shade: Piece }[] = [];
+  private asphaltAt = "";
   private soup = new Soup();
 
   private jobs: (() => void)[] = []; // heavy things, one in each frame
   private raw: { [name: string]: { w: number; h: number; px: Uint8Array } } = {};
-  private skins: { [name: string]: Texture } = {}; // painted pictures by file and colour
+  private skins: { [name: string]: Texture } = {}; // painted photos by car and colour
   private recent: string[] = []; // those of the player: only the last ones stay in the memory
   private photo: Texture = null;
 
   private lang: Lang = FIRST;
   private state: "menu" | "play" | "over" = "menu";
   private since = 0;
-  private time: Time = "sunset";
+  private time: Time = "day";
   private choice = 0;
   private paint = 6;
   private fingers: { [id: number]: string } = {};
@@ -244,7 +310,7 @@ export class DriftKSA extends BaseScriptComponent {
     this.buildCity();
     this.buildScreen();
     this.buildAudio();
-    if (this.numbers) this.buildNumbers();
+    if (this.testNumbers) this.buildNumbers();
     try { this.template.enabled = false; } catch (e) { this.ui.enabled = false; }
     this.touches(true);
     this.place();
@@ -289,7 +355,7 @@ export class DriftKSA extends BaseScriptComponent {
   }
 
   /** ground: lies flat, drawn in its order without depth. solid: hides what is behind it. air: smoke, hidden by solid things. */
-  private piece(name: string, tex: Texture, kind: "ground" | "solid" | "air", parent: SceneObject = null): Piece {
+  private piece(name: string, tex: Texture, kind: "ground" | "solid" | "air", order = 0, parent: SceneObject = null): Piece {
     const obj = global.scene.createSceneObject(name), mat = this.material(tex);
     if (parent) obj.setParent(parent);
     const builder = new MeshBuilder([{ name: "position", components: 3 }, { name: "texture0", components: 2 }]);
@@ -300,7 +366,7 @@ export class DriftKSA extends BaseScriptComponent {
     const visual = obj.createComponent("Component.RenderMeshVisual") as RenderMeshVisual;
     visual.mesh = builder.getMesh();
     visual.mainMaterial = mat;
-    visual.setRenderOrder(kind === "air" ? 5000 : this.order++); // smoke writes no depth: it comes after everything, also after palms made later
+    visual.setRenderOrder(order || this.order++);
     return { obj, builder, mat, look: "" };
   }
 
@@ -334,50 +400,48 @@ export class DriftKSA extends BaseScriptComponent {
     try { cam.enableClearDepth = true; cam.devicePropertyUsage = Camera.DeviceProperty.None; } catch (e) { /* as it is */ }
     this.eye = cam;
 
-    this.sky = this.piece("Sky", TEX.sky_sunset, "ground");
-    const s = new Soup(), R = 900, N = 20, up = [-0.12, 0, 0.1, 0.25, 0.5, 0.85, 1.35]; // heights as angles
-    for (let a = 0; a <= N; a++) for (const e of up) { const t = (a * 2 * Math.PI) / N; s.add(R * Math.cos(e) * Math.cos(t), R * Math.cos(e) * Math.sin(t), R * Math.sin(e), a / N, clamp(Math.sin(Math.max(0, e)) / Math.sin(1.35), 0.01, 0.99)); }
-    for (let a = 0; a < N; a++) for (let e = 0; e + 1 < up.length; e++) { const q = a * up.length + e; s.quad(q, q + up.length, q + up.length + 1, q + 1); }
-    this.fill(this.sky, s);
-
-    this.sandPiece = this.piece("Sand", TEX.sand, "ground");
-    const flat = (name: string, tex: string, x: Soup) => { const p = this.piece(name, TEX[tex], "ground"); this.fill(p, x); this.ground.push(p); };
-    flat("Road2", "road2", streets(2));
-    flat("Road3", "road3", streets(3));
-    flat("Plazas", "asphalt", plazas());
-    flat("Lines", "lines", lines());
-    this.marksPiece = this.piece("Marks", TEX.mark, "ground");
+    // the order of drawing. Flat things have no depth, they lie on each other; the palms and the smoke are see-through, so they come last
+    const O = { sky: 50, far: 51, road: 52, lines: 53, walks: 54, marks: 55, shade: 56, town: 60, cars: 61, mine: 62, coat: 63, mirror: 64, palms: 65, smoke: 66 };
+    this.sky = this.piece("Sky", TEX.sky_day, "ground", O.sky);
+    this.fill(this.sky, dome());
+    this.farPiece = this.piece("Far", TEX.far, "ground", O.far);
+    this.asphaltPiece = this.piece("Asphalt", TEX.road, "ground", O.road);
+    const part = (name: string, tex: Texture, order: number, kind: "floor" | "town" | "cars", at: { x: number; y: number; turn: number }, r: number, make: () => Soup) => { const piece = this.piece(name, tex, kind === "floor" ? "ground" : "solid", order); piece.obj.enabled = false; this.parts.push({ piece, make, x: at.x, y: at.y, turn: at.turn, r, far: SEEN[kind], kind, side: kind === "town" || name.startsWith("Walk") }); };
+    STRETCHES.forEach((q, i) => part("Lines" + i, TEX.floor, O.lines, "floor", q, q.long / 2, () => lines(q)));
+    FACES.forEach((f, i) => { part("Walk" + i, TEX.floor, O.walks, "floor", f, f.long / 2, () => walks(i)); part("Town" + i, TEX.town, O.town, "town", f, f.long / 2, () => town(i)); });
+    const low = KINDS.map((k) => solid("low_" + ["camry", "elantra", "accord", "cruiser", "shas"][k]));
+    GROUPS.forEach((g, i) => part("Parked" + i, TEX.parked, O.cars, "cars", { x: g.x, y: g.y, turn: 0 }, 45, () => standing(g, (k) => low[k])));
+    this.marksPiece = this.piece("Marks", TEX.mark, "ground", O.marks);
     this.marksPiece.obj.enabled = false;
-    const shades = Array.from({ length: TRAFFIC + 1 }, (_, i) => this.piece("Shade" + i, TEX.shadow, "ground"));
-    const all = houses(HOUSES, ROOF);
-    for (const k in all) { this.town[k] = this.piece("Town" + k, TEX.city, "solid"); this.fill(this.town[k], all[k]); this.town[k].obj.enabled = false; }
-    TOWER.forEach(([name, size, turn], i) => { const p = this.piece(name as string, TEX.city, "solid"), q = new Soup(); q.join(solid(name as string), TOWERS[i][0], TOWERS[i][1], 0, turn as number, size as number); this.fill(p, q); this.towers.push(p); });
-    shades.forEach((p) => { const q = new Soup(); q.quad(q.add(-2.9, -1.55, 0, 0.02, 0.02), q.add(2.9, -1.55, 0, 0.98, 0.02), q.add(2.9, 1.55, 0, 0.98, 0.98), q.add(-2.9, 1.55, 0, 0.02, 0.98)); this.fill(p, q); });
+    const shades = Array.from({ length: TRAFFIC + 1 }, (_, i) => this.piece("Shade" + i, TEX.shadow, "ground", O.shade));
     for (let i = 0; i < TRAFFIC; i++) {
-      const body = this.makeBody("Other" + i, shades[i + 1], false);
-      this.shape(body, CARS[i % CARS.length]);
-      body.root.obj.enabled = body.shade.obj.enabled = false;
-      this.traffic.push({ d: { x: 0, y: 0, head: 0, speed: 0, road: -1, at: 0, way: 1, stop: 0 }, body });
-      this.jobs.push(() => { const t = this.painted(CARS[i % CARS.length], "body", [0, 2, 1, 4, 3][i % 5], true); if (t) body.root.mat.mainPass.baseTex = t; });
+      const root = this.piece("Other" + i, TEX.parked, "solid", O.cars), shade = shades[i + 1];
+      this.fill(root, low[i]);
+      this.shadow(shade, 4.7);
+      root.obj.enabled = shade.obj.enabled = false;
+      this.traffic.push({ d: { x: 0, y: 0, head: 0, speed: 0, road: -1, lane: 0, stop: 0 }, root, shade });
     }
-    this.mine = this.makeBody("Mine", shades[0], true);
-    this.smokePiece = this.piece("Smoke", TEX.smoke, "air");
+    const root = this.piece("Mine", null, "solid", O.mine);
+    this.mine = { root, coat: this.piece("Coat", null, "air", O.coat, root.obj), mirror: this.piece("Mirror", TEX.mirror, "air", O.mirror, root.obj), wheels: [0, 1, 2, 3].map((i) => this.piece("Wheel" + i, null, "solid", O.mine, root.obj)), shade: shades[0] };
+    this.palmsPiece = this.piece("Palms", TEX.palm, "air", O.palms);
+    this.smokePiece = this.piece("Smoke", TEX.smoke, "air", O.smoke);
   }
 
-  private makeBody(name: string, shade: Piece, turns: boolean): Body {
-    const root = this.piece(name, null, "solid"), wheels: Piece[] = [];
-    for (let i = 0; i < (turns ? 4 : 1); i++) wheels.push(this.piece(name + "Wheel" + i, null, "solid", root.obj));
-    return { root, wheels, shade };
+  /** The soft shadow under a car of this length */
+  private shadow(p: Piece, long: number) {
+    const q = new Soup(), a = long / 2 + 0.75, b = 1.75;
+    q.quad(q.add(-a, -b, 0, 0.01, 0.01), q.add(a, -b, 0, 0.99, 0.01), q.add(a, b, 0, 0.99, 0.99), q.add(-a, b, 0, 0.01, 0.99));
+    this.fill(p, q);
   }
 
-  /** The four wheels of the player's car turn; those of the others are one mesh. */
   private shape(b: Body, car: string) {
-    const wheel = solid(car + "_wheel"), at = INFO[car].wheels, r = INFO[car].r;
-    this.fill(b.root, solid(car + "_body"));
+    const body = solid(car + "_body"), wheel = solid(car + "_wheel"), at = INFO[car].wheels;
+    this.fill(b.root, body);
+    this.fill(b.coat, lifted(car));
     b.root.mat.mainPass.baseTex = TEX[car + "_body"];
-    for (const w of b.wheels) w.mat.mainPass.baseTex = TEX[car + "_wheel"];
-    if (b.wheels.length > 1) b.wheels.forEach((w, i) => { const s = new Soup(); s.join(wheel, 0, 0, 0, at[i][1] < 0 ? Math.PI : 0); this.fill(w, s); });
-    else { const s = new Soup(); for (const [x, y] of at) s.join(wheel, x, y, r, y < 0 ? Math.PI : 0); this.fill(b.wheels[0], s); }
+    b.coat.mat.mainPass.baseTex = TEX[car + "_coat"];
+    b.wheels.forEach((w, i) => { const s = new Soup(); s.join(wheel, 0, 0, 0, at[i][1] < 0 ? Math.PI : 0); this.fill(w, s); w.mat.mainPass.baseTex = TEX[car + "_wheel"]; });
+    this.shadow(b.shade, at[0][0] - at[2][0] + 1.9);
   }
 
   // ---------------- paint ----------------
@@ -396,18 +460,18 @@ export class DriftKSA extends BaseScriptComponent {
     return this.raw[name];
   }
 
-  /** kind: body (around the 3D car) or cut (the photo on the first screen) */
-  private painted(car: string, kind: string, paint: number, keep = false): Texture {
-    const key = car + "_" + kind + paint, old = this.recent.indexOf(key);
+  /** The photo of a car on the first screen in another paint. The car in the city needs no new picture: its paint is a colour. */
+  private painted(car: string, paint: number): Texture {
+    const key = car + paint, old = this.recent.indexOf(key);
     if (old >= 0) this.recent.splice(old, 1);
-    if (old >= 0 && !keep) this.recent.push(key);
+    if (old >= 0) this.recent.push(key);
     if (this.skins[key]) return this.skins[key];
-    const a = this.pixels(car + "_" + kind), m = this.pixels(car + "_" + kind + "_mask");
+    const a = this.pixels(car + "_cut"), m = this.pixels(car + "_cut_mask");
     if (!a || !m) return null;
     try {
       const t = ProceduralTextureProvider.createWithFormat(a.w, a.h, TextureFormat.RGBA8Unorm);
       (t.control as ProceduralTextureProvider).setPixels(0, 0, a.w, a.h, repaint(a.px, stretch(m, a.w, a.h), PAINT[paint]));
-      if (!keep) { this.recent.push(key); if (this.recent.length > 8) delete this.skins[this.recent.shift()]; }
+      this.recent.push(key); if (this.recent.length > 8) delete this.skins[this.recent.shift()];
       return (this.skins[key] = t);
     } catch (e) {
       print("⚠️ DriftKSA paint: " + e);
@@ -419,9 +483,21 @@ export class DriftKSA extends BaseScriptComponent {
   private dress() {
     const car = CARS[this.choice], paint = this.paint, same = () => car === CARS[this.choice] && paint === this.paint;
     this.shape(this.mine, car);
-    this.photo = this.skins[car + "_cut" + paint] || this.photo;
-    this.jobs.unshift(() => { if (same()) this.photo = this.painted(car, "cut", paint) || TEX[car + "_cut"]; }, () => { if (same()) { const t = this.painted(car, "body", paint); if (t) this.mine.root.mat.mainPass.baseTex = t; } });
+    this.photo = this.skins[car + paint] || this.photo;
+    this.lightCar();
+    if (PARTS[car] && !mirrors[car]) this.jobs.push(() => { if (!mirrors[car]) mirrors[car] = new Mirror(car); }); // on the first screen, so the round does not begin with a stop
+    this.jobs.unshift(() => { if (same()) this.photo = this.painted(car, paint) || TEX[car + "_cut"]; });
     try { global.persistentStorageSystem.store.putInt(STORE_CAR, 1 + this.choice * 8 + paint); } catch (e) { /* only a memory */ }
+  }
+
+  /** The paint is the colour of the body; the light of the day is on everything */
+  private lightCar() {
+    const L = LIGHT[this.time].car, c = rgb(PAINT[this.paint]), { root, coat, wheels, mirror } = this.mine, night = this.time === "night";
+    mirror.mat.mainPass.baseTex = night ? TEX.mirror_night : TEX.mirror;
+    this.tint(mirror, night ? [1, 1, 1] : L, MIRROR[this.time]);
+    const least = night ? [0.115, 0.12, 0.155] : [0, 0, 0]; // the street lamps: a black car must not vanish in the night
+    this.tint(root, c.map((v, k) => Math.max(v * L[k], least[k])));
+    for (const p of [coat, ...wheels]) this.tint(p, L);
   }
 
   // ---------------- the screen ----------------
@@ -441,7 +517,7 @@ export class DriftKSA extends BaseScriptComponent {
     img.mainMaterial = this.material(tex);
     try { img.setRenderOrder(this.order++); } catch (e) { /* hierarchy order */ }
     obj.enabled = false;
-    this.sprites[name] = { obj, st: obj.getComponent("Component.ScreenTransform") as ScreenTransform, img, on: false, tex };
+    this.sprites[name] = { obj, st: obj.getComponent("Component.ScreenTransform") as ScreenTransform, img, on: false, tex, at: "", look: "" };
   }
 
   private words(name: string, outline = 0) {
@@ -455,7 +531,7 @@ export class DriftKSA extends BaseScriptComponent {
     try { t.setRenderOrder(this.order++); } catch (e) { /* hierarchy order */ }
     t.text = "";
     o.enabled = false;
-    this.labels[name] = { text: t, st: o.getComponent("Component.ScreenTransform") as ScreenTransform, on: false };
+    this.labels[name] = { text: t, st: o.getComponent("Component.ScreenTransform") as ScreenTransform, on: false, at: "", look: "" };
   }
 
   /** Back to front */
@@ -469,8 +545,8 @@ export class DriftKSA extends BaseScriptComponent {
     CARS.forEach((_, i) => S("Card" + i, "Small" + i));
     PAINT.forEach((_, i) => S("Dot" + i, "Ring" + i));
     S("Go", "CarsPlate");
-    for (const n of ["Speed", "Kmh", "Points", "Angle", "Left", "Lang", "Record", "Dare", ...[0, 1, 2].map((i) => "CellWord" + i), ...[0, 1, 2].map((i) => "CellNumber" + i), "Under", ...DAYS.map((d) => "DayWord_" + d), "GoWord", "CarsWord", "Gas", "Brake", "Hand", "Map", "AngleNumber"]) this.words(n);
-    for (const n of ["Title", "PointsWord", "Cheer", "CheerNumber", "Result"]) this.words(n, n === "Title" ? 0.16 : 0.12);
+    for (const n of ["Speed", "Kmh", "Points", "Angle", "Left", "Lang", "Record", "Dare", ...[0, 1, 2].map((i) => "CellWord" + i), ...[0, 1, 2].map((i) => "CellNumber" + i), ...DAYS.map((d) => "DayWord_" + d), "GoWord", "CarsWord", "Gas", "Brake", "Hand", "AngleNumber"]) this.words(n);
+    for (const n of ["Title", "Under", "PointsWord", "Cheer", "CheerNumber", "Result"]) this.words(n, n === "Title" ? 0.16 : 0.12);
   }
 
   /** The lines of the small map: meshes on the camera of the screen */
@@ -589,12 +665,12 @@ export class DriftKSA extends BaseScriptComponent {
     this.fingers = {};
     this.touches(s !== "play");
     if (s === "menu") this.place();
-    if (s === "over") { const r = this.round; this.place(); this.round = r; } // the tower behind the car again
+    if (s === "over") { const r = this.round; this.place(); this.round = r; } // the street behind the car again
   }
 
   /** The car at the beginning for this time of the day, everything clean */
   private place() {
-    const [x, y, deg] = BEGIN[this.time];
+    const [x, y, deg] = BEGIN;
     this.car = new Car(x, y, deg / DEG);
     this.look = this.car.head;
     this.round = new Round();
@@ -603,9 +679,12 @@ export class DriftKSA extends BaseScriptComponent {
     this.marksPiece.obj.enabled = this.smokePiece.obj.enabled = false;
     const L = LIGHT[this.time];
     this.sky.mat.mainPass.baseTex = TEX[L.sky];
-    for (const p of [...this.towers, ...Object.keys(this.town).map((k) => this.town[k]), ...Object.keys(this.groves).map((k) => this.groves[k])]) p.mat.mainPass.baseTex = TEX[L.city];
-    for (const p of [this.sandPiece, ...this.ground]) this.tint(p, L.ground);
-    for (const b of [this.mine, ...this.traffic.map((t) => t.body)]) for (const p of [b.root, ...b.wheels]) this.tint(p, L.car);
+    for (const p of this.parts) if (p.kind === "town") p.piece.mat.mainPass.baseTex = TEX[L.town]; else this.tint(p.piece, p.kind === "floor" ? L.ground : L.things);
+    for (const p of [this.asphaltPiece, this.marksPiece]) this.tint(p, L.ground);
+    for (const t of this.traffic) this.tint(t.root, L.things);
+    this.tint(this.farPiece, L.far);
+    this.tint(this.palmsPiece, L.things);
+    this.lightCar();
     for (const t of this.traffic) t.d.road = -1;
   }
 
@@ -648,7 +727,8 @@ export class DriftKSA extends BaseScriptComponent {
     const [x, y] = edge(c.x, c.y);
     if (x !== c.x || y !== c.y) { c.x = x; c.y = y; c.vx *= 0.9; c.vy *= 0.9; }
     let hard = -1;
-    for (const w of near(c.x, c.y)) hard = Math.max(hard, hit(c, w));
+    this.free.step(dt, c, h);
+    for (const w of near(c.x, c.y)) if (!this.free.passes(w)) hard = Math.max(hard, hit(c, w));
     for (const { d } of this.traffic) if (d.road >= 0 && Math.hypot(d.x - c.x, d.y - c.y) < 6) { const k = hit(c, { x: d.x, y: d.y, turn: d.head, w: 4.6, d: 1.9 }); if (k >= 0) { d.stop = 2.5; hard = Math.max(hard, k); } }
     if (hard > 2.5 && this.clock - this.bumped > 0.4) { this.bumped = this.clock; this.shake = Math.min(1, hard / 12); this.play("crash", clamp(hard / 10, 0.3, 1)); this.round.crash(out); }
     if (this.state === "play") this.round.step(dt, c, out);
@@ -658,6 +738,7 @@ export class DriftKSA extends BaseScriptComponent {
     this.squeal = mix(this.squeal, slide, 1 - Math.exp(-dt * 10));
     this.hear(out);
   }
+  private free = new Free();
   private newMarks = false;
   private squeal = 0;
 
@@ -716,60 +797,73 @@ export class DriftKSA extends BaseScriptComponent {
     const way = c.speed > 3 && c.forward > -1 ? Math.atan2(c.vy, c.vx) : c.head, want = way + 0.18 * wrap(c.head - way);
     this.look += wrap(want - this.look) * (1 - Math.exp(-dt * (c.speed > 3 ? 4.5 : 2.5)));
     this.shake *= Math.exp(-dt * 5);
-    const menu = this.state === "menu", over = this.state === "over", look = this.look, full = V.back + (menu || over ? 0 : 1.1 * clamp(c.speed / FEEL.top));
+    const menu = this.state === "menu", over = this.state === "over", look = this.look, full = V.back + (menu || over ? 0 : 1 * clamp(c.speed / FEEL.top));
     let room = full;
     while (!menu && room > 2.5 && indoors(c.x - Math.cos(look) * room, c.y - Math.sin(look) * room)) room -= 0.5; // a wall behind the car: closer and higher
     this.room = room < this.room ? room : mix(this.room, room, 1 - Math.exp(-dt * 3));
-    const back = this.room, high = V.high + 0.45 * (full - back) + Math.sin(this.clock * 47) * 0.14 * this.shake, pitch = V.pitch + (this.state === "play" && !this.full ? 8 / DEG : 0) + 0.06 * (full - back);
+    const back = this.room, high = V.high + 0.45 * (full - back) + Math.sin(this.clock * 47) * 0.14 * this.shake, pitch = V.pitch + (this.state === "play" ? (this.full ? 0 : 5 / DEG) : -10 / DEG) + 0.06 * (full - back);
     const cx = c.x - Math.cos(look) * back, cy = c.y - Math.sin(look) * back, e = this.eye.getTransform();
+    this.seat = [cx, cy, high];
     e.setWorldPosition(new vec3(cx, high, -cy));
     e.setWorldRotation(quat.angleAxis(look - Math.PI / 2, new vec3(0, 1, 0)).multiply(quat.angleAxis(-pitch + Math.sin(this.clock * 39) * 0.02 * this.shake, new vec3(1, 0, 0))));
     this.sky.obj.getTransform().setWorldPosition(new vec3(cx, high, -cy));
 
-    const key = Math.floor(cx / 60) + "," + Math.floor(cy / 60);
-    if (key !== this.sandAt) { this.sandAt = key; sand(cx, cy, this.soup); this.fill(this.sandPiece, this.soup); }
-    const ahead = (x: number, y: number, r: number) => (x - cx) * Math.cos(look) + (y - cy) * Math.sin(look) > -r;
-    for (const k in this.town) {
-      const [a, b] = k.split(",").map(Number), x = (a + 0.5) * BLOCK, y = (b + 0.5) * BLOCK, far = Math.hypot(x - cx, y - cy) - BLOCK / 2, p = this.town[k], on = far < FOG.far && ahead(x, y, BLOCK * 0.75);
-      if (p.obj.enabled !== on) p.obj.enabled = on;
-      if (on) this.tint(p, L.town, Math.round(10 * clamp(1.15 - (far - FOG.near) / (FOG.far - FOG.near))) / 10);
-    }
-    this.towers.forEach((p, i) => { const far = Math.hypot(TOWERS[i][0] - cx, TOWERS[i][1] - cy); this.tint(p, L.town, Math.round(10 * clamp(1.05 - far / 1900, 0.35, 1)) / 10); });
+    const key = Math.floor(cx / 10) + "," + Math.floor(cy / 10), near2 = this.frame % 2 === 0 || menu;
+    if (key !== this.asphaltAt) { this.asphaltAt = key; asphalt(cx, cy, this.soup); this.fill(this.asphaltPiece, this.soup); }
+    this.farPiece.obj.getTransform().setWorldPosition(new vec3(cx, 0, -cy));
+    if (near2) { horizon(this.soup, cx, cy); this.fill(this.farPiece, this.soup); palms(this.soup, look, cx, cy, SEEN.palms); this.show(this.palmsPiece, this.soup.i.length > 0); if (this.soup.i.length) this.fill(this.palmsPiece, this.soup); }
     let made = 0;
-    for (const k of GROVES) {
-      const [a, b] = k.split(",").map(Number), x = (a + 0.5) * GROVE, y = (b + 0.5) * GROVE, far = Math.hypot(x - cx, y - cy) - GROVE * 0.7, on = far < FOG.palms && ahead(x, y, GROVE * 0.75);
-      let p = this.groves[k];
-      if (!p && on && made < BUSY) { made++; p = this.groves[k] = this.piece("Palms" + k, TEX[L.city], "solid"); this.fill(p, palms(k, solid("palm"), solid("lamp"))); }
-      if (!p) continue;
-      if (p.obj.enabled !== on) p.obj.enabled = on;
-      if (on) this.tint(p, L.town);
+    const C = Math.cos(look), S = Math.sin(look);
+    const gap = (p: Part) => { const dx = p.x - cx, dy = p.y - cy, ux = Math.cos(p.turn), uy = Math.sin(p.turn), along = clamp(-(dx * ux + dy * uy), -p.r, p.r); return Math.hypot(dx + along * ux, dy + along * uy); };
+    const close = this.parts.filter((p) => p.kind === "cars").map(gap).sort((a, b) => a - b); // at a crossing there would be too many groups of parked cars: the two nearest, a third one only when it is close
+    for (const p of this.parts) {
+      // how far it is from the camera, and is any end of it ahead
+      const dx = p.x - cx, dy = p.y - cy, ux = Math.cos(p.turn), uy = Math.sin(p.turn), far = gap(p), on = far < p.far && dx * C + dy * S + Math.abs(ux * C + uy * S) * p.r > -14 && (!p.side || seen(p, cx, cy)) && (p.kind !== "cars" || far <= close[1] || (far === close[2] && far < 30));
+      if (on && p.make && (made < BUSY || this.frame < 3)) { made++; this.fill(p.piece, p.make()); p.make = null; }
+      this.show(p.piece, on && !p.make);
+      if (on && p.kind === "town") this.tint(p.piece, L.town === "town" ? L.things : [1, 1, 1], Math.round(10 * clamp((SEEN.town - far) / (SEEN.town - SEEN.fade))) / 10);
     }
     this.drawCars(dt, menu || over);
 
     if (this.newMarks && this.frame % 2 === 0) { this.newMarks = false; this.marks.draw(this.soup); if (this.soup.i.length) { this.marksPiece.obj.enabled = true; this.fill(this.marksPiece, this.soup); } }
-    this.smoke.draw(this.soup, look, cx, cy);
+    this.smoke.draw(this.soup, look, cx, cy, high);
     const some = this.soup.i.length > 0;
     if (some) { this.fill(this.smokePiece, this.soup); this.tint(this.smokePiece, L.smoke); }
     if (this.smokePiece.obj.enabled !== some) this.smokePiece.obj.enabled = some;
   }
 
+  private show(p: Piece, on: boolean) { if (p.obj.enabled !== on) p.obj.enabled = on; }
+
   private drawCars(dt: number, photo: boolean) {
     const c = this.car, { root, wheels, shade } = this.mine, info = INFO[CARS[this.choice]], turn = c.head;
-    const show = (o: SceneObject, on: boolean) => { if (o.enabled !== on) o.enabled = on; };
-    show(root.obj, !photo); show(shade.obj, !photo); // on the first and the last screen its photo stands there
+    this.show(root, !photo); this.show(shade, !photo); // on the first and the last screen its photo stands there
     if (!photo) {
-      this.stand(root.obj, c.x, c.y, 0, turn, 0, clamp(c.w * c.speed * 0.0022, -0.06, 0.06));
-      this.stand(shade.obj, c.x, c.y, 0, turn);
+      this.rise += (ground(c.x, c.y) - this.rise) * (1 - Math.exp(-dt * 14));
+      this.stand(root.obj, c.x, c.y, this.rise, turn, 0, clamp(c.w * c.speed * 0.0022, -0.06, 0.06));
+      this.stand(shade.obj, c.x, c.y, this.rise, turn);
+      this.reflect(turn);
       wheels.forEach((w, i) => { const [x, y] = info.wheels[i], t = w.obj.getTransform(); t.setLocalPosition(new vec3(x, info.r, -y)); t.setLocalRotation(quat.angleAxis(x > 0 ? c.wheel * 0.5 - clamp(c.slip, -0.5, 0.5) * (c.sliding ? 0.8 : 0) : 0, new vec3(0, 1, 0)).multiply(quat.angleAxis(-c.rolled / info.r * 1, new vec3(0, 0, 1)))); });
     }
-    for (const { d, body } of this.traffic) {
+    for (const { d, root: other, shade: under } of this.traffic) {
       const far = Math.hypot(d.x - c.x, d.y - c.y);
-      if (d.road < 0 || far > 300 || !drive(d, dt)) { d.road = -1; if (!enter(d, c.x, c.y, 90, 260, Math.random)) d.road = -1; }
+      if (d.road < 0 || far > 300 || !drive(d, dt)) { d.road = -1; if (!enter(d, c.x, c.y, 110, 260, Math.random)) d.road = -1; }
       const on = d.road >= 0 && !photo;
-      show(body.root.obj, on); show(body.shade.obj, on);
-      if (on) { this.stand(body.root.obj, d.x, d.y, 0, d.head); this.stand(body.shade.obj, d.x, d.y, 0, d.head); }
+      this.show(other, on); this.show(under, on);
+      if (on) { this.stand(other.obj, d.x, d.y, 0, d.head); this.stand(under.obj, d.x, d.y, 0, d.head); }
     }
   }
+  private rise = 0;
+
+  /** The street moves over the car while it turns, as on a real one */
+  private reflect(turn: number) {
+    const car = CARS[this.choice], from = PARTS[car], p = this.mine.mirror;
+    this.show(p, !!from);
+    if (!from) return;
+    const m = mirrors[car] || (mirrors[car] = new Mirror(car)), [x, y, z] = this.seat;
+    if (m.look(turn, x - this.car.x, y - this.car.y, z - this.rise) || this.mirrored !== car) { this.fill(p, m.s); this.mirrored = car; }
+  }
+  private mirrored = "";
+  private seat = [0, 0, 0]; // where the camera is
 
   // ---------------- drawing the screen ----------------
 
@@ -780,22 +874,20 @@ export class DriftKSA extends BaseScriptComponent {
   /** left, top, width, height */
   private put(name: string, b: number[], tex: Texture, color = WHITE, alpha = 1, k = 1, deg = 0) {
     if (alpha <= 0.01 || k <= 0.01 || !tex) return;
-    const s = this.sprites[name], c = rgb(color), w = b[2] * k, h = b[3] * k;
+    const s = this.sprites[name], w = b[2] * k, h = b[3] * k, x = b[0] + b[2] / 2 - w / 2, y = b[1] + b[3] / 2 - h / 2, at = x + "," + y + "," + w + "," + h + "," + deg, look = color + alpha;
     s.on = true;
     if (s.tex !== tex) { s.tex = tex; s.img.mainPass.baseTex = tex; }
-    s.img.mainPass.baseColor = new vec4(c[0], c[1], c[2], alpha);
-    s.st.anchors = this.rect(b[0] + b[2] / 2 - w / 2, b[1] + b[3] / 2 - h / 2, w, h);
-    if (deg || name === "Me") s.st.rotation = quat.angleAxis(-deg / DEG, new vec3(0, 0, 1));
+    if (s.look !== look) { const c = rgb(color); s.look = look; s.img.mainPass.baseColor = new vec4(c[0], c[1], c[2], alpha); }
+    if (s.at !== at) { s.at = at; s.st.anchors = this.rect(x, y, w, h); if (deg || name === "Me") s.st.rotation = quat.angleAxis(-deg / DEG, new vec3(0, 0, 1)); }
   }
 
   /** The middle of the words at x, y; size in pixels */
   private write(name: string, words: string, x: number, y: number, size: number, wide: number, color = SAND, alpha = 1) {
     if (size <= 1 || alpha <= 0.01 || !words) return;
-    const l = this.labels[name], t = l.text, c = rgb(color), down = (/[\u0600-\u06FF]/.test(words) ? 13 : 17) / 92;
-    l.st.anchors = this.rect(x - wide / 2, y + down * size - size * 0.8, wide, size * 1.6);
+    const l = this.labels[name], t = l.text, down = (/[\u0600-\u06FF]/.test(words) ? 13 : 17) / 92, at = x + "," + (y + down * size) + "," + wide + "," + size, look = color + alpha;
     l.on = true;
-    t.size = size * PX_TO_SIZE;
-    t.textFill.color = new vec4(c[0], c[1], c[2], Math.min(1, alpha));
+    if (l.at !== at) { l.at = at; l.st.anchors = this.rect(x - wide / 2, y + down * size - size * 0.8, wide, size * 1.6); t.size = size * PX_TO_SIZE; }
+    if (l.look !== look) { const c = rgb(color); l.look = look; t.textFill.color = new vec4(c[0], c[1], c[2], Math.min(1, alpha)); }
     if (t.text !== words) t.text = words;
   }
   /** A word and its number beside it: the number on the left in Arabic, on the right in English */
@@ -810,7 +902,7 @@ export class DriftKSA extends BaseScriptComponent {
     const car = CARS[this.choice], t = this.since;
     this.put("Dim", [-400, 1000, 1880, 1700], TEX.shade, WHITE, 0.82);
     this.write("Title", this.w("title"), TITLE[0], TITLE[1], this.lang === "ar" ? 104 : 124, 1000, WHITE);
-    this.write("Under", this.w("under"), UNDER[0], UNDER[1], 38, 900, this.time === "night" ? SAND : INK);
+    this.write("Under", this.w("under"), UNDER[0], UNDER[1], 38, 900, WHITE);
     this.put("LangPlate", [LANG[0] - LANG[2] / 2, LANG[1] - LANG[3] / 2, LANG[2], LANG[3]], TEX.pill, INK, 0.66);
     this.write("Lang", this.w("other"), LANG[0], LANG[1], 36, LANG[2] - 30);
     DAYS.forEach((d, i) => {
@@ -837,7 +929,6 @@ export class DriftKSA extends BaseScriptComponent {
     const beat = 1 + 0.015 * Math.sin(t * 5);
     this.put("Go", GO, TEX.go, WHITE, 1, beat);
     this.write("GoWord", this.w("go"), GO[0] + GO[2] / 2, GO[1] + 62, 74 * beat, 760, WHITE);
-    this.write("Map", this.w("map"), 540, 1427, 20, 900, SAND, 0.75);
   }
 
   private drawPlay() {
@@ -851,7 +942,7 @@ export class DriftKSA extends BaseScriptComponent {
     plate("LeftPlate", LEFT);
     const s = Math.ceil(r.left);
     this.write("Left", Math.floor(s / 60) + ":" + ("0" + (s % 60)).slice(-2), LEFT[0] + 75, LEFT[1] + D + 29, 38, 140, r.left < 10 ? "#FF8A6B" : WHITE);
-    if (r.angle) { plate("AnglePlate", ANGLE, 0.62); this.pair("Angle", this.w("angle"), r.angle + "°", ANGLE[0] + 95, ANGLE[1] + D + 31, 34, r.angle >= 40 ? "#FF8A6B" : WHITE); }
+    { plate("AnglePlate", ANGLE, 0.62); this.pair("Angle", this.w("angle"), r.angle + "°", ANGLE[0] + 95, ANGLE[1] + D + 31, 34, r.angle >= 40 ? "#FF8A6B" : WHITE); }
     for (const k in PADS) { const b = PADS[k]; this.put("Pad_" + k, [b[0], b[1] - this.lift, b[2], b[3]], TEX[k + (this.held(k) ? "_on" : "")]); }
     const pad = (n: string, k: string, w: Word) => { const b = PADS[k]; this.write(n, this.w(w), b[0] + b[2] / 2, b[1] - this.lift + b[3] * 0.76, Math.min(50, b[2] * 0.26), b[2] - 14, WHITE); };
     pad("Gas", "gas", "gas"); pad("Brake", "brake", "brake"); pad("Hand", "hand", "hand");
@@ -922,6 +1013,6 @@ export class DriftKSA extends BaseScriptComponent {
     const c = this.car;
     this.numbersLabel.text = this.state.toUpperCase() + "   FPS " + Math.round(this.fps) + "  LOW " + Math.round(this.worst) + "  FULL " + (this.full ? "yes" : "no")
       + "\nX " + Math.round(c.x) + "  Y " + Math.round(c.y) + "  SLIP " + Math.round(c.slip * DEG) + "  SMOKE " + this.smoke.puffs.length
-      + "\nTOUCHES " + Object.keys(this.fingers).map((k) => this.fingers[k as any] || "?").join(",") + "  PAINT " + (this.raw[CARS[this.choice] + "_body"] ? "ok" : "-") + "  JOBS " + this.jobs.length;
+      + "\nTOUCHES " + Object.keys(this.fingers).map((k) => this.fingers[k as any] || "?").join(",") + "  PAINT " + (this.raw[CARS[this.choice] + "_cut"] ? "ok" : "-") + "  JOBS " + this.jobs.length;
   }
 }
