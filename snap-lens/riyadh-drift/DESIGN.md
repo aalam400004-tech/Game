@@ -45,3 +45,27 @@ Places on 1080x1920 `[left, top, width, height]`. Without full screen everything
 **Limits.** One reaction each 1.5 s, one horn each 2 s; the button stands at 40% until then. Horn volume: `clamp(1 - metres / 60, 0, 1)`, your own 0.8; at most 2 horns at once.
 
 Made by `tools/online.cjs` and `tools/online.py`.
+
+## Online: the view from inside
+
+![inside](preview/inside.jpg)
+
+`tools/cockpit/build.py sedan|truck outdir` (shapes, baked light), `finish.py` (1024 jpg under 128 KB), `look.py` (pictures from the eye). Zero is the driver's eye; x forward, y left, z up (y up in the file). One material, the light is in the picture; faces look at the driver only.
+
+| File | Pieces | Triangles |
+|---|---|---|
+| `cockpit_sedan` | `front` `rear` `wheel` | 5864 |
+| `cockpit_truck`, Land Cruiser | `front` `rear_jeep` `wheel` | 5970 |
+| `cockpit_truck`, Shas | `front` `rear_pickup` `wheel` | 5276 |
+
+`wheel` stands at its own middle and turns about its local x. Looking 7 degrees down shows the wheel and the bonnet; near plane .06.
+
+| Car | Eye from the middle of the car on the ground: forward, left, up | Bonnet: triangles of the car with all x above |
+|---|---|---|
+| Elantra | -.25 .37 1.13 | 1.20 |
+| Accord | -.20 .37 1.20 | 1.20 |
+| Camry | -.18 .37 1.20 | 1.20 |
+| Shas | -.05 .39 1.45 | 1.32 |
+| Land Cruiser | -.15 .39 1.62 | 1.14 |
+
+Button: `[790,266,250,64]`, `chip`, size 34: من داخل / من برا, Inside / Outside.
