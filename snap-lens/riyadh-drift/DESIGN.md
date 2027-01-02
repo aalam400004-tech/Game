@@ -22,3 +22,26 @@ Five Saudi cars drift on a true, smaller map of Riyadh. Opens in Arabic; the but
 | sounds, mono; `engine` and `skid` loop, engine pitch 0.7 to 1.9 | `sounds` | `sounds.py` |
 
 The car photos are the owner's own design. Streets: © OpenStreetMap contributors, Overture Maps Foundation (ODbL); this line must be shown in the lens or its description.
+
+## Online free roam: reactions, horn, names
+
+![online](preview/online.jpg)
+
+Places on 1080x1920 `[left, top, width, height]`. Without full screen everything to press goes up by `LIFT` (420) like the pedals, the top plates down by `DROP` (134).
+
+| Piece | Place | Picture |
+|---|---|---|
+| fire, laugh, clap | `[40,1500,112,112]` `[172,1500,112,112]` `[304,1500,112,112]` | `react_pad` (pressed: `react_pad_on`), icon `react_*` in the middle at 68% |
+| horn | `[684,1504,122,122]` | the same with `react_horn` |
+| players online | `[790,106,250,64]` | `chip`, size 34: المتصلين N / N online |
+| change car | `[790,186,250,64]` | `chip`, size 34: غيّر السيارة / Change car |
+
+**Name.** White words on the dark plate `chip` (a thin outline alone is lost on white cars, smoke and sky); your own: gold words `#FFB52E` on `tag_mine`. Plate 56 high, words 36, width of the words + 52. Scale `k = clamp(12 / metres, .76, 1)`. 8 px above the roof (1.75 m; Land Cruiser and Shas 2.2 m). Cut after 12 letters with "…". If Snapchat gives no name: لاعب 3 / Player 3.
+
+**Reaction.** `react_bubble` 124k wide (128:148) on top of the name, the icon at 74% of its width. In: 0 to 1.15 to 1 in 0.25 s; stays; out by fading in 0.3 s; 2.5 s in all. A new one replaces the old one. The horn shows `react_horn` for 1 s.
+
+**Crowd at the shared start.** Your own name first, then from near to far: when a name would touch one already placed (or the map, speed and top right plates) it goes up until it is free, at most 230 px, then without its bubble, then it is hidden. Draw far ones first. At most 8 names, none beyond 70 m. Cars start with no hits for 3 s.
+
+**Limits.** One reaction each 1.5 s, one horn each 2 s; the button stands at 40% until then. Horn volume: `clamp(1 - metres / 60, 0, 1)`, your own 0.8; at most 2 horns at once.
+
+Made by `tools/online.cjs` and `tools/online.py`.
